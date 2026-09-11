@@ -27,7 +27,7 @@ export default function LoginPage() {
         return;
       }
       if (json.mfaRequired) {
-        router.push(`/mfa?userId=${encodeURIComponent(json.userId)}`);
+        router.push("/mfa");
         return;
       }
       router.push("/app/dashboard");

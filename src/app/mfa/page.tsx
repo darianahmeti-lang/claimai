@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,8 @@ import { apiFetch } from "@/lib/csrf-client";
 
 function MfaForm() {
   const router = useRouter();
-  const params = useSearchParams();
-  const userId = params.get("userId") ?? "";
+  // The account being confirmed comes from the signed challenge cookie the
+  // login step set, never from the URL.
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -20,7 +20,7 @@ function MfaForm() {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch("/api/v1/auth/mfa/verify", { method: "POST", body: JSON.stringify({ userId, code }) });
+      const res = await apiFetch("/api/v1/auth/mfa/verify", { method: "POST", body: JSON.stringify({ code }) });
       const json = await res.json();
       if (!res.ok) {
         setError(json?.error?.message ?? "Code ungültig.");

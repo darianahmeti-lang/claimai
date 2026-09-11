@@ -99,7 +99,7 @@ export async function verifyEmail(token: string): Promise<void> {
 }
 
 export interface LoginResult {
-  status: "SUCCESS" | "MFA_REQUIRED" | "INVALID_CREDENTIALS" | "LOCKED";
+  status: "SUCCESS" | "MFA_REQUIRED" | "INVALID_CREDENTIALS" | "LOCKED" | "EMAIL_NOT_VERIFIED";
   userId?: string;
 }
 
@@ -132,6 +132,14 @@ export async function verifyCredentials(email: string, password: string, ip: str
   }
 
   await prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null } });
+
+  // Checked only after the password is confirmed correct: telling an
+  // unauthenticated caller "this address exists but is unverified" would
+  // otherwise turn login into an account-enumeration oracle (spec §176).
+  if (!user.emailVerifiedAt) {
+    await recordAuditLog({ actorUserId: user.id, action: "FAILED_LOGIN", ip, result: "FAILURE", metadata: { reason: "email_not_verified" } });
+    return { status: "EMAIL_NOT_VERIFIED", userId: user.id };
+  }
 
   if (user.mfaEnabled) return { status: "MFA_REQUIRED", userId: user.id };
 

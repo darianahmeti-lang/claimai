@@ -1,4 +1,5 @@
 import { test, expect, request } from "@playwright/test";
+import { verificationTokenFor } from "./helpers";
 
 /**
  * Tenant isolation & unauthorized access (spec §4, §57, §134): two
@@ -28,10 +29,17 @@ test.describe("Tenant isolation & access control", () => {
         headers: { "x-csrf-token": csrf },
         data: { email, password, firstName: label, lastName: "Tester", tenantName: `Isolation ${label} ${unique}` },
       });
-      await ctx.post("/api/v1/auth/login", {
+      // Login is refused until the address is confirmed, so complete the
+      // real verification step first using the link that was emailed.
+      await ctx.post("/api/v1/auth/verify-email", {
+        headers: { "x-csrf-token": csrf },
+        data: { token: verificationTokenFor(email) },
+      });
+      const login = await ctx.post("/api/v1/auth/login", {
         headers: { "x-csrf-token": csrf },
         data: { email, password },
       });
+      expect(login.ok()).toBeTruthy();
       return ctx;
     }
 
