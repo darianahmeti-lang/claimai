@@ -83,4 +83,24 @@ describe("ClaimService (integration)", () => {
     const { transitionClaimStatus } = await import("@/services/claim-service");
     await expect(transitionClaimStatus(tenantA, claim.id, "CLOSED", { actorUserId: null })).rejects.toThrow();
   });
+
+  it("notifies active tenant staff when a new claim comes in (Notification Center must not be dead code)", async () => {
+    const staffUser = await prisma.user.create({
+      data: { email: `staff-${crypto.randomUUID()}@example.invalid`, passwordHash: "unused" },
+    });
+    await prisma.membership.create({
+      data: { userId: staffUser.id, tenantId: tenantA, role: "CLAIMS_AGENT", status: "ACTIVE" },
+    });
+
+    const { claim } = await createClaim(tenantA, baseInput, { source: "API" });
+
+    const notifications = await prisma.notification.findMany({ where: { tenantId: tenantA, userId: staffUser.id, claimId: claim.id } });
+    expect(notifications.length).toBeGreaterThan(0);
+    expect(notifications[0].type).toBe("CLAIM_CREATED");
+    expect(notifications[0].title).toContain(claim.claimNumber);
+
+    await prisma.notification.deleteMany({ where: { userId: staffUser.id } });
+    await prisma.membership.deleteMany({ where: { userId: staffUser.id } });
+    await prisma.user.delete({ where: { id: staffUser.id } });
+  });
 });

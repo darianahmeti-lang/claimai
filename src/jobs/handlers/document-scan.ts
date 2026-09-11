@@ -42,7 +42,7 @@ export async function handleDocumentScan(data: DocumentScanJob): Promise<void> {
         action: "DOCUMENT_REJECTED",
         targetType: "Document",
         targetId: document.id,
-        metadata: { result },
+        metadata: { claimId: document.claimId, result },
       });
       // Rejected/infected is a terminal state too — it must not leave the
       // claim stuck waiting forever for a document that will never extract.

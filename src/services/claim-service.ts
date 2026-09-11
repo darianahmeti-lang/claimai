@@ -6,6 +6,7 @@ import { ForbiddenError } from "@/server/tenant-context";
 import type { Claim, ClaimStatus, Prisma } from "@prisma/client";
 import { documentScanQueue, claimAnalyzeQueue } from "@/jobs/queue";
 import { enqueueClaimNotificationEmail } from "@/services/email-service";
+import { notifyClaimStaff } from "@/services/notification-service";
 import { evaluateRule, ruleDefinitionSchema, type RuleAction } from "@/domain/rule-engine";
 import { assertProductionDataAllowed } from "@/security/production-gate";
 
@@ -117,6 +118,11 @@ export async function createClaim(
   // and agent claim-creation routes).
   const received = await transitionClaimStatus(tenantId, claim.id, "RECEIVED", { actorUserId: actor.userId ?? null });
   await enqueueClaimNotificationEmail(tenantId, claim.id).catch(() => undefined);
+  await notifyClaimStaff(tenantId, claim.id, {
+    type: "CLAIM_CREATED",
+    title: `Neue Schadenmeldung ${claim.claimNumber}`,
+    body: `${claim.claimType} · ${claim.description.slice(0, 120)}`,
+  }).catch(() => undefined);
 
   return { claim: received, isDuplicate: false };
 }

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
+import type { Prisma } from "@prisma/client";
 
 /**
  * Append-only audit log (spec §21, §151). Never exposed for update/delete
@@ -98,9 +99,23 @@ export async function listAuditLogs(params: {
   const page = params.page ?? 1;
   const pageSize = Math.min(params.pageSize ?? 25, 100);
 
-  const where = {
+  // A claim's full audit trail includes events whose direct target is the
+  // claim itself (status changes, creation, ...) AND events on objects
+  // that belong to it — document uploads/rejections, AI analysis runs and
+  // decisions — which are logged with `targetType: "Document" | "AIRun"`
+  // but always carry the owning claim's id in `metadata.claimId`. Filtering
+  // only on `targetType: "Claim"` (as this used to) silently drops all of
+  // the latter, which is most of what a reviewer actually wants to see.
+  const where: Prisma.AuditLogWhereInput = {
     tenantId: params.tenantId,
-    ...(params.claimId ? { targetType: "Claim", targetId: params.claimId } : {}),
+    ...(params.claimId
+      ? {
+          OR: [
+            { targetType: "Claim", targetId: params.claimId },
+            { metadata: { path: ["claimId"], equals: params.claimId } },
+          ],
+        }
+      : {}),
   };
 
   const [items, total] = await Promise.all([
