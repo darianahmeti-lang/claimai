@@ -107,10 +107,33 @@ jobs:
           BOOTSTRAP_SUPER_ADMIN_EMAIL: admin@demo.local
           BOOTSTRAP_SUPER_ADMIN_PASSWORD: ${{ secrets.CI_DEMO_PASSWORD || 'CiOnlyPlaceholder123!' }}
 
+      # The claim workflow E2E spec exercises the full pipeline (document
+      # scan -> extract -> AI analysis -> email), all of which run as
+      # BullMQ background jobs, not inline in the web request. Playwright's
+      # webServer config starts `npm run dev` for us, but nothing else
+      # starts the worker — without it those jobs sit queued in Redis
+      # forever and the "AI-Vorschlag" result never appears, which is
+      # exactly what caused this job to fail (confirmed by reproducing it
+      # locally with the worker stopped). Start it here, backgrounded, so
+      # it's consuming queues before the E2E tests submit a claim.
+      - name: Start background worker
+        run: |
+          nohup npx tsx scripts/worker.ts > worker.log 2>&1 &
+          echo "worker started (pid $!)"
+
       - name: E2E tests
         run: npx playwright test
         env:
           CI: "true"
+
+      - name: Upload worker log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-log
+          path: worker.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Upload Playwright report
         if: always()
