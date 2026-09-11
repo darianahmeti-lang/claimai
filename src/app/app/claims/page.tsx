@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireTenantContext } from "@/server/tenant-context";
 import { listClaims } from "@/services/claim-service";
-import { prisma } from "@/lib/prisma";
 import { ClaimStatusBadge, PriorityBadge, STATUS_LABEL } from "@/components/claims/status-badge";
 import { formatChf, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,19 +11,18 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
   const ctx = await requireTenantContext();
 
   const isCustomer = ctx.membership.role === "CUSTOMER";
-  let customerId: string | undefined;
-  if (isCustomer) {
-    const customer = await prisma.customer.findUnique({ where: { userId: ctx.session.userId } });
-    customerId = customer?.id;
-  }
 
   const result = await listClaims(ctx.tenant.id, {
+    // Restricting in the query rather than filtering the page afterwards:
+    // post-filtering a paginated result silently returns short pages.
+    restrictToCustomerUserId: isCustomer ? ctx.session.userId : undefined,
     status: (params.status as ClaimStatus) || undefined,
+    assignedUserId: params.assignedUserId || undefined,
     search: params.search || undefined,
     page: Number(params.page) || 1,
   });
 
-  const claims = isCustomer ? result.items.filter((c) => c.customerId === customerId) : result.items;
+  const claims = result.items;
 
   return (
     <div className="space-y-6">
@@ -48,6 +46,17 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
             <option key={value} value={value}>{label}</option>
           ))}
         </select>
+        {!isCustomer && (
+          <label className="flex h-9 items-center gap-2 rounded-md border border-slate-300 px-3 text-sm">
+            <input
+              type="checkbox"
+              name="assignedUserId"
+              value={ctx.session.userId}
+              defaultChecked={params.assignedUserId === ctx.session.userId}
+            />
+            Nur meine Fälle
+          </label>
+        )}
         <button className="h-9 rounded-md border border-slate-300 px-3 text-sm hover:bg-slate-50">Filtern</button>
       </form>
 

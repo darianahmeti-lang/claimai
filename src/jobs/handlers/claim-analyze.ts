@@ -5,7 +5,7 @@ import { PROMPT_VERSION } from "@/ai/schema";
 import { recordAuditLog } from "@/services/audit-service";
 import { transitionClaimStatus, evaluateRulesForClaim } from "@/services/claim-service";
 import { notifyClaimStaff } from "@/services/notification-service";
-import { canTransition } from "@/domain/claim-workflow";
+import { canTransition, isReopenTransition } from "@/domain/claim-workflow";
 import { config } from "@/lib/config";
 import type { ClaimAnalyzeJob } from "@/jobs/queue";
 import type { ClaimStatus } from "@prisma/client";
@@ -31,7 +31,13 @@ async function transitionIfPossible(
   opts: { reason?: string | null; actorUserId?: string | null },
 ): Promise<void> {
   const current = await prisma.claim.findUnique({ where: { id: claimId }, select: { status: true } });
-  if (current && canTransition(current.status, toStatus)) {
+  if (!current) return;
+  // Reopening a settled claim is a deliberate act by a manager, never a
+  // side effect of an analysis run: CLOSED -> MANUAL_REVIEW is a legal
+  // transition, so without this guard a failed re-analysis would quietly
+  // pull a closed claim back into the queue.
+  if (isReopenTransition(current.status, toStatus)) return;
+  if (canTransition(current.status, toStatus)) {
     await transitionClaimStatus(tenantId, claimId, toStatus, opts);
   }
 }

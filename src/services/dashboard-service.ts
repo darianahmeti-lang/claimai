@@ -1,7 +1,19 @@
 import { prisma } from "@/lib/prisma";
 
+/**
+ * A claim sitting in a non-terminal status for longer than this is shown
+ * as overdue. A flat default rather than a per-tenant setting: no insurer
+ * has configured an SLA here yet, and an arbitrary configurable number
+ * would only look more precise than it is.
+ */
+export const OVERDUE_AFTER_DAYS = 14;
+
+const TERMINAL_STATUSES = ["CLOSED", "ARCHIVED", "REJECTED", "PAID"] as const;
+
 /** Dashboard KPIs & chart data (spec §17), all scoped to the current tenant. */
-export async function getDashboardKpis(tenantId: string) {
+export async function getDashboardKpis(tenantId: string, forUserId?: string) {
+  const overdueBefore = new Date(Date.now() - OVERDUE_AFTER_DAYS * 86_400_000);
+
   const [open, newLast7d, aiReview, manualReview, closed, byStatus, byType, total] = await Promise.all([
     prisma.claim.count({ where: { tenantId, deletedAt: null, status: { notIn: ["CLOSED", "ARCHIVED", "REJECTED"] } } }),
     prisma.claim.count({ where: { tenantId, deletedAt: null, createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) } } }),
@@ -11,6 +23,28 @@ export async function getDashboardKpis(tenantId: string) {
     prisma.claim.groupBy({ by: ["status"], where: { tenantId, deletedAt: null }, _count: true }),
     prisma.claim.groupBy({ by: ["claimType"], where: { tenantId, deletedAt: null }, _count: true }),
     prisma.claim.count({ where: { tenantId, deletedAt: null } }),
+  ]);
+
+  // Every one of these carries tenantId — a dashboard aggregate that
+  // forgot it would quietly report another insurer's book.
+  const [needsInformation, overdue, mine, amounts] = await Promise.all([
+    prisma.claim.count({ where: { tenantId, deletedAt: null, status: "NEEDS_INFORMATION" } }),
+    prisma.claim.count({
+      where: { tenantId, deletedAt: null, status: { notIn: [...TERMINAL_STATUSES] }, reportedAt: { lt: overdueBefore } },
+    }),
+    forUserId
+      ? prisma.claim.count({
+          where: { tenantId, deletedAt: null, assignedUserId: forUserId, status: { notIn: [...TERMINAL_STATUSES] } },
+        })
+      : Promise.resolve(null),
+    // Grouped by currency, never summed across them: adding CHF and EUR
+    // cents together would produce a confident-looking wrong number.
+    prisma.claim.groupBy({
+      by: ["currency"],
+      where: { tenantId, deletedAt: null },
+      _sum: { amountCents: true, reserveAmountCents: true, approvedAmountCents: true },
+      _count: { amountCents: true },
+    }),
   ]);
 
   const closedClaims = await prisma.claim.findMany({
@@ -43,7 +77,21 @@ export async function getDashboardKpis(tenantId: string) {
       closed,
       totalClaims: total,
       avgProcessingHours,
+      needsInformation,
+      overdue,
+      /** Null when the caller is not a person with a personal queue. */
+      assignedToMe: mine,
     },
+    amountsByCurrency: amounts.map((row) => ({
+      currency: row.currency,
+      reportedCents: row._sum.amountCents ?? 0,
+      reserveCents: row._sum.reserveAmountCents ?? 0,
+      approvedCents: row._sum.approvedAmountCents ?? 0,
+      // Sums ignore claims with no amount recorded, so say how many were
+      // actually counted rather than implying the figure covers the book.
+      claimsWithAmount: row._count.amountCents,
+    })),
+    overdueAfterDays: OVERDUE_AFTER_DAYS,
     byStatus: byStatus.map((r) => ({ status: r.status, count: r._count })),
     byType: byType.map((r) => ({ claimType: r.claimType, count: r._count })),
     claimsPerDay: last30Days.map((r) => ({ day: r.day, count: Number(r.count) })),

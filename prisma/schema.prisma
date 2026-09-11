@@ -231,12 +231,27 @@ model Customer {
   @@index([tenantId, createdAt])
 }
 
+enum PolicyStatus {
+  ACTIVE
+  LAPSED
+  CANCELLED
+}
+
 model Policy {
   id           String   @id @default(uuid())
   tenantId     String
   customerId   String
   policyNumber String
   productType  String?
+
+  // Coverage period. Nullable on purpose: policies are currently created
+  // from a number typed into the claim form, so for those nothing is known
+  // and no coverage statement can be made. Claims are never blocked on
+  // this — see src/domain/policy-coverage.ts.
+  validFrom    DateTime?
+  validUntil   DateTime?
+  status       PolicyStatus @default(ACTIVE)
+
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -261,6 +276,8 @@ enum ClaimStatus {
   NEEDS_INFORMATION
   MANUAL_REVIEW
   APPROVED
+  SETTLEMENT
+  PAID
   REJECTED
   CLOSED
   ARCHIVED
@@ -295,7 +312,14 @@ model Claim {
   location             String?
   description          String
 
+  // What the claimant asked for.
   amountCents          Int?
+  // Settlement figures. All share `currency` above — one claim is handled
+  // in one currency, so there is deliberately no second currency field to
+  // fall out of sync.
+  reserveAmountCents   Int?          // expected exposure, an estimate held while handling
+  approvedAmountCents  Int?          // what the insurer agreed to pay
+  deductibleCents      Int?          // policy excess borne by the claimant
   currency             String        @default("CHF")
 
   source               String        @default("PORTAL") // PORTAL | AGENT | API | IMPORT

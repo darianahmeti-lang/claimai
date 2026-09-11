@@ -27,6 +27,9 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
 
   const isCustomer = ctx.membership.role === "CUSTOMER";
   const canManage = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"].includes(ctx.membership.role);
+  // Committing the insurer to a payout, and reopening a settled claim, are
+  // management decisions.
+  const canApprove = ["TENANT_ADMIN", "MANAGER"].includes(ctx.membership.role);
 
   return (
     <div className="space-y-6">
@@ -52,6 +55,7 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
         claim={JSON.parse(JSON.stringify(claim))}
         agents={agents.map((a) => ({ id: a.user.id, name: `${a.user.firstName ?? ""} ${a.user.lastName ?? ""}`.trim() || a.user.email }))}
         canManage={canManage}
+        canApprove={canApprove}
         isCustomer={isCustomer}
       />
     </div>

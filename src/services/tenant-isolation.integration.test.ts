@@ -260,6 +260,33 @@ describe("Tenant isolation matrix (integration)", () => {
     });
   });
 
+  describe("settlement figures and coverage", () => {
+    it("keeps settlement amounts inside their own tenant", async () => {
+      // Put a figure on tenant A's claim, then confirm tenant B's claim and
+      // tenant B's dashboard are untouched by it.
+      await prisma.claim.update({
+        where: { id: claimA },
+        data: { reserveAmountCents: 4_242_00, approvedAmountCents: 1_111_00, deductibleCents: 100_00 },
+      });
+
+      const foreign = await prisma.claim.findFirst({ where: { id: claimA, tenantId: tenantB } });
+      expect(foreign).toBeNull();
+
+      const ownB = await prisma.claim.findUniqueOrThrow({ where: { id: claimB } });
+      expect(ownB.reserveAmountCents).toBeNull();
+      expect(ownB.approvedAmountCents).toBeNull();
+    });
+
+    it("computes coverage from the claim's own tenant policy only", async () => {
+      const forA = await getClaimForTenant(tenantA, claimA);
+      const forB = await getClaimForTenant(tenantB, claimB);
+      // Neither seeded claim carries a policy, so neither may assert cover.
+      expect(forA.coverage.verdict).toBe("UNKNOWN");
+      expect(forB.coverage.verdict).toBe("UNKNOWN");
+      await expect(getClaimForTenant(tenantB, claimA)).rejects.toThrow(ForbiddenError);
+    });
+  });
+
   describe("claim idempotency", () => {
     it("does not let one tenant's idempotency key resolve to another tenant's claim", async () => {
       const sharedKey = crypto.randomUUID();

@@ -1,14 +1,20 @@
 import { prisma } from "@/lib/prisma";
 import { nextClaimNumber } from "@/domain/claim-number";
-import { assertValidTransition } from "@/domain/claim-workflow";
+import {
+  assertValidTransition,
+  ClaimTransitionReasonRequiredError,
+  InvalidClaimTransitionError,
+} from "@/domain/claim-workflow";
 import { recordAuditLog } from "@/services/audit-service";
 import { ForbiddenError } from "@/server/tenant-context";
-import type { Claim, ClaimStatus, Prisma } from "@prisma/client";
+import type { Claim, ClaimStatus, Prisma, Role } from "@prisma/client";
 import { documentScanQueue, claimAnalyzeQueue } from "@/jobs/queue";
 import { enqueueClaimNotificationEmail } from "@/services/email-service";
 import { notifyClaimStaff } from "@/services/notification-service";
 import { evaluateRule, ruleDefinitionSchema, type RuleAction } from "@/domain/rule-engine";
 import { assertProductionDataAllowed } from "@/security/production-gate";
+import { checkPolicyCoverage } from "@/domain/policy-coverage";
+import { assertReserveAllowed, assertApprovedAmountAllowed, assertPayable, netPayableCents } from "@/domain/settlement";
 
 import type { CreateClaimInput } from "@/domain/claim-input";
 export { createClaimSchema } from "@/domain/claim-input";
@@ -180,7 +186,11 @@ export async function transitionClaimStatus(
       where: { id: claim.id },
       data: {
         status: toStatus,
-        closedAt: toStatus === "CLOSED" ? new Date() : claim.closedAt,
+        // Cleared when a claim leaves CLOSED, not just set when it enters:
+        // a reopened claim that kept its closedAt would still count as
+        // settled in the processing-time KPI and in any closed-claims
+        // report.
+        closedAt: toStatus === "CLOSED" ? new Date() : claim.status === "CLOSED" ? null : claim.closedAt,
       },
     });
 
@@ -206,6 +216,170 @@ export async function transitionClaimStatus(
     });
     return updated;
   });
+}
+
+/** Roles allowed to pull a settled claim back into handling. */
+export const REOPEN_ROLES = ["TENANT_ADMIN", "MANAGER"] as const;
+
+/**
+ * Reopens a closed claim (spec §8: controlled re-entry when new evidence,
+ * a complaint or a recovery action turns up).
+ *
+ * A dedicated operation rather than a plain status change, because
+ * reopening carries obligations a generic transition does not: only
+ * management may do it, a justification is mandatory and kept on the
+ * claim's history, it gets its own audit action so an auditor can find
+ * reopenings without reading every status change, and the team is told.
+ * Settlement figures are deliberately left untouched — they are the record
+ * of what was decided at the time, and changing them requires a fresh
+ * approval.
+ */
+export async function reopenClaim(
+  tenantId: string,
+  claimId: string,
+  actor: { userId: string; role: Role },
+  reason: string,
+): Promise<Claim> {
+  if (!REOPEN_ROLES.includes(actor.role as (typeof REOPEN_ROLES)[number])) {
+    throw new ForbiddenError("Reopening a closed claim requires a manager or tenant admin.");
+  }
+  if (!reason?.trim()) {
+    throw new ClaimTransitionReasonRequiredError("MANUAL_REVIEW");
+  }
+
+  const existing = await prisma.claim.findFirst({ where: { id: claimId, tenantId, deletedAt: null } });
+  if (!existing) throw new ForbiddenError("Claim not found in this tenant.");
+  if (existing.status !== "CLOSED") {
+    throw new InvalidClaimTransitionError(existing.status, "MANUAL_REVIEW");
+  }
+
+  // Runs the ordinary transition so history, closedAt handling and the
+  // state machine stay the single source of truth.
+  const claim = await transitionClaimStatus(tenantId, claimId, "MANUAL_REVIEW", { reason, actorUserId: actor.userId });
+
+  await recordAuditLog({
+    tenantId,
+    actorUserId: actor.userId,
+    action: "CLAIM_REOPENED",
+    targetType: "Claim",
+    targetId: claim.id,
+    metadata: { reason, previousStatus: "CLOSED" },
+  });
+
+  await notifyClaimStaff(tenantId, claim.id, {
+    type: "CLAIM_REOPENED",
+    title: `Fall wiedereröffnet: ${claim.claimNumber}`,
+    body: reason.slice(0, 200),
+  }).catch(() => undefined);
+
+  return claim;
+}
+
+/** Reserve is day-to-day handling work. */
+export const RESERVE_ROLES = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"] as const;
+/** Committing the insurer to a payout is a management decision. */
+export const APPROVED_AMOUNT_ROLES = ["TENANT_ADMIN", "MANAGER"] as const;
+
+function assertRole(role: Role, allowed: readonly Role[], what: string): void {
+  if (!allowed.includes(role)) {
+    throw new ForbiddenError(`${what} requires one of: ${allowed.join(", ")}`);
+  }
+}
+
+async function loadClaimForSettlement(tenantId: string, claimId: string) {
+  const claim = await prisma.claim.findFirst({ where: { id: claimId, tenantId, deletedAt: null } });
+  if (!claim) throw new ForbiddenError("Claim not found in this tenant.");
+  return claim;
+}
+
+/** Records the expected exposure while the claim is still being handled. */
+export async function setClaimReserve(
+  tenantId: string,
+  claimId: string,
+  actor: { userId: string; role: Role },
+  reserveAmountCents: number,
+): Promise<Claim> {
+  assertRole(actor.role, RESERVE_ROLES, "Setting a reserve");
+  const claim = await loadClaimForSettlement(tenantId, claimId);
+  assertReserveAllowed(claim.status, reserveAmountCents);
+
+  const updated = await prisma.claim.update({ where: { id: claim.id }, data: { reserveAmountCents } });
+  await recordAuditLog({
+    tenantId,
+    actorUserId: actor.userId,
+    action: "CLAIM_RESERVE_SET",
+    targetType: "Claim",
+    targetId: claim.id,
+    metadata: { reserveAmountCents, currency: claim.currency, previous: claim.reserveAmountCents },
+  });
+  return updated;
+}
+
+/**
+ * Records what the insurer agreed to pay, plus the excess borne by the
+ * claimant. Both are kept on the claim in its own currency.
+ */
+export async function setClaimApprovedAmount(
+  tenantId: string,
+  claimId: string,
+  actor: { userId: string; role: Role },
+  amounts: { approvedAmountCents: number; deductibleCents?: number | null },
+): Promise<Claim> {
+  assertRole(actor.role, APPROVED_AMOUNT_ROLES, "Approving a settlement amount");
+  const claim = await loadClaimForSettlement(tenantId, claimId);
+  assertApprovedAmountAllowed(claim.status, amounts.approvedAmountCents, amounts.deductibleCents);
+
+  const updated = await prisma.claim.update({
+    where: { id: claim.id },
+    data: {
+      approvedAmountCents: amounts.approvedAmountCents,
+      deductibleCents: amounts.deductibleCents ?? claim.deductibleCents,
+    },
+  });
+  await recordAuditLog({
+    tenantId,
+    actorUserId: actor.userId,
+    action: "CLAIM_AMOUNT_APPROVED",
+    targetType: "Claim",
+    targetId: claim.id,
+    metadata: {
+      approvedAmountCents: amounts.approvedAmountCents,
+      deductibleCents: updated.deductibleCents,
+      netPayableCents: netPayableCents(updated.approvedAmountCents, updated.deductibleCents),
+      currency: claim.currency,
+    },
+  });
+  return updated;
+}
+
+/**
+ * Marks the agreed payment as made. ClaimAI only records that this
+ * happened — it performs no payment and talks to no bank.
+ */
+export async function markClaimPaid(
+  tenantId: string,
+  claimId: string,
+  actor: { userId: string; role: Role },
+): Promise<Claim> {
+  assertRole(actor.role, APPROVED_AMOUNT_ROLES, "Marking a claim as paid");
+  const claim = await loadClaimForSettlement(tenantId, claimId);
+  assertPayable(claim.status, claim.approvedAmountCents);
+
+  const updated = await transitionClaimStatus(tenantId, claimId, "PAID", { reason: null, actorUserId: actor.userId });
+  await recordAuditLog({
+    tenantId,
+    actorUserId: actor.userId,
+    action: "CLAIM_MARKED_PAID",
+    targetType: "Claim",
+    targetId: claim.id,
+    metadata: {
+      approvedAmountCents: claim.approvedAmountCents,
+      deductibleCents: claim.deductibleCents,
+      netPayableCents: netPayableCents(claim.approvedAmountCents, claim.deductibleCents),
+      currency: claim.currency,
+    },
+  });
+  return updated;
 }
 
 export interface ListClaimsFilters {
@@ -278,7 +452,9 @@ export async function getClaimForTenant(tenantId: string, claimId: string) {
     },
   });
   if (!claim) throw new ForbiddenError("Claim not found in this tenant.");
-  return claim;
+  // Advisory only, and only ever on the staff-facing detail view — the
+  // public intake form must not reveal whether a policy number is valid.
+  return { ...claim, coverage: checkPolicyCoverage(claim.policy, claim.incidentDate) };
 }
 
 export async function assignClaim(tenantId: string, claimId: string, assigneeUserId: string | null, actorUserId: string) {
