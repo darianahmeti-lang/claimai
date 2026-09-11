@@ -5,6 +5,9 @@ FROM node:22-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache libc6-compat
 COPY package.json package-lock.json ./
+# `npm ci` runs the `postinstall` script (`prisma generate`), which needs
+# the schema file present — copy it in before installing rather than after.
+COPY prisma ./prisma
 RUN npm ci
 
 # ---- build -------------------------------------------------------------------
@@ -56,6 +59,8 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 claimai
 COPY package.json package-lock.json ./
+# Same reason as the deps stage above: postinstall needs the schema present.
+COPY prisma ./prisma
 RUN npm ci
 COPY . .
 RUN npx prisma generate
