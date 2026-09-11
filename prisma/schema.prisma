@@ -304,7 +304,11 @@ model Claim {
   aiStatus             String        @default("NOT_STARTED") // NOT_STARTED | QUEUED | PROCESSING | COMPLETED | FAILED
   emailStatus          String        @default("PENDING")     // PENDING | SENT | FAILED
 
-  idempotencyKey       String?       @unique
+  // Unique per tenant, never globally: the key is supplied by the caller,
+  // and an integrator that submits the same business event to two insurers
+  // would otherwise have the second submission silently resolve to the
+  // first insurer's claim. See @@unique below.
+  idempotencyKey       String?
 
   deletedAt            DateTime?
   createdAt            DateTime      @default(now())
@@ -323,6 +327,7 @@ model Claim {
   aiRuns               AIRun[]
   notifications        Notification[]
 
+  @@unique([tenantId, idempotencyKey])
   @@index([tenantId, createdAt])
   @@index([tenantId, status])
   @@index([tenantId, claimNumber])

@@ -19,7 +19,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const claim = await getClaimForTenant(ctx.tenant.id, id);
     assertClaimAccessible(ctx, claim);
 
-    const document = await getDownloadableDocument(ctx.tenant.id, documentId, ctx.session.userId);
+    const document = await getDownloadableDocument(ctx.tenant.id, claim.id, documentId, ctx.session.userId);
 
     const signedUrl = await getStorageProvider().getSignedDownloadUrl(
       document.storageKey,

@@ -35,7 +35,12 @@ export async function createClaim(
   assertProductionDataAllowed();
 
   if (input.idempotencyKey) {
-    const existing = await prisma.claim.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
+    // Scoped to the tenant: the key comes from the caller, so an unscoped
+    // lookup would let one insurer's retry resolve to another insurer's
+    // claim — disclosing it and silently dropping the new one.
+    const existing = await prisma.claim.findUnique({
+      where: { tenantId_idempotencyKey: { tenantId, idempotencyKey: input.idempotencyKey } },
+    });
     if (existing) return { claim: existing, isDuplicate: true };
   }
 
@@ -211,6 +216,13 @@ export interface ListClaimsFilters {
   search?: string;
   page?: number;
   pageSize?: number;
+  /**
+   * Restricts the result to claims belonging to this portal user, mirroring
+   * the `assertClaimAccessible` check the single-claim route applies. Without
+   * it a CUSTOMER would see the whole tenant's claim list even though they
+   * cannot open any individual foreign claim.
+   */
+  restrictToCustomerUserId?: string;
 }
 
 export async function listClaims(tenantId: string, filters: ListClaimsFilters) {
@@ -220,6 +232,7 @@ export async function listClaims(tenantId: string, filters: ListClaimsFilters) {
   const where: Prisma.ClaimWhereInput = {
     tenantId,
     deletedAt: null,
+    ...(filters.restrictToCustomerUserId ? { customer: { userId: filters.restrictToCustomerUserId } } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.claimType ? { claimType: filters.claimType } : {}),
     ...(filters.priority ? { priority: filters.priority as never } : {}),
