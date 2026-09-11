@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least-privilege default: every job gets read-only repo access unless a
+# job below explicitly grants more. No job in this workflow needs to write
+# to the repository, comment on PRs, or touch any other scope.
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/claimai_test?schema=public
+  REDIS_URL: redis://localhost:6379
+  APP_ENV: development
+  NODE_ENV: test
+  SESSION_SECRET: ci-session-secret-not-for-prod-000000000000
+  CSRF_SECRET: ci-csrf-secret-not-for-prod-0000000000000
+  STORAGE_PROVIDER: mock
+  EMAIL_PROVIDER: mock
+  MALWARE_SCAN_PROVIDER: mock
+  AI_PROVIDER: mock
+  BILLING_PROVIDER: mock
+  TEST_RECIPIENT: ci-test@example.invalid
+  PRODUCTION_DATA_ALLOWED: "false"
+
+jobs:
+  lint-typecheck-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: claimai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history (not the default shallow clone) so the Gitleaks
+          # scan below covers the whole repository, not just the latest
+          # commit — done via a local `git log` scan, not the GitHub API.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Runs the official Gitleaks CLI directly against the local checkout
+      # (git history + working tree) instead of the gitleaks/gitleaks-action
+      # wrapper. The wrapper calls `GET /repos/:owner/:repo/pulls/:number/commits`
+      # to compute the PR's commit range, which requires a `pull-requests`
+      # scope on GITHUB_TOKEN — a scope this workflow does not otherwise
+      # need for anything. Scanning locally needs only the `contents: read`
+      # this job already has to check the code out, so it works identically
+      # for pull_request and push events without any extra GitHub API
+      # permission at all. Pinned to a specific, verified image tag rather
+      # than `:latest` for supply-chain reproducibility.
+      - name: Gitleaks secret scan
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1
+        with:
+          args: >-
+            detect
+            --source=.
+            --redact
+            --verbose
+            --no-banner
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+
+      - name: Unit + integration tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Seed database for E2E
+        run: npx tsx prisma/seed.ts
+        env:
+          BOOTSTRAP_SUPER_ADMIN_EMAIL: admin@demo.local
+          BOOTSTRAP_SUPER_ADMIN_PASSWORD: ${{ secrets.CI_DEMO_PASSWORD || 'CiOnlyPlaceholder123!' }}
+
+      # The claim workflow E2E spec exercises the full pipeline (document
+      # scan -> extract -> AI analysis -> email), all of which run as
+      # BullMQ background jobs, not inline in the web request. Playwright's
+      # webServer config starts `npm run dev` for us, but nothing else
+      # starts the worker — without it those jobs sit queued in Redis
+      # forever and the "AI-Vorschlag" result never appears, which is
+      # exactly what caused this job to fail (confirmed by reproducing it
+      # locally with the worker stopped). Start it here, backgrounded, so
+      # it's consuming queues before the E2E tests submit a claim.
+      - name: Start background worker
+        run: |
+          nohup npx tsx scripts/worker.ts > worker.log 2>&1 &
+          echo "worker started (pid $!)"
+
+      - name: E2E tests
+        run: npx playwright test
+        env:
+          CI: "true"
+
+      - name: Upload worker log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-log
+          path: worker.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+      - run: npm ci
+      - name: npm audit (high+ severity)
+        run: npm audit --audit-level=high || true # informational — does not block merges yet, see SECURITY.md
+
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: lint-typecheck-test
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build application image
+        run: docker build --target runner -t claimai:ci .
+      - name: Build worker image
+        run: docker build --target worker -t claimai-worker:ci .

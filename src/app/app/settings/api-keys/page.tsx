@@ -1,0 +1,82 @@
+"use client";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+import { useEffect, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/csrf-client";
+import { formatDate } from "@/lib/utils";
+import { toast } from "sonner";
+
+export default function ApiKeysPage() {
+  const [keys, setKeys] = useState<any[]>([]);
+  const [name, setName] = useState("");
+  const [newKey, setNewKey] = useState<string | null>(null);
+
+  async function load() {
+    const res = await fetch("/api/v1/tenant/api-keys");
+    const j = await res.json();
+    setKeys(j.keys ?? []);
+  }
+  useEffect(() => { load(); }, []);
+
+  async function create(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await apiFetch("/api/v1/tenant/api-keys", { method: "POST", body: JSON.stringify({ name }) });
+    const j = await res.json();
+    if (res.ok) {
+      setNewKey(j.apiKey);
+      setName("");
+      load();
+    } else {
+      toast.error(j?.error?.message ?? "Fehler.");
+    }
+  }
+
+  async function revoke(id: string) {
+    const res = await apiFetch(`/api/v1/tenant/api-keys/${id}`, { method: "DELETE" });
+    if (res.ok) load();
+  }
+
+  return (
+    <div className="max-w-2xl space-y-6">
+      <h1 className="text-2xl font-semibold text-slate-900">API-Keys</h1>
+      {newKey && (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardContent className="pt-5 text-sm">
+            <p className="font-medium text-amber-900">Dieser Schlüssel wird nur einmal angezeigt — jetzt kopieren:</p>
+            <code className="mt-2 block break-all rounded bg-white p-2">{newKey}</code>
+          </CardContent>
+        </Card>
+      )}
+      <Card>
+        <CardHeader><CardTitle>Neuen Schlüssel erstellen</CardTitle></CardHeader>
+        <CardContent>
+          <form className="flex items-end gap-3" onSubmit={create}>
+            <div className="flex-1">
+              <Label htmlFor="name">Name</Label>
+              <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="z.B. Integration XY" />
+            </div>
+            <Button type="submit">Erstellen</Button>
+          </form>
+        </CardContent>
+      </Card>
+      <div className="rounded-lg border border-slate-200 bg-white">
+        {keys.length === 0 && <p className="p-4 text-sm text-slate-500">Keine API-Keys vorhanden.</p>}
+        {keys.map((k) => (
+          <div key={k.id} className="flex items-center justify-between border-b border-slate-100 px-4 py-3 last:border-0 text-sm">
+            <div>
+              <div className="font-medium">{k.name}</div>
+              <div className="text-xs text-slate-500 font-mono">{k.prefix}••••••••</div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-400">{k.revokedAt ? "Widerrufen" : k.lastUsedAt ? `Zuletzt: ${formatDate(k.lastUsedAt)}` : "Nie verwendet"}</span>
+              {!k.revokedAt && <Button size="sm" variant="outline" onClick={() => revoke(k.id)}>Widerrufen</Button>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

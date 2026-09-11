@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.env
+.env.local
+.env.*.local
+.local-storage
+.local-outbox
+npm-debug.log*
+coverage
+test-results
+playwright-report
+*.md
+docs
+infrastructure
+e2e

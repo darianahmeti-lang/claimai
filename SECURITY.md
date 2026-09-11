@@ -1,0 +1,68 @@
+# Security Policy
+
+ClaimAI follows a security-first architecture, built around the OWASP Top 10
+and OWASP ASVS as a baseline. This document is descriptive of the current
+implementation, not a certification. **ClaimAI is not ISO 27001 or SOC 2
+certified.** Claims about "bank-grade" or "100% secure" are never made —
+see `/security` in the app for the public-facing version of this page.
+
+## Reporting a vulnerability
+
+Please report suspected vulnerabilities privately to the security contact
+configured via `SUPPORT_EMAIL` for your deployment, rather than opening a
+public issue. Include: affected endpoint/component, reproduction steps,
+and impact. We aim to acknowledge reports within 3 business days.
+
+## Defense in depth, by layer
+
+| Layer | Controls |
+|---|---|
+| Network | WAF/CDN in front of the app (see `infrastructure/cloudflare/`), private DB/storage subnets in production (see `infrastructure/terraform-aws/`) |
+| Transport | TLS 1.2+ (1.3 preferred) everywhere; HSTS in production |
+| Application | RBAC + tenant-scoped queries on every endpoint; Zod validation at every boundary; CSRF double-submit tokens; strict CORS allowlist; nonce-based CSP |
+| Auth | Argon2id password hashing; TOTP MFA + hashed recovery codes; progressive account lockout; session revocation on password/MFA change |
+| Data | Tenant isolation enforced server-side (never trusted from the client); private object storage with signed, short-lived, audited download URLs; malware scanning before any document is usable |
+| AI | Structured, schema-validated output only; document/user content is always treated as untrusted data; explicit prompt-injection defenses (see `src/ai/prompts.ts`); human-in-the-loop for every consequential action |
+| Operations | Structured, redacted logging; rate limiting (Redis-backed) on auth, claim creation, uploads, AI, admin API; audit log for sensitive actions; production data gate (`PRODUCTION_DATA_ALLOWED`) |
+
+## Known, accepted trade-offs in this codebase
+
+These are deliberate scope decisions for a pilot-stage codebase, tracked
+here rather than hidden:
+
+- **Webhook signing secrets are stored server-side in the primary database**
+  (not a dedicated secrets manager/KMS). This is necessary because HMAC
+  signing requires the raw secret, not a one-way hash (unlike API keys).
+  Production deployments should move this to envelope encryption or a
+  secrets manager — see `docs/DEPLOYMENT.md`.
+- **ClamAV integration is implemented but disabled by default**
+  (`MALWARE_SCAN_PROVIDER=mock`). The mock scanner detects the EICAR test
+  file so the quarantine pipeline is verifiably real, but production
+  deployments handling real documents must configure a real scanner.
+- **CAPTCHA/Turnstile on the public claim form is not wired in** — the
+  honeypot field + per-IP rate limiting provide baseline abuse protection;
+  `TURNSTILE_SECRET_KEY` is reserved for this and documented as a TODO in
+  `src/app/api/v1/public/claims/route.ts`.
+- **No SSO/SAML/SCIM yet** — `FEATURE_SSO` exists as a flag for future work;
+  never presented as available in the UI while disabled.
+
+## Dependency & supply chain
+
+- `npm audit` runs in CI (informational; see `.github/workflows/ci.yml`).
+- Gitleaks runs on every PR to catch committed secrets.
+- Dependencies are pinned via `package-lock.json`; review `npm audit`
+  output before upgrading anything touching auth, crypto, or file
+  handling.
+
+## Security testing
+
+- Automated tests cover: tenant isolation / IDOR (`claim-service.integration.test.ts`,
+  `e2e/tenant-isolation.spec.ts`), SSRF guarding (`ssrf-guard.test.ts`),
+  malware/EICAR detection (`malware-scan.test.ts`), upload content-sniffing
+  (`file-validation.test.ts`), AI output schema hardening against
+  prompt-injection-shaped payloads (`ai/provider.test.ts`), password
+  hashing and account lockout (`auth-service.integration.test.ts`), and
+  the claim status state machine (`claim-workflow.test.ts`).
+- Before every production deploy, run through `docs/SECURITY_CHECKLIST.md`.
+
+See also: `docs/THREAT_MODEL.md`, `docs/ARCHITECTURE.md`, `docs/privacy/`.

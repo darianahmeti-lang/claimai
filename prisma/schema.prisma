@@ -1,0 +1,785 @@
+// ClaimAI — Prisma schema
+// Layered architecture: this is the single source of truth for persisted
+// entities. Business rules live in src/domain and src/services, not here.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy & Identity
+// ---------------------------------------------------------------------------
+
+enum DataRegion {
+  CH
+  EU
+  OTHER
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+model Tenant {
+  id                    String       @id @default(uuid())
+  name                  String
+  slug                  String       @unique
+  status                TenantStatus @default(ACTIVE)
+  dataRegion            DataRegion   @default(CH)
+
+  claimsEmail           String?
+  supportEmail          String?
+  logoUrl               String?
+  primaryColor          String?
+
+  // Retention configuration (days). Null = use system default.
+  claimRetentionDays     Int?
+  documentRetentionDays  Int?
+  auditLogRetentionDays  Int?
+  aiOutputRetentionDays  Int?
+
+  aiProvider            String?      // overrides system default per tenant
+  aiModel               String?
+  aiDataRetentionMode   String       @default("no_training")
+
+  featureFlags          Json         @default("{}")
+
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  memberships           Membership[]
+  customers             Customer[]
+  policies              Policy[]
+  claims                Claim[]
+  documents             Document[]
+  rules                 Rule[]
+  notifications         Notification[]
+  auditLogs             AuditLog[]
+  apiKeys               ApiKey[]
+  webhooks              Webhook[]
+  subscription          Subscription?
+  usageRecords          UsageRecord[]
+  securityIncidents     SecurityIncident[]
+  privacyRequests       PrivacyRequest[]
+  emailEvents           EmailEvent[]
+  systemSettings        SystemSetting[]
+  messages              Message[]
+  aiRuns                AIRun[]
+  dataDeletionRequests  DataDeletionRequest[]
+
+  @@index([status])
+}
+
+enum GlobalRole {
+  SUPER_ADMIN
+  USER
+}
+
+model User {
+  id                     String     @id @default(uuid())
+  email                  String     @unique
+  emailVerifiedAt        DateTime?
+  passwordHash           String
+  globalRole             GlobalRole @default(USER)
+
+  firstName              String?
+  lastName               String?
+
+  mfaEnabled             Boolean    @default(false)
+  mfaSecretEncrypted     String?
+  mfaRecoveryCodesHashed String[]   @default([])
+
+  failedLoginAttempts    Int        @default(0)
+  lockedUntil            DateTime?
+
+  termsAcceptedVersion   String?
+  termsAcceptedAt        DateTime?
+  privacyAcceptedVersion String?
+  privacyAcceptedAt      DateTime?
+
+  deletedAt              DateTime?
+
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  memberships            Membership[]
+  sessions               Session[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens    PasswordResetToken[]
+  customerProfile        Customer?
+  auditLogsAsActor       AuditLog[]            @relation("AuditActor")
+  assignedClaims         Claim[]               @relation("AssignedAgent")
+  uploadedDocuments      Document[]            @relation("UploadedBy")
+  notifications          Notification[]
+  messages               Message[]             @relation("MessageAuthor")
+  privacyRequests        PrivacyRequest[]      @relation("PrivacyRequester")
+  aiRunsReviewed         AIRun[]                @relation("HumanReviewer")
+  claimStatusChanges     ClaimStatusHistory[]
+
+  @@index([globalRole])
+}
+
+enum Role {
+  TENANT_ADMIN
+  MANAGER
+  CLAIMS_AGENT
+  AUDITOR
+  VIEWER
+  CUSTOMER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  DISABLED
+}
+
+model Membership {
+  id        String           @id @default(uuid())
+  userId    String
+  tenantId  String
+  role      Role
+  status    MembershipStatus @default(ACTIVE)
+  invitedAt DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId, role])
+}
+
+model Session {
+  id           String    @id @default(uuid())
+  userId       String
+  tokenHash    String    @unique
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  mfaVerified  Boolean   @default(false)
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Customers & Policies
+// ---------------------------------------------------------------------------
+
+model Customer {
+  id          String    @id @default(uuid())
+  tenantId    String
+  userId      String?   @unique // linked portal login, optional
+  firstName   String
+  lastName    String
+  email       String
+  phone       String?
+  addressLine String?
+  city        String?
+  postalCode  String?
+  country     String?
+
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id])
+  policies    Policy[]
+  claims      Claim[]
+
+  @@index([tenantId, email])
+  @@index([tenantId, createdAt])
+}
+
+model Policy {
+  id           String   @id @default(uuid())
+  tenantId     String
+  customerId   String
+  policyNumber String
+  productType  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  claims       Claim[]
+
+  @@unique([tenantId, policyNumber])
+  @@index([tenantId, customerId])
+}
+
+// ---------------------------------------------------------------------------
+// Claims
+// ---------------------------------------------------------------------------
+
+enum ClaimStatus {
+  DRAFT
+  SUBMITTED
+  RECEIVED
+  PROCESSING
+  AI_REVIEW
+  NEEDS_INFORMATION
+  MANUAL_REVIEW
+  APPROVED
+  REJECTED
+  CLOSED
+  ARCHIVED
+}
+
+enum ClaimPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model ClaimNumberCounter {
+  year    Int @id
+  counter Int @default(0)
+}
+
+model Claim {
+  id                   String        @id @default(uuid())
+  tenantId             String
+  claimNumber          String        @unique
+  policyId             String?
+  policyNumber         String?
+  customerId           String
+  assignedUserId       String?
+
+  status               ClaimStatus   @default(DRAFT)
+  priority             ClaimPriority @default(MEDIUM)
+  claimType            String
+  incidentDate         DateTime
+  incidentTime         String?
+  location             String?
+  description          String
+
+  amountCents          Int?
+  currency             String        @default("CHF")
+
+  source               String        @default("PORTAL") // PORTAL | AGENT | API | IMPORT
+  privacyNoticeVersion String?
+
+  aiStatus             String        @default("NOT_STARTED") // NOT_STARTED | QUEUED | PROCESSING | COMPLETED | FAILED
+  emailStatus          String        @default("PENDING")     // PENDING | SENT | FAILED
+
+  idempotencyKey       String?       @unique
+
+  deletedAt            DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  reportedAt           DateTime      @default(now())
+  closedAt             DateTime?
+
+  tenant               Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer             Customer             @relation(fields: [customerId], references: [id])
+  policy               Policy?              @relation(fields: [policyId], references: [id])
+  assignedAgent        User?                @relation("AssignedAgent", fields: [assignedUserId], references: [id])
+  documents            Document[]
+  statusHistory        ClaimStatusHistory[]
+  ruleResults          ClaimRuleResult[]
+  messages             Message[]
+  aiRuns               AIRun[]
+  notifications        Notification[]
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+  @@index([tenantId, claimNumber])
+  @@index([tenantId, customerId])
+  @@index([tenantId, assignedUserId])
+}
+
+model ClaimStatusHistory {
+  id          String      @id @default(uuid())
+  claimId     String
+  fromStatus  ClaimStatus?
+  toStatus    ClaimStatus
+  reason      String?
+  changedById String?
+  createdAt   DateTime    @default(now())
+
+  claim       Claim       @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  changedBy   User?       @relation(fields: [changedById], references: [id])
+
+  @@index([claimId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Documents
+// ---------------------------------------------------------------------------
+
+enum ScanStatus {
+  UPLOADED
+  SCANNING
+  CLEAN
+  INFECTED
+  REJECTED
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+model Document {
+  id                 String           @id @default(uuid())
+  tenantId           String
+  claimId            String
+  storageKey         String           @unique
+  originalFilename   String
+  sanitizedFilename  String
+  mimeType           String
+  size               Int
+  checksumSha256     String
+  uploadedById       String?
+
+  scanStatus         ScanStatus       @default(UPLOADED)
+  processingStatus   ProcessingStatus @default(PENDING)
+  extractionVersion  String?
+  ocrProvider        String?
+  extractedText      String?
+
+  rejectionReason    String?
+
+  deletedAt          DateTime?
+  uploadedAt         DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  tenant             Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  claim              Claim            @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  uploadedBy         User?            @relation("UploadedBy", fields: [uploadedById], references: [id])
+
+  @@index([tenantId, claimId])
+  @@index([checksumSha256])
+}
+
+// ---------------------------------------------------------------------------
+// Rules
+// ---------------------------------------------------------------------------
+
+model Rule {
+  id         String   @id @default(uuid())
+  tenantId   String
+  name       String
+  definition Json     // JSON DSL, evaluated by src/domain/rule-engine (no eval())
+  version    Int      @default(1)
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  results    ClaimRuleResult[]
+
+  @@index([tenantId, enabled])
+}
+
+model ClaimRuleResult {
+  id         String   @id @default(uuid())
+  claimId    String
+  ruleId     String
+  ruleVersion Int
+  matched    Boolean
+  actions    Json
+  createdAt  DateTime @default(now())
+
+  claim      Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  rule       Rule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+}
+
+// ---------------------------------------------------------------------------
+// AI
+// ---------------------------------------------------------------------------
+
+model AIRun {
+  id               String    @id @default(uuid())
+  tenantId         String
+  claimId          String
+  provider         String
+  model            String
+  promptVersion    String
+  inputDocumentIds String[]  @default([])
+  output           Json?
+  error            String?
+  status           String    @default("RUNNING") // RUNNING | COMPLETED | FAILED
+  startedAt        DateTime  @default(now())
+  completedAt      DateTime?
+
+  humanReviewerId  String?
+  humanDecision    String?   // ACCEPTED | OVERRIDDEN | PENDING
+  overrideReason   String?
+  decidedAt        DateTime?
+
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  claim            Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  humanReviewer    User?     @relation("HumanReviewer", fields: [humanReviewerId], references: [id])
+
+  @@index([tenantId, claimId])
+  @@index([claimId, startedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Communication
+// ---------------------------------------------------------------------------
+
+enum MessageAuthorType {
+  AGENT
+  CUSTOMER
+  SYSTEM
+}
+
+enum MessageVisibility {
+  INTERNAL
+  CUSTOMER
+}
+
+model Message {
+  id           String            @id @default(uuid())
+  tenantId     String
+  claimId      String
+  authorType   MessageAuthorType
+  visibility   MessageVisibility
+  authorUserId String?
+  body         String
+  createdAt    DateTime          @default(now())
+
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  claim        Claim             @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  authorUser   User?             @relation("MessageAuthor", fields: [authorUserId], references: [id])
+
+  @@index([tenantId, claimId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  claimId   String?
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  claim     Claim?   @relation(fields: [claimId], references: [id])
+
+  @@index([tenantId, userId, readAt])
+}
+
+// ---------------------------------------------------------------------------
+// Audit
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String?
+  actorUserId String?
+  action     String
+  targetType String?
+  targetId   String?
+  ip         String?
+  result     String   @default("SUCCESS") // SUCCESS | FAILURE
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  tenant     Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor      User?    @relation("AuditActor", fields: [actorUserId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([action])
+  @@index([targetType, targetId])
+}
+
+// ---------------------------------------------------------------------------
+// API keys & webhooks
+// ---------------------------------------------------------------------------
+
+model ApiKey {
+  id         String    @id @default(uuid())
+  tenantId   String
+  name       String
+  prefix     String
+  hashedKey  String    @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model Webhook {
+  id         String    @id @default(uuid())
+  tenantId   String
+  url        String
+  // Signing secret used to HMAC-sign delivered payloads. Unlike API keys or
+  // passwords this must be reversible (the server needs the raw value to
+  // sign every delivery), so it is NOT a one-way hash. In production this
+  // should be encrypted at rest via envelope encryption / a secrets
+  // manager; here it relies on database-level encryption at rest.
+  secret     String
+  events     String[]
+  enabled    Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deliveries WebhookDelivery[]
+
+  @@index([tenantId])
+}
+
+model WebhookDelivery {
+  id            String   @id @default(uuid())
+  webhookId     String
+  event         String
+  payload       Json
+  status        String   @default("PENDING") // PENDING | DELIVERED | FAILED
+  attempts      Int      @default(0)
+  lastAttemptAt DateTime?
+  createdAt     DateTime @default(now())
+
+  webhook       Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Billing
+// ---------------------------------------------------------------------------
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+model Subscription {
+  id                   String             @id @default(uuid())
+  tenantId             String             @unique
+  plan                 String             @default("starter")
+  status               SubscriptionStatus @default(TRIALING)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  tenant               Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoices             Invoice[]
+}
+
+model Invoice {
+  id              String   @id @default(uuid())
+  subscriptionId  String
+  stripeInvoiceId String?  @unique
+  amountCents     Int
+  currency        String   @default("CHF")
+  status          String
+  issuedAt        DateTime @default(now())
+
+  subscription    Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+}
+
+model UsageRecord {
+  id                String   @id @default(uuid())
+  tenantId          String
+  period            String   // YYYY-MM
+  claimsCreated     Int      @default(0)
+  documentsUploaded Int      @default(0)
+  aiTokensUsed      Int      @default(0)
+  storageBytes      BigInt   @default(0)
+  apiCalls          Int      @default(0)
+  updatedAt         DateTime @updatedAt
+
+  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, period])
+}
+
+// ---------------------------------------------------------------------------
+// Security & Privacy
+// ---------------------------------------------------------------------------
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  CONTAINED
+  RESOLVED
+}
+
+model SecurityIncident {
+  id                 String           @id @default(uuid())
+  severity           IncidentSeverity
+  detectedAt         DateTime         @default(now())
+  description        String
+  affectedTenantId   String?
+  affectedDataTypes  String[]         @default([])
+  status             IncidentStatus   @default(OPEN)
+  owner              String?
+  containment        String?
+  resolution         String?
+  notifiedAt         DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  affectedTenant     Tenant?          @relation(fields: [affectedTenantId], references: [id])
+
+  @@index([status])
+}
+
+enum PrivacyRequestType {
+  EXPORT
+  DELETE
+  RECTIFY
+}
+
+enum PrivacyRequestStatus {
+  PENDING
+  VERIFYING
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+model PrivacyRequest {
+  id             String                @id @default(uuid())
+  tenantId       String
+  requestedById  String
+  type           PrivacyRequestType
+  status         PrivacyRequestStatus  @default(PENDING)
+  scope          String?
+  reason         String?
+  createdAt      DateTime              @default(now())
+  completedAt    DateTime?
+
+  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  requestedBy    User                  @relation("PrivacyRequester", fields: [requestedById], references: [id])
+  export         DataExport?
+
+  @@index([tenantId, status])
+}
+
+model DataExport {
+  id               String   @id @default(uuid())
+  privacyRequestId String   @unique
+  storageKey       String?
+  status           String   @default("PENDING") // PENDING | READY | FAILED | EXPIRED
+  expiresAt        DateTime?
+  createdAt        DateTime @default(now())
+
+  privacyRequest   PrivacyRequest @relation(fields: [privacyRequestId], references: [id], onDelete: Cascade)
+}
+
+model DataDeletionRequest {
+  id             String    @id @default(uuid())
+  tenantId       String
+  targetType     String    // ACCOUNT | CUSTOMER | CLAIM | DOCUMENT
+  targetId       String
+  status         String    @default("PENDING") // PENDING | COMPLETED | BLOCKED
+  blockedReason  String?
+  requestedAt    DateTime  @default(now())
+  completedAt    DateTime?
+
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Email
+// ---------------------------------------------------------------------------
+
+model EmailEvent {
+  id             String   @id @default(uuid())
+  tenantId       String?
+  claimId        String?
+  to             String
+  subject        String
+  template       String
+  status         String   @default("PENDING") // PENDING | PROCESSING | SENT | FAILED | RETRYING
+  attempts       Int      @default(0)
+  idempotencyKey String   @unique
+  lastError      String?
+  createdAt      DateTime @default(now())
+  sentAt         DateTime?
+
+  tenant         Tenant?  @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// System settings
+// ---------------------------------------------------------------------------
+
+model SystemSetting {
+  id        String   @id @default(uuid())
+  tenantId  String?  // null = global system setting
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+}

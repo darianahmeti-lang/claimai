@@ -1,0 +1,360 @@
+openapi: 3.0.3
+info:
+  title: ClaimAI API
+  version: "1.0"
+  description: >
+    ClaimAI REST API (v1). Session-cookie authenticated for the web app;
+    tenant API keys (`Authorization: Bearer clm_live_...` /
+    `clm_test_...`) for programmatic/server-to-server integrations.
+    All endpoints are tenant-scoped server-side — tenantId is never
+    accepted from the client.
+servers:
+  - url: https://api.example.invalid/api/v1
+    description: Production (placeholder — replace with your deployment domain)
+  - url: http://localhost:3000/api/v1
+    description: Local development
+
+security:
+  - cookieAuth: []
+  - apiKeyAuth: []
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: claimai_session
+    apiKeyAuth:
+      type: http
+      scheme: bearer
+      description: Tenant API key, prefixed `clm_live_` or `clm_test_`.
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: CLAIM_NOT_FOUND }
+            message: { type: string, example: "Schadenfall nicht gefunden" }
+            requestId: { type: string, format: uuid }
+    Claim:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        claimNumber: { type: string, example: "CL-2026-000123" }
+        status:
+          type: string
+          enum: [DRAFT, SUBMITTED, RECEIVED, PROCESSING, AI_REVIEW, NEEDS_INFORMATION, MANUAL_REVIEW, APPROVED, REJECTED, CLOSED, ARCHIVED]
+        priority: { type: string, enum: [LOW, MEDIUM, HIGH, URGENT] }
+        claimType: { type: string }
+        amountCents: { type: integer, nullable: true }
+        currency: { type: string, example: CHF }
+        description: { type: string }
+        aiStatus: { type: string, enum: [NOT_STARTED, QUEUED, PROCESSING, COMPLETED, FAILED] }
+        emailStatus: { type: string, enum: [PENDING, SENT, FAILED] }
+        createdAt: { type: string, format: date-time }
+    ClaimAnalysisOutput:
+      type: object
+      description: >
+        Structured, schema-validated AI output (never free text). See
+        docs/ARCHITECTURE.md for the prompt-injection defenses around this.
+      properties:
+        claimType: { type: string }
+        extractedFields: { type: object, additionalProperties: true }
+        missingInformation: { type: array, items: { type: string } }
+        inconsistencies: { type: array, items: { type: string } }
+        flags: { type: array, items: { type: string } }
+        modelAssessmentScore:
+          type: number
+          description: Internal 0-1 score, NOT a calibrated probability.
+        summary: { type: string }
+        recommendedNextAction:
+          type: string
+          enum: [APPROVE_CANDIDATE, REQUEST_MORE_INFORMATION, ESCALATE_MANUAL_REVIEW, LIKELY_REJECT_CANDIDATE]
+        draftResponse: { type: string }
+    ApiErrorResponse:
+      $ref: "#/components/schemas/Error"
+
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user (optionally creating a new tenant)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, firstName, lastName]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                firstName: { type: string }
+                lastName: { type: string }
+                tenantName: { type: string }
+      responses:
+        "200": { description: Registration accepted (generic response; does not reveal if the account already existed) }
+        "400": { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: Rate limited }
+
+  /auth/login:
+    post:
+      summary: Log in with email + password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Success, or MFA challenge required
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mfaRequired: { type: boolean }
+                  userId: { type: string, format: uuid }
+        "401": { description: Invalid credentials }
+        "423": { description: Account temporarily locked }
+        "429": { description: Rate limited }
+
+  /auth/logout:
+    post:
+      summary: Log out and revoke the current session
+      responses:
+        "200": { description: OK }
+
+  /claims:
+    get:
+      summary: List claims for the current tenant (paginated, filterable)
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, default: 25, maximum: 100 }
+      responses:
+        "200":
+          description: Paginated claim list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Claim" } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  pageSize: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      summary: Create a claim as staff (e.g. a phone-reported claim)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName, email, claimType, incidentDate, description]
+      responses:
+        "201":
+          description: Claim created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  claim: { $ref: "#/components/schemas/Claim" }
+        "403": { description: Forbidden — insufficient role }
+
+  /claims/{id}:
+    get:
+      summary: Get a single claim (tenant- and role-scoped)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Claim detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { claim: { $ref: "#/components/schemas/Claim" } }
+        "403": { description: Not found in this tenant (never distinguishes "exists elsewhere" from "does not exist") }
+    patch:
+      summary: Transition claim status or (re)assign it
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [TRANSITION_STATUS, ASSIGN] }
+                toStatus: { type: string }
+                reason: { type: string }
+                assigneeUserId: { type: string, format: uuid, nullable: true }
+      responses:
+        "200": { description: Updated claim }
+
+  /claims/{id}/documents:
+    post:
+      summary: Upload one or more documents to a claim (multipart/form-data)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items: { type: string, format: binary }
+      responses:
+        "201": { description: Upload results per file (individual failures do not fail the whole request) }
+
+  /claims/{id}/documents/{documentId}/download:
+    get:
+      summary: Download a document (short-lived signed URL or streamed bytes)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: documentId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "302": { description: Redirect to a signed storage URL (production/S3) }
+        "200": { description: Streamed file bytes (local mock storage) }
+        "403": { description: Not available (wrong tenant, or not yet scanned clean) }
+
+  /claims/{id}/analyze:
+    post:
+      summary: (Re-)trigger AI analysis for a claim
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Analysis job queued }
+        "403": { description: Feature disabled or insufficient role }
+        "429": { description: Tenant AI quota exceeded }
+
+  /claims/{id}/ai-runs/{runId}/decision:
+    post:
+      summary: Record a human decision on an AI run (accept or override)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: runId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [ACCEPTED, OVERRIDDEN] }
+                overrideReason: { type: string, description: Required when decision=OVERRIDDEN }
+      responses:
+        "200": { description: Decision recorded }
+
+  /claims/{id}/audit:
+    get:
+      summary: List audit log entries for a claim
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Paginated audit log entries }
+
+  /public/claims:
+    post:
+      summary: Public, unauthenticated claim submission (the "Schaden melden" flow)
+      description: >
+        multipart/form-data with a `payload` field (JSON) and zero or more
+        `files`. Rate-limited per IP; a honeypot field silently no-ops
+        automated spam submissions.
+      responses:
+        "201":
+          description: Claim created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  claimNumber: { type: string }
+                  claimId: { type: string, format: uuid }
+                  status: { type: string }
+        "404": { description: Unknown or inactive tenant slug }
+        "429": { description: Rate limited }
+
+  /privacy/export:
+    post:
+      summary: Request an asynchronous export of the caller's own data
+      responses:
+        "202": { description: Export requested }
+    get:
+      summary: Check export status / get a download URL once ready
+      parameters:
+        - in: query
+          name: requestId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Export status }
+
+  /privacy/delete:
+    post:
+      summary: Request deletion of the caller's own account (or, for staff, a customer/claim/document)
+      responses:
+        "200": { description: Deletion request created (may be BLOCKED with a reason if retention rules apply) }
+
+  /billing/checkout:
+    post:
+      summary: Start a Stripe Checkout session (or activate a plan in demo/mock mode if Stripe is not configured)
+      responses:
+        "200": { description: Checkout session URL, or mock activation confirmation }
+
+responses:
+  Unauthorized:
+    description: Authentication required
+    content:
+      application/json:
+        schema: { $ref: "#/components/schemas/Error" }
