@@ -1,6 +1,7 @@
 import { describe, it, expect, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { registerUser, verifyCredentials, requestPasswordReset, completePasswordReset } from "@/services/auth-service";
+import { registerUser, verifyCredentials, verifyEmail, requestPasswordReset, completePasswordReset } from "@/services/auth-service";
+import { mockOutbox } from "@/emails/mock-provider";
 import crypto from "node:crypto";
 
 describe("AuthService (integration)", () => {
@@ -19,6 +20,14 @@ describe("AuthService (integration)", () => {
     const email = `test-${crypto.randomUUID()}@example.invalid`;
     emails.push(email);
     return email;
+  }
+
+  /** Walks the real confirmation flow using the token that was emailed. */
+  async function confirmEmail(email: string) {
+    const message = [...mockOutbox].reverse().find((m) => m.to === email && m.html.includes("/verify-email?token="));
+    if (!message) throw new Error(`No verification email was sent to ${email}`);
+    const token = decodeURIComponent(message.html.match(/\/verify-email\?token=([A-Za-z0-9_%-]+)/)![1]);
+    await verifyEmail(token);
   }
 
   it("registers a user with a hashed password, never plaintext", async () => {
@@ -41,12 +50,41 @@ describe("AuthService (integration)", () => {
   it("verifies correct credentials and rejects incorrect ones", async () => {
     const email = freshEmail();
     await registerUser({ email, password: "correct-horse-battery-staple", firstName: "T", lastName: "U" });
+    await confirmEmail(email);
 
     const ok = await verifyCredentials(email, "correct-horse-battery-staple", "127.0.0.1");
     expect(ok.status).toBe("SUCCESS");
 
     const bad = await verifyCredentials(email, "wrong-password-entirely", "127.0.0.1");
     expect(bad.status).toBe("INVALID_CREDENTIALS");
+  });
+
+  it("refuses login until the email address has been confirmed", async () => {
+    const email = freshEmail();
+    const password = "correct-horse-battery-staple";
+    await registerUser({ email, password, firstName: "T", lastName: "U" });
+
+    // Right password, but the address was never confirmed — the whole
+    // verification flow is pointless if an unconfirmed account can just
+    // log in anyway, which is exactly what used to happen.
+    const before = await verifyCredentials(email, password, "127.0.0.1");
+    expect(before.status).toBe("EMAIL_NOT_VERIFIED");
+
+    await confirmEmail(email);
+
+    const after = await verifyCredentials(email, password, "127.0.0.1");
+    expect(after.status).toBe("SUCCESS");
+  });
+
+  it("does not let an unverified address be used to enumerate accounts", async () => {
+    const email = freshEmail();
+    await registerUser({ email, password: "correct-horse-battery-staple", firstName: "T", lastName: "U" });
+
+    // A wrong password on an unverified account must look exactly like a
+    // wrong password on any other account — never "this address exists
+    // but is unverified".
+    const result = await verifyCredentials(email, "wrong-password-entirely", "127.0.0.1");
+    expect(result.status).toBe("INVALID_CREDENTIALS");
   });
 
   it("locks the account after repeated failed attempts", async () => {

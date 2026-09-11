@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { verificationLinkFor } from "./helpers";
 
 /**
  * End-to-end coverage of the core promise of the product (spec §57, §208):
@@ -25,6 +26,19 @@ test.describe("Full claim workflow", () => {
     await page.getByLabel(/Passwort/).fill(password);
     await page.getByRole("button", { name: "Konto erstellen" }).click();
     await expect(page.getByText(/Bestätigungs-E-Mail versendet/)).toBeVisible();
+
+    // Login is refused until the address is confirmed, so walk the real
+    // verification journey: pull the link out of the message the mock
+    // email provider just wrote to .local-outbox/ and open it, exactly
+    // as the user would from their inbox.
+    await page.goto("/login");
+    await page.getByLabel("E-Mail").fill(email);
+    await page.getByLabel("Passwort").fill(password);
+    await page.getByRole("button", { name: "Anmelden" }).click();
+    await expect(page.getByText(/bestätigen Sie zuerst Ihre E-Mail-Adresse/i)).toBeVisible();
+
+    await page.goto(verificationLinkFor(email));
+    await expect(page.getByText(/bestätigt/i)).toBeVisible();
 
     await page.goto("/login");
     await page.getByLabel("E-Mail").fill(email);
