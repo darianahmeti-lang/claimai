@@ -4,8 +4,37 @@ import { getAIProvider } from "@/ai";
 import { PROMPT_VERSION } from "@/ai/schema";
 import { recordAuditLog } from "@/services/audit-service";
 import { transitionClaimStatus, evaluateRulesForClaim } from "@/services/claim-service";
+import { notifyClaimStaff } from "@/services/notification-service";
+import { canTransition } from "@/domain/claim-workflow";
 import { config } from "@/lib/config";
 import type { ClaimAnalyzeJob } from "@/jobs/queue";
+import type { ClaimStatus } from "@prisma/client";
+
+/**
+ * Applies a status transition only if it is actually legal from the
+ * claim's *current* DB status. AI analysis can be re-triggered manually
+ * (the "AI-Analyse erneut starten" action) on a claim that already went
+ * through review once — in that case the "next status" the AI recommends
+ * (e.g. AI_REVIEW again) is often not a valid transition from where the
+ * claim already is (e.g. already AI_REVIEW, or already moved on to
+ * MANUAL_REVIEW by a human). That is not a failure: the analysis itself
+ * still succeeded and its result is still useful for review, so this
+ * silently skips a no-op/invalid transition instead of throwing — which
+ * previously caused a *successful* AI run to be mislabeled FAILED purely
+ * because of an unrelated status-transition error thrown after the real
+ * work was already done.
+ */
+async function transitionIfPossible(
+  tenantId: string,
+  claimId: string,
+  toStatus: ClaimStatus,
+  opts: { reason?: string | null; actorUserId?: string | null },
+): Promise<void> {
+  const current = await prisma.claim.findUnique({ where: { id: claimId }, select: { status: true } });
+  if (current && canTransition(current.status, toStatus)) {
+    await transitionClaimStatus(tenantId, claimId, toStatus, opts);
+  }
+}
 
 /**
  * Claim -> AI analysis (spec §11, §65, §106, §187). AI failure never blocks
@@ -76,7 +105,7 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
 
     const nextStatus =
       output.recommendedNextAction === "REQUEST_MORE_INFORMATION" ? "NEEDS_INFORMATION" : "AI_REVIEW";
-    await transitionClaimStatus(claim.tenantId, claim.id, nextStatus, {
+    await transitionIfPossible(claim.tenantId, claim.id, nextStatus, {
       reason: nextStatus === "NEEDS_INFORMATION" ? "AI-Analyse: fehlende Angaben." : null,
       actorUserId: null,
     });
@@ -88,6 +117,18 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       targetId: claim.id,
       metadata: { aiRunId: aiRun.id },
     });
+
+    await notifyClaimStaff(claim.tenantId, claim.id, {
+      type: nextStatus === "NEEDS_INFORMATION" ? "CLAIM_NEEDS_INFORMATION" : "AI_ANALYSIS_COMPLETED",
+      title:
+        nextStatus === "NEEDS_INFORMATION"
+          ? `Weitere Informationen erforderlich: ${claim.claimNumber}`
+          : `AI-Analyse fertig: ${claim.claimNumber}`,
+      body:
+        nextStatus === "NEEDS_INFORMATION"
+          ? "Die AI-Analyse hat fehlende Angaben festgestellt."
+          : "Die AI-Analyse wurde abgeschlossen und wartet auf menschliche Prüfung.",
+    }).catch(() => undefined);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error("claim.analyze failed", { claimId: claim.id, error: message });
@@ -95,10 +136,10 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
     await prisma.aIRun.update({ where: { id: aiRun.id }, data: { status: "FAILED", error: message, completedAt: new Date() } });
     await prisma.claim.update({ where: { id: claim.id }, data: { aiStatus: "FAILED" } });
 
-    await transitionClaimStatus(claim.tenantId, claim.id, "MANUAL_REVIEW", {
+    await transitionIfPossible(claim.tenantId, claim.id, "MANUAL_REVIEW", {
       reason: "AI-Analyse fehlgeschlagen - manuelle Prüfung erforderlich.",
       actorUserId: null,
-    }).catch(() => undefined);
+    });
 
     await recordAuditLog({
       tenantId: claim.tenantId,
@@ -108,5 +149,11 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       result: "FAILURE",
       metadata: { aiRunId: aiRun.id, error: message },
     });
+
+    await notifyClaimStaff(claim.tenantId, claim.id, {
+      type: "AI_ANALYSIS_FAILED",
+      title: `AI-Analyse fehlgeschlagen: ${claim.claimNumber}`,
+      body: "Die AI-Analyse konnte nicht abgeschlossen werden — manuelle Prüfung erforderlich.",
+    }).catch(() => undefined);
   }
 }

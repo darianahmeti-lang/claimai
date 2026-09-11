@@ -95,6 +95,7 @@ export async function getDownloadableDocument(tenantId: string, documentId: stri
     action: "DOCUMENT_DOWNLOADED",
     targetType: "Document",
     targetId: document.id,
+    metadata: { claimId: document.claimId },
   });
 
   return document;
@@ -105,5 +106,12 @@ export async function deleteDocument(tenantId: string, documentId: string, actor
   if (!document) throw new ForbiddenError("Document not found in this tenant.");
 
   await prisma.document.update({ where: { id: document.id }, data: { deletedAt: new Date() } });
-  await recordAuditLog({ tenantId, actorUserId, action: "DOCUMENT_DELETED", targetType: "Document", targetId: document.id });
+  await recordAuditLog({
+    tenantId,
+    actorUserId,
+    action: "DOCUMENT_DELETED",
+    targetType: "Document",
+    targetId: document.id,
+    metadata: { claimId: document.claimId },
+  });
 }
