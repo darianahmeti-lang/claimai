@@ -1,0 +1,109 @@
+import crypto from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { getStorageProvider } from "@/storage";
+import { validateUploadedFile, MAX_DOCUMENTS_PER_CLAIM } from "@/security/file-validation";
+import { isBlockedExtension } from "@/security/malware-scan";
+import { recordAuditLog } from "@/services/audit-service";
+import { scheduleDocumentScan } from "@/services/claim-service";
+import { ForbiddenError } from "@/server/tenant-context";
+
+export class DocumentUploadError extends Error {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+export interface UploadDocumentResult {
+  documentId: string;
+}
+
+/**
+ * Handles one uploaded file for a claim (spec §9, §90, §136). Storage keys
+ * are always a fresh UUID — never the original filename — and the file
+ * stays non-downloadable (scanStatus=UPLOADED) until the async malware
+ * scan clears it (spec §158).
+ */
+export async function uploadClaimDocument(params: {
+  tenantId: string;
+  claimId: string;
+  file: Buffer;
+  originalFilename: string;
+  uploadedById?: string | null;
+}): Promise<UploadDocumentResult> {
+  const claim = await prisma.claim.findFirst({ where: { id: params.claimId, tenantId: params.tenantId, deletedAt: null } });
+  if (!claim) throw new ForbiddenError("Claim not found in this tenant.");
+
+  const existingCount = await prisma.document.count({ where: { claimId: claim.id, deletedAt: null } });
+  if (existingCount >= MAX_DOCUMENTS_PER_CLAIM) {
+    throw new DocumentUploadError(`Maximal ${MAX_DOCUMENTS_PER_CLAIM} Dokumente pro Fall.`);
+  }
+
+  if (isBlockedExtension(params.originalFilename)) {
+    throw new DocumentUploadError("Dieser Dateityp ist nicht erlaubt.");
+  }
+
+  const validation = await validateUploadedFile(params.file, params.originalFilename);
+  if (!validation.valid) {
+    throw new DocumentUploadError(validation.reason ?? "Datei ungültig.");
+  }
+
+  const storageKey = `claims/${params.tenantId}/${claim.id}/${crypto.randomUUID()}`;
+  await getStorageProvider().putObject({
+    key: storageKey,
+    body: params.file,
+    contentType: validation.detectedMimeType!,
+  });
+
+  const document = await prisma.document.create({
+    data: {
+      tenantId: params.tenantId,
+      claimId: claim.id,
+      storageKey,
+      originalFilename: params.originalFilename,
+      sanitizedFilename: validation.sanitizedFilename,
+      mimeType: validation.detectedMimeType!,
+      size: params.file.length,
+      checksumSha256: validation.checksumSha256,
+      uploadedById: params.uploadedById ?? undefined,
+    },
+  });
+
+  await recordAuditLog({
+    tenantId: params.tenantId,
+    actorUserId: params.uploadedById,
+    action: "DOCUMENT_UPLOADED",
+    targetType: "Document",
+    targetId: document.id,
+    metadata: { claimId: claim.id, mimeType: document.mimeType, size: document.size },
+  });
+
+  await scheduleDocumentScan(params.tenantId, document.id);
+
+  return { documentId: document.id };
+}
+
+export async function getDownloadableDocument(tenantId: string, documentId: string, actorUserId?: string | null) {
+  const document = await prisma.document.findFirst({ where: { id: documentId, tenantId, deletedAt: null } });
+  if (!document) throw new ForbiddenError("Document not found in this tenant.");
+  if (document.scanStatus !== "CLEAN") {
+    throw new ForbiddenError("This document is not yet available for download.");
+  }
+
+  await recordAuditLog({
+    tenantId,
+    actorUserId,
+    action: "DOCUMENT_DOWNLOADED",
+    targetType: "Document",
+    targetId: document.id,
+  });
+
+  return document;
+}
+
+export async function deleteDocument(tenantId: string, documentId: string, actorUserId: string) {
+  const document = await prisma.document.findFirst({ where: { id: documentId, tenantId, deletedAt: null } });
+  if (!document) throw new ForbiddenError("Document not found in this tenant.");
+
+  await prisma.document.update({ where: { id: document.id }, data: { deletedAt: new Date() } });
+  await recordAuditLog({ tenantId, actorUserId, action: "DOCUMENT_DELETED", targetType: "Document", targetId: document.id });
+}

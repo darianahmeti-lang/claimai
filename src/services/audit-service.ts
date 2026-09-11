@@ -1,0 +1,118 @@
+import { prisma } from "@/lib/prisma";
+import { logger } from "@/lib/logger";
+
+/**
+ * Append-only audit log (spec §21, §151). Never exposed for update/delete
+ * through the application API — only INSERT and read-only queries exist
+ * here. Redact any field that could carry sensitive claim content before
+ * it lands in `metadata`.
+ */
+export const AUDIT_ACTIONS = [
+  "USER_REGISTERED",
+  "USER_LOGIN",
+  "USER_LOGOUT",
+  "FAILED_LOGIN",
+  "PASSWORD_RESET_REQUESTED",
+  "PASSWORD_RESET_COMPLETED",
+  "PASSWORD_CHANGED",
+  "MFA_ENABLED",
+  "MFA_DISABLED",
+  "EMAIL_VERIFIED",
+  "CLAIM_CREATED",
+  "CLAIM_UPDATED",
+  "CLAIM_VIEWED",
+  "CLAIM_STATUS_CHANGED",
+  "CLAIM_ASSIGNED",
+  "DOCUMENT_UPLOADED",
+  "DOCUMENT_DELETED",
+  "DOCUMENT_DOWNLOADED",
+  "DOCUMENT_REJECTED",
+  "AI_ANALYSIS_STARTED",
+  "AI_ANALYSIS_COMPLETED",
+  "AI_ANALYSIS_FAILED",
+  "AI_DECISION_APPROVED",
+  "AI_DECISION_OVERRIDDEN",
+  "EMAIL_SENT",
+  "EMAIL_FAILED",
+  "USER_CREATED",
+  "USER_DELETED",
+  "USER_INVITED",
+  "ROLE_CHANGED",
+  "DATA_EXPORTED",
+  "DATA_DELETED",
+  "PRIVACY_REQUEST_CREATED",
+  "PRIVACY_REQUEST_COMPLETED",
+  "API_KEY_CREATED",
+  "API_KEY_REVOKED",
+  "WEBHOOK_CREATED",
+  "WEBHOOK_DELETED",
+  "TENANT_SETTINGS_CHANGED",
+  "SECURITY_INCIDENT_CREATED",
+  "SECURITY_INCIDENT_UPDATED",
+  "RULE_CREATED",
+  "RULE_UPDATED",
+  "IMPERSONATION_STARTED",
+  "IMPERSONATION_ENDED",
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export interface AuditEntryInput {
+  tenantId?: string | null;
+  actorUserId?: string | null;
+  action: AuditAction;
+  targetType?: string;
+  targetId?: string;
+  ip?: string | null;
+  result?: "SUCCESS" | "FAILURE";
+  metadata?: Record<string, unknown>;
+}
+
+export async function recordAuditLog(entry: AuditEntryInput): Promise<void> {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        tenantId: entry.tenantId ?? undefined,
+        actorUserId: entry.actorUserId ?? undefined,
+        action: entry.action,
+        targetType: entry.targetType,
+        targetId: entry.targetId,
+        ip: entry.ip ?? undefined,
+        result: entry.result ?? "SUCCESS",
+        metadata: entry.metadata as never,
+      },
+    });
+  } catch (err) {
+    // Audit logging must never crash the primary operation, but a failure
+    // here is itself operationally significant.
+    logger.error("Failed to write audit log", { action: entry.action, error: String(err) });
+  }
+}
+
+export async function listAuditLogs(params: {
+  tenantId: string;
+  claimId?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  const page = params.page ?? 1;
+  const pageSize = Math.min(params.pageSize ?? 25, 100);
+
+  const where = {
+    tenantId: params.tenantId,
+    ...(params.claimId ? { targetType: "Claim", targetId: params.claimId } : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: { actor: { select: { id: true, email: true, firstName: true, lastName: true } } },
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  return { items, total, page, pageSize };
+}

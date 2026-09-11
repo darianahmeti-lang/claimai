@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from "next/server";
+import { toApiResponse } from "@/lib/api-error";
+import { parseJsonBody } from "@/lib/api-handler";
+import { requireTenantContext, requireRole } from "@/server/tenant-context";
+import { createClaimSchema, createClaim, listClaims, maybeTriggerClaimAnalysis } from "@/services/claim-service";
+import { recordUsage } from "@/services/billing-service";
+import type { ClaimStatus } from "@prisma/client";
+
+export async function GET(req: NextRequest) {
+  try {
+    const ctx = await requireTenantContext();
+    const { searchParams } = new URL(req.url);
+
+    const result = await listClaims(ctx.tenant.id, {
+      status: (searchParams.get("status") as ClaimStatus) || undefined,
+      claimType: searchParams.get("claimType") || undefined,
+      priority: searchParams.get("priority") || undefined,
+      assignedUserId: searchParams.get("assignedUserId") || undefined,
+      search: searchParams.get("search") || undefined,
+      page: Number(searchParams.get("page")) || undefined,
+      pageSize: Number(searchParams.get("pageSize")) || undefined,
+    });
+
+    return NextResponse.json(result);
+  } catch (err) {
+    return toApiResponse(err);
+  }
+}
+
+/** Agent-created claim (e.g. phone-reported claims entered by staff). */
+export async function POST(req: NextRequest) {
+  try {
+    const ctx = await requireTenantContext();
+    requireRole(ctx, ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"]);
+
+    const input = await parseJsonBody(req, createClaimSchema);
+    const { claim } = await createClaim(ctx.tenant.id, input, { userId: ctx.session.userId, source: "AGENT" });
+    await recordUsage(ctx.tenant.id, "claimsCreated");
+    // No documents attached at creation time in this flow, so analysis can start right away.
+    await maybeTriggerClaimAnalysis(ctx.tenant.id, claim.id).catch(() => undefined);
+
+    return NextResponse.json({ claim }, { status: 201 });
+  } catch (err) {
+    return toApiResponse(err);
+  }
+}
