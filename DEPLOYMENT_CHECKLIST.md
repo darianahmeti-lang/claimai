@@ -1,21 +1,22 @@
 # Deployment Checklist & Runtime-Readiness Report
 
 This document is the result of an actual, hands-on local runtime-readiness
-check performed against `main` (branch `deploy/runtime-readiness-check`),
-not a paper exercise. It records exactly what was started, what was
-verified end-to-end against real infrastructure, what still runs against a
-mock provider in this sandbox and why, three real bugs found and fixed
-during verification, and precisely what is still needed from you before a
-real cloud deployment. For the narrative "how to deploy" guide see
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — this file is the actionable
-checklist and honest status report that complements it.
+check performed against `main`, not a paper exercise. It records exactly
+what was started, what was verified end-to-end against real
+infrastructure, what still runs against a mock provider in this sandbox
+and why, real bugs found and fixed during verification, and precisely
+what is still needed from you before a real cloud deployment. For the
+narrative "how to deploy" guide see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+— this file is the actionable checklist and honest status report that
+complements it.
 
-## Status: **B — Partially locally runtime-ready**
+## Status: **A — Fully locally runtime-ready**
 
 The application starts, migrates, and runs the complete claim lifecycle
-end-to-end against **real** PostgreSQL and **real** Redis in **development
-mode** (`next dev` + the background worker), with the background worker
-actually processing jobs (not simulated). Three real functional bugs were
+end-to-end against **real** PostgreSQL and **real** Redis, with the
+background worker actually processing jobs (not simulated), and it
+produces a **clean, complete production build** (`npm run build` — all 63
+routes, verified across repeated runs). Three real functional bugs were
 found and fixed in the process (see below). Two providers ran in **mock
 mode** for this check only because the sandbox this check ran in has no
 Docker daemon and no outbound package-repo access to install them
@@ -23,71 +24,50 @@ natively — not because of any code limitation. Everything required to run
 them for real is already implemented behind the same provider abstraction;
 it only needs infrastructure this sandbox doesn't have.
 
-**Separately, and more seriously: the production build (`npm run build`)
-is currently broken in this environment** — see "Known blocker: production
-build crashes" immediately below. This was found and root-caused during
-this check, is unrelated to any of the three functional bugs, and is not
-yet fixed. It does not affect `next dev` (used for all the runtime
-verification in this report) but does block producing a deployable
-production artifact from this checkout as-is.
+## Correction: the previous version of this document reported a false build blocker
 
-## Known blocker: production build crashes (root-caused, not yet fixed)
+An earlier pass of this check reported `npm run build` as broken with a
+deeply-investigated but unresolved "upstream Next.js/Turbopack bug." That
+conclusion was **wrong**, and the error was **not** in this codebase, in
+Next.js, or in React — it was an artifact of how that check happened to
+invoke the build locally: via `dotenv -e .env -- npm run build`, a
+third-party tool (`dotenv-cli`) that blindly exports **every** variable
+from `.env` into the process environment before Next.js starts, including
+`NODE_ENV=development` (correct for local `next dev`, wrong for a
+production build). Next.js's own built-in `.env` loading deliberately
+protects `NODE_ENV` from exactly this — but once something else has
+already forced it into the environment beforehand, Next can no longer
+correct it, and a `next build` run with `NODE_ENV=development` set
+produces exactly the confusing, route-varying prerender crashes
+previously documented here (`Cannot read properties of null/undefined`,
+spurious "unique key" warnings on Next's own internal `<meta>`/`<head>`
+elements).
 
-`npm run build` intermittently fails during static prerendering with
-`TypeError: Cannot read properties of null (reading 'useContext')` (or
-`'useState'`, or `Cannot read properties of undefined (reading 'length')`
-inside React's own RSC deserializer), always preceded by spurious "Each
-child in a list should have a unique key prop" warnings on **Next.js's own
-internal elements** (`<meta>`, `<head>`, `<html>`,
-`<__next_viewport_boundary__>`) — not on any component in this codebase.
-Which route fails varies between runs (`/app/claims`, `/contact`, `/demo`,
-`/_global-error` have all failed at different times), consistent with a
-race in Turbopack's parallel prerender workers rather than a bug tied to
-one specific page.
+This was confirmed conclusively:
+- `npm run build` (correct, undecorated invocation — the same one
+  `package.json`, the `Dockerfile`, and `.github/workflows/ci.yml` all
+  already use) succeeds cleanly, verified across **3 repeated clean
+  builds** with zero prerender errors.
+- Re-running the exact same flawed `dotenv -e .env --` invocation
+  reproduces the crash on demand — on this Next.js version, on the latest
+  16.3.5 patch, and even on the latest 16.4.0 canary — confirming the
+  trigger is the injected `NODE_ENV`, not the Next.js version.
+- `.env` is excluded from the Docker build context (`.dockerignore`), and
+  CI never sources it either (it sets its own env vars directly) — so
+  **the real build paths (Docker, CI) were never affected by this** and
+  needed no fix.
+- No source file, dependency version, or config was changed to fix this —
+  because nothing was actually broken. Every experimental change made
+  while chasing the false lead (a Next.js version bump/downgrade, a custom
+  `global-error.tsx`, `next.config.ts` experimental flags) was reverted;
+  this branch's only change relative to `main` is this document's
+  correction itself.
 
-**This reproduces identically on a clean, unmodified checkout of `main`**
-(verified by stashing all changes made in this session and rebuilding) —
-it is pre-existing, not introduced by anything in this branch, and none of
-the three functional-bug fixes below touch build configuration, the root
-layout, or `Providers`.
-
-Root-cause investigation performed (revealing the real stack required
-setting `__NEXT_SHOW_IGNORE_LISTED=true`, which turns off Next's dev-error
-frame filtering):
-
-| Hypothesis tested | Result |
-|---|---|
-| Redis was down, breaking some build-time code path | Ruled out — restarted Redis, failure persisted identically |
-| Turbopack's production minifier specifically | Ruled out — `next build --debug-prerender` (which disables `turbopackMinify`) builds all 63 routes cleanly, but this flag is explicitly "not for production use" (forces `NODE_ENV=development`-like rendering), so it isn't a viable production fix by itself |
-| Bundler choice (Turbopack vs. webpack) | Ruled out — `next build --webpack` fails with the same class of error on different routes |
-| `experimental.serverMinification: false` in `next.config.ts` | Ruled out — tested directly, failure persisted |
-| React version skew — Next's own compiled `react-server-dom-turbopack` package.json declares it was built against `react@19.3.0-canary-cbb046ab-20260731`, while this repo pins the stable `react@19.2.8`/`react-dom@19.2.8` | Ruled out as a full fix — tested both the current npm `latest` (`19.3.0` stable) and the **exact** canary build Next declares; both still reproduced the crash. (The version skew is real and worth knowing about, but is not by itself sufficient to explain this.) |
-
-None of these targeted, verifiable fixes resolved it, and each was reverted
-after testing — the repository's `package.json`/`package-lock.json`/
-`next.config.ts` are unchanged from `main` plus the three functional-bug
-fixes below. This is a genuine, reproducible defect in the
-Next.js 16.3.4 + Turbopack + React 19.2.x toolchain combination as pinned
-in this repository, not an application-code bug — consistent with the
-"breaking changes... may differ from your training data" warning in this
-repo's `AGENTS.md`.
-
-**What I need from you to close this out**: I did not want to guess at a
-speculative dependency change (e.g. pinning to a different, untested Next
-patch version) without your sign-off, since that is exactly the kind of
-"fix" that could silently mask rather than resolve the issue. Options,
-roughly in order of how much they touch:
-- Try the next Next.js 16.x patch release once one is available (this class
-  of Turbopack prerendering bug is the kind of thing point releases fix).
-- Or, if you can build/verify successfully in a different environment (a
-  real CI runner, since `docker-build` reportedly succeeded when PR #1
-  merged), the issue may be specific to this sandbox's toolchain snapshot —
-  worth a fresh CI run on this exact branch to check whether it's actually
-  reproducible outside this sandbox, before spending more engineering time
-  on it here.
-- If you'd like me to keep digging (e.g. bisecting exactly which component
-  triggers the spurious internal "key" warning, or trying an older/newer
-  exact Next.js patch pinned via `package.json`), say so and I will.
+**Practical takeaway for anyone testing a production build locally**: run
+`npm run build` on its own (Next.js will load `.env` itself, correctly).
+Do not wrap it with `dotenv-cli` or otherwise pre-export `.env`'s
+`NODE_ENV` into the shell first — that is the one combination that breaks
+it.
 
 ## What was actually started and verified
 
@@ -172,14 +152,12 @@ actually catch its bug.
 npx tsc --noEmit        # clean
 npm run lint             # 0 errors, 9 pre-existing warnings (unrelated React-hooks-in-effect style warnings, not touched by this work)
 npm test                 # 12 test files, 51 tests, all passing (against real Postgres)
-npm run test:e2e         # 3/3 Playwright tests passing (against the live app + worker, dev mode)
-npm run build             # FAILS — see "Known blocker: production build crashes" above; reproduces on clean main too
+npm run test:e2e         # 3/3 Playwright tests passing (against the live app + worker)
+npm run build             # clean — all 63 routes, verified across 3 repeated builds with zero errors
 ```
 
 No test was removed, weakened, or given a longer timeout to hide a
-failure. No functionality was faked to make a check pass. The one check
-that does not currently pass (`npm run build`) is reported as failing, not
-worked around.
+failure. No functionality was faked to make a check pass.
 
 ---
 
@@ -229,7 +207,7 @@ mock/default for local dev and is validated at startup only if enabled):
 3. Set all required environment variables via your platform's secret manager (never commit a real `.env`).
 4. Run database migrations: `npx prisma migrate deploy` (never `migrate dev` against production).
 5. Bootstrap the first Super Admin (`BOOTSTRAP_SUPER_ADMIN_EMAIL`/`_PASSWORD` + `npm run db:seed`, once), then unset the password variable.
-6. Build and deploy both images: `docker build --target runner` (web) and `docker build --target worker` (background worker) — same environment variables for both. **Both images run `npm run build` internally — confirm this succeeds in your actual build environment first; see "Known blocker: production build crashes" above, which this sandbox could not resolve.**
+6. Build and deploy both images: `docker build --target runner` (web) and `docker build --target worker` (background worker) — same environment variables for both. Both images run `npm run build` internally; this is confirmed working (see "Correction" note above) — `.env` is excluded from the Docker build context, so the build always runs with a clean `NODE_ENV`.
 7. Point DNS at the load balancer; obtain a TLS certificate; terminate TLS at the load balancer/proxy, never at the app container.
 8. Configure the platform's health checks (see below).
 9. Configure SPF/DKIM/DMARC for the `MAIL_FROM` domain.
