@@ -12,6 +12,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
 
     const result = await listClaims(ctx.tenant.id, {
+      // Same rule the single-claim route enforces via assertClaimAccessible.
+      restrictToCustomerUserId: ctx.membership.role === "CUSTOMER" ? ctx.session.userId : undefined,
       status: (searchParams.get("status") as ClaimStatus) || undefined,
       claimType: searchParams.get("claimType") || undefined,
       priority: searchParams.get("priority") || undefined,

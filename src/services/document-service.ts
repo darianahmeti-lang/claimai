@@ -82,9 +82,21 @@ export async function uploadClaimDocument(params: {
   return { documentId: document.id };
 }
 
-export async function getDownloadableDocument(tenantId: string, documentId: string, actorUserId?: string | null) {
-  const document = await prisma.document.findFirst({ where: { id: documentId, tenantId, deletedAt: null } });
-  if (!document) throw new ForbiddenError("Document not found in this tenant.");
+/**
+ * `claimId` is required, not optional: the caller addresses a document
+ * through a claim (/claims/:id/documents/:documentId), and matching only on
+ * the tenant would let any document be fetched through any claim of that
+ * tenant. Enforced here rather than in the route so no future route can
+ * forget it.
+ */
+export async function getDownloadableDocument(
+  tenantId: string,
+  claimId: string,
+  documentId: string,
+  actorUserId?: string | null,
+) {
+  const document = await prisma.document.findFirst({ where: { id: documentId, tenantId, claimId, deletedAt: null } });
+  if (!document) throw new ForbiddenError("Document not found for this claim.");
   if (document.scanStatus !== "CLEAN") {
     throw new ForbiddenError("This document is not yet available for download.");
   }
@@ -101,9 +113,10 @@ export async function getDownloadableDocument(tenantId: string, documentId: stri
   return document;
 }
 
-export async function deleteDocument(tenantId: string, documentId: string, actorUserId: string) {
-  const document = await prisma.document.findFirst({ where: { id: documentId, tenantId, deletedAt: null } });
-  if (!document) throw new ForbiddenError("Document not found in this tenant.");
+/** Same claim-scoping requirement as `getDownloadableDocument`. */
+export async function deleteDocument(tenantId: string, claimId: string, documentId: string, actorUserId: string) {
+  const document = await prisma.document.findFirst({ where: { id: documentId, tenantId, claimId, deletedAt: null } });
+  if (!document) throw new ForbiddenError("Document not found for this claim.");
 
   await prisma.document.update({ where: { id: document.id }, data: { deletedAt: new Date() } });
   await recordAuditLog({

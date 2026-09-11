@@ -4,6 +4,7 @@ import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { verifyCredentials } from "@/services/auth-service";
 import { createSession, setSessionCookie } from "@/security/session";
+import { issueMfaChallenge, setMfaChallengeCookie } from "@/security/mfa-challenge";
 import { checkRateLimit, clientIpFromHeaders } from "@/security/rate-limit";
 
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
@@ -29,8 +30,18 @@ export async function POST(req: NextRequest) {
     if (result.status === "LOCKED") {
       return NextResponse.json({ error: { code: "ACCOUNT_LOCKED", message: "Konto vorübergehend gesperrt. Bitte später erneut versuchen." } }, { status: 423 });
     }
+    if (result.status === "EMAIL_NOT_VERIFIED") {
+      return NextResponse.json(
+        { error: { code: "EMAIL_NOT_VERIFIED", message: "Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse. Den Link finden Sie in Ihrem Postfach." } },
+        { status: 403 },
+      );
+    }
     if (result.status === "MFA_REQUIRED") {
-      return NextResponse.json({ mfaRequired: true, userId: result.userId });
+      // The user is named by a signed, short-lived challenge cookie rather
+      // than by an id in the response body — see src/security/mfa-challenge.ts.
+      const res = NextResponse.json({ mfaRequired: true });
+      setMfaChallengeCookie(res, issueMfaChallenge(result.userId!));
+      return res;
     }
 
     const payload = await createSession({ userId: result.userId!, ip, userAgent: req.headers.get("user-agent"), mfaVerified: false });
