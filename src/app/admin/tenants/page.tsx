@@ -13,6 +13,7 @@ export default function AdminTenantsPage() {
   const [tenants, setTenants] = useState<any[]>([]);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
 
   async function load() {
     const res = await fetch("/api/v1/admin/tenants");
@@ -23,10 +24,11 @@ export default function AdminTenantsPage() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
-    const res = await apiFetch("/api/v1/admin/tenants", { method: "POST", body: JSON.stringify({ name, slug }) });
+    const res = await apiFetch("/api/v1/admin/tenants", { method: "POST", body: JSON.stringify({ name, slug, adminEmail: adminEmail || undefined }) });
     if (res.ok) {
-      toast.success("Mandant erstellt.");
-      setName(""); setSlug("");
+      const j = await res.json();
+      toast.success(j.invitedAdmin ? "Mandant erstellt. Einladung an den ersten Admin versendet." : "Mandant erstellt.");
+      setName(""); setSlug(""); setAdminEmail("");
       load();
     } else {
       const j = await res.json();
@@ -43,6 +45,10 @@ export default function AdminTenantsPage() {
           <form className="flex flex-wrap items-end gap-3" onSubmit={create}>
             <div><Label htmlFor="name">Name</Label><Input id="name" required value={name} onChange={(e) => setName(e.target.value)} /></div>
             <div><Label htmlFor="slug">Slug</Label><Input id="slug" required value={slug} onChange={(e) => setSlug(e.target.value)} /></div>
+            <div>
+              <Label htmlFor="adminEmail">E-Mail erster Tenant-Admin</Label>
+              <Input id="adminEmail" type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} placeholder="optional" />
+            </div>
             <Button type="submit">Erstellen</Button>
           </form>
         </CardContent>

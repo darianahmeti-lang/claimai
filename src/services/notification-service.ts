@@ -35,6 +35,25 @@ export async function notifyClaimStaff(
   );
 }
 
+/**
+ * Tells the people who administer a tenant about something that concerns
+ * the account rather than a claim — a colleague activating their access,
+ * for instance. Not tied to a claim, so no claimId.
+ */
+export async function notifyTenantAdmins(
+  tenantId: string,
+  opts: { type: string; title: string; body: string },
+): Promise<void> {
+  const admins = await prisma.membership.findMany({
+    where: { tenantId, status: "ACTIVE", role: "TENANT_ADMIN" },
+    select: { userId: true },
+  });
+
+  await Promise.all(
+    admins.map(({ userId }) => createNotification(tenantId, userId, opts).catch(() => undefined)),
+  );
+}
+
 export async function listNotifications(tenantId: string, userId: string) {
   return prisma.notification.findMany({ where: { tenantId, userId }, orderBy: { createdAt: "desc" }, take: 50 });
 }

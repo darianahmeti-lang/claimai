@@ -32,10 +32,14 @@ const NAV_BY_ROLE: Record<Role, { href: string; label: string; icon: React.Eleme
     { href: "/app/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/app/claims", label: "Fälle", icon: FileStack },
   ],
-  CUSTOMER: [
-    { href: "/app/claims", label: "Meine Fälle", icon: FileStack },
-    { href: "/app/privacy", label: "Privacy Center", icon: ShieldCheck },
-  ],
+  // Parked role, kept for a future policyholder portal. No code path
+  // creates a CUSTOMER membership today and nothing links a Customer
+  // record to a login, so advertising navigation here would suggest a
+  // portal that does not exist. The authorization guards that scope a
+  // CUSTOMER to its own claims stay in place (src/server/claim-authz.ts,
+  // listClaims, message visibility) — they are what makes the role safe
+  // to switch on later.
+  CUSTOMER: [],
 };
 
 export function AppSidebar({ role, tenantName }: { role: Role; tenantName: string }) {

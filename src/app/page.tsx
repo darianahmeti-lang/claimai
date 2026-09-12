@@ -17,8 +17,9 @@ export default function HomePage() {
               Schadenfälle schneller bearbeiten.
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-600">
-              ClaimAI strukturiert Schadenmeldungen, analysiert Unterlagen und unterstützt Claims-Teams bei der
-              manuellen Prüfung — mit einem Menschen, der jede Entscheidung trifft.
+              B2B-Software für Versicherungsunternehmen: ClaimAI strukturiert eingehende Schadenmeldungen, analysiert
+              Unterlagen und unterstützt die Schadenabteilung bei der Prüfung — die Entscheidung trifft immer ein
+              Mitarbeiter.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link href="/contact" className={buttonVariants({ size: "lg" })}>
@@ -39,7 +40,7 @@ export default function HomePage() {
                 <CardTitle>Strukturierte Erfassung</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-600">
-                Ein geführter Prozess für Personendaten, Schadenangaben und Dokumente — für Kunden und Mitarbeitende.
+                Ein geführter Prozess für Personendaten, Schadenangaben und Dokumente — für Versicherungsnehmer und Sachbearbeiter.
               </CardContent>
             </Card>
             <Card>
@@ -65,10 +66,10 @@ export default function HomePage() {
             <Card>
               <CardHeader>
                 <Building2 className="h-6 w-6 text-slate-700" />
-                <CardTitle>Für Teams gebaut</CardTitle>
+                <CardTitle>Für Schadenabteilungen gebaut</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-slate-600">
-                Dashboard, Fallansicht, interne Notizen und Reports für Claims-Teams — nicht nur ein Formular.
+                Dashboard, Fallansicht, Zuständigkeiten, interne Notizen und Kennzahlen für die tägliche Schadenbearbeitung — nicht nur ein Formular.
               </CardContent>
             </Card>
           </div>
@@ -79,10 +80,10 @@ export default function HomePage() {
             <h2 className="text-2xl font-bold text-slate-900">So funktioniert&apos;s</h2>
             <ol className="mt-8 grid gap-6 text-left sm:grid-cols-2 lg:grid-cols-4">
               {[
-                ["1. Melden", "Kunde oder Mitarbeiter erfasst den Schaden inkl. Dokumenten."],
+                ["1. Melden", "Versicherungsnehmer oder Sachbearbeiter erfasst den Schaden inkl. Dokumenten."],
                 ["2. Strukturieren", "ClaimAI extrahiert Angaben und prüft auf Vollständigkeit."],
-                ["3. Prüfen", "Ein Mitarbeiter prüft den AI-Vorschlag und entscheidet."],
-                ["4. Kommunizieren", "Kunde erhält Status-Updates und Rückfragen über das Portal."],
+                ["3. Prüfen", "Ein Sachbearbeiter prüft den AI-Vorschlag und entscheidet."],
+                ["4. Kommunizieren", "Rückfragen und Entscheidung gehen dokumentiert an den Versicherungsnehmer."],
               ].map(([title, body]) => (
                 <li key={title} className="rounded-lg border border-slate-200 bg-white p-5">
                   <div className="font-semibold text-slate-900">{title}</div>

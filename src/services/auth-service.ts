@@ -13,7 +13,6 @@ export const registerSchema = z.object({
   password: z.string().min(1),
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),
-  tenantName: z.string().min(2).max(150).optional(),
 });
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -31,9 +30,14 @@ export class AuthError extends Error {
 }
 
 /**
- * Registers a new user and, if `tenantName` is provided, creates a fresh
- * tenant with this user as TENANT_ADMIN (the "sign up your own company"
- * path). Passwords are Argon2id-hashed; nothing sensitive is logged.
+ * Creates a user account. Passwords are Argon2id-hashed; nothing
+ * sensitive is logged.
+ *
+ * It deliberately creates no tenant and no membership. ClaimAI is sold to
+ * insurers, so an insurer's tenant is opened by a super admin, who invites
+ * its first administrator (see inviteUserToTenant / acceptInvitation) —
+ * there is no self-service path to a tenant. An account created here has
+ * no tenant access until somebody invites it.
  */
 export async function registerUser(input: z.infer<typeof registerSchema>) {
   const strength = validatePasswordStrength(input.password);
@@ -48,23 +52,13 @@ export async function registerUser(input: z.infer<typeof registerSchema>) {
 
   const passwordHash = await hashPassword(input.password);
 
-  const user = await prisma.$transaction(async (tx) => {
-    const created = await tx.user.create({
-      data: {
-        email: input.email.toLowerCase(),
-        passwordHash,
-        firstName: input.firstName,
-        lastName: input.lastName,
-      },
-    });
-
-    if (input.tenantName) {
-      const slug = slugify(input.tenantName) + "-" + created.id.slice(0, 6);
-      const tenant = await tx.tenant.create({ data: { name: input.tenantName, slug } });
-      await tx.membership.create({ data: { userId: created.id, tenantId: tenant.id, role: "TENANT_ADMIN" } });
-    }
-
-    return created;
+  const user = await prisma.user.create({
+    data: {
+      email: input.email.toLowerCase(),
+      passwordHash,
+      firstName: input.firstName,
+      lastName: input.lastName,
+    },
   });
 
   await sendVerificationEmail(user.id, user.email);
@@ -72,10 +66,6 @@ export async function registerUser(input: z.infer<typeof registerSchema>) {
   await recordAuditLog({ actorUserId: user.id, action: "USER_REGISTERED", targetType: "User", targetId: user.id });
 
   return { userId: user.id, alreadyExisted: false };
-}
-
-function slugify(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 60);
 }
 
 export async function sendVerificationEmail(userId: string, email: string) {
