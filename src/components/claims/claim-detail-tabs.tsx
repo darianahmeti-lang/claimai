@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { apiFetch } from "@/lib/csrf-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, Textarea } from "@/components/ui/input";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import { FileDropzone } from "@/components/claim-wizard/file-dropzone";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
@@ -23,11 +23,13 @@ export function ClaimDetailTabs({
   claim,
   agents,
   canManage,
+  canApprove,
   isCustomer,
 }: {
   claim: any;
   agents: { id: string; name: string }[];
   canManage: boolean;
+  canApprove: boolean;
   isCustomer: boolean;
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Übersicht");
@@ -47,7 +49,7 @@ export function ClaimDetailTabs({
         ))}
       </div>
 
-      {tab === "Übersicht" && <OverviewTab claim={claim} agents={agents} canManage={canManage} onChanged={() => router.refresh()} />}
+      {tab === "Übersicht" && <OverviewTab claim={claim} agents={agents} canManage={canManage} canApprove={canApprove} onChanged={() => router.refresh()} />}
       {tab === "Dokumente" && <DocumentsTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
       {tab === "AI-Analyse" && <AiTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
       {tab === "Kommunikation" && <CommunicationTab claim={claim} isCustomer={isCustomer} />}
@@ -56,7 +58,7 @@ export function ClaimDetailTabs({
   );
 }
 
-function OverviewTab({ claim, agents, canManage, onChanged }: any) {
+function OverviewTab({ claim, agents, canManage, canApprove, onChanged }: any) {
   const [reason, setReason] = useState("");
 
   async function transition(toStatus: string) {
@@ -89,6 +91,25 @@ function OverviewTab({ claim, agents, canManage, onChanged }: any) {
     if (res.ok) toast.success("E-Mail wird erneut gesendet.");
   }
 
+  async function patch(body: Record<string, unknown>, successMessage: string) {
+    const res = await apiFetch(`/api/v1/claims/${claim.id}`, { method: "PATCH", body: JSON.stringify(body) });
+    const j = await res.json().catch(() => null);
+    if (!res.ok) {
+      toast.error(j?.error?.message ?? "Aktion fehlgeschlagen.");
+      return;
+    }
+    toast.success(successMessage);
+    onChanged();
+  }
+
+  function toCents(value: string): number | null {
+    const normalised = value.replace(",", ".").trim();
+    if (normalised === "") return null;
+    const major = Number(normalised);
+    if (!Number.isFinite(major)) return null;
+    return Math.round(major * 100);
+  }
+
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
@@ -100,6 +121,11 @@ function OverviewTab({ claim, agents, canManage, onChanged }: any) {
         <CardContent className="space-y-2 text-sm">
           <div className="flex justify-between"><span className="text-slate-500">Ort</span><span>{claim.location ?? "—"}</span></div>
           <div className="flex justify-between"><span className="text-slate-500">Policennummer</span><span>{claim.policyNumber ?? "—"}</span></div>
+          {claim.coverage?.warning && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <span className="font-semibold">Deckungshinweis:</span> {claim.coverage.message} Bitte vor der Entscheidung prüfen.
+            </p>
+          )}
           <div className="flex justify-between"><span className="text-slate-500">AI-Status</span><span>{claim.aiStatus}</span></div>
           <div className="flex justify-between items-center">
             <span className="text-slate-500">E-Mail-Status</span>
@@ -135,10 +161,113 @@ function OverviewTab({ claim, agents, canManage, onChanged }: any) {
                 <Button key={status} size="sm" variant="outline" onClick={() => transition(status)}>{label}</Button>
               ))}
             </div>
+
+            {claim.status === "CLOSED" && canApprove && (
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                <p className="mb-2 text-xs text-slate-600">
+                  Wiedereröffnung eines abgeschlossenen Falls — eine Begründung ist erforderlich und wird im Audit-Log festgehalten.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (!reason.trim()) {
+                      toast.error("Bitte zuerst eine Begründung erfassen.");
+                      return;
+                    }
+                    patch({ action: "REOPEN", reason }, "Fall wiedereröffnet.");
+                  }}
+                >
+                  Fall wiedereröffnen
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
+
+      {canManage && <SettlementCard claim={claim} canApprove={canApprove} patch={patch} toCents={toCents} />}
     </div>
+  );
+}
+
+/**
+ * Records what the insurer decided financially. No payment is executed
+ * anywhere here — marking a claim paid books that it happened elsewhere.
+ */
+function SettlementCard({ claim, canApprove, patch, toCents }: any) {
+  const [reserve, setReserve] = useState(claim.reserveAmountCents != null ? String(claim.reserveAmountCents / 100) : "");
+  const [approved, setApproved] = useState(claim.approvedAmountCents != null ? String(claim.approvedAmountCents / 100) : "");
+  const [deductible, setDeductible] = useState(claim.deductibleCents != null ? String(claim.deductibleCents / 100) : "");
+
+  const money = (cents: number | null | undefined) =>
+    cents == null ? "—" : `${(cents / 100).toFixed(2)} ${claim.currency}`;
+  const net = claim.approvedAmountCents == null ? null : Math.max(0, claim.approvedAmountCents - (claim.deductibleCents ?? 0));
+
+  return (
+    <Card className="lg:col-span-3">
+      <CardHeader><CardTitle>Regulierung</CardTitle></CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 text-sm sm:grid-cols-4">
+          <div><span className="block text-xs text-slate-500">Gemeldete Summe</span>{money(claim.amountCents)}</div>
+          <div><span className="block text-xs text-slate-500">Reserve</span>{money(claim.reserveAmountCents)}</div>
+          <div><span className="block text-xs text-slate-500">Genehmigt</span>{money(claim.approvedAmountCents)}</div>
+          <div><span className="block text-xs text-slate-500">Auszahlung nach Selbstbehalt</span>{money(net)}</div>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-3">
+          <div>
+            <label className="mb-1 block text-xs text-slate-500">Reserve ({claim.currency})</label>
+            <Input value={reserve} onChange={(e) => setReserve(e.target.value)} inputMode="decimal" className="w-36" />
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const cents = toCents(reserve);
+              if (cents == null) { toast.error("Bitte einen gültigen Betrag erfassen."); return; }
+              patch({ action: "SET_RESERVE", reserveAmountCents: cents }, "Reserve gespeichert.");
+            }}
+          >
+            Reserve speichern
+          </Button>
+        </div>
+
+        {canApprove ? (
+          <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-3">
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Genehmigter Betrag ({claim.currency})</label>
+              <Input value={approved} onChange={(e) => setApproved(e.target.value)} inputMode="decimal" className="w-36" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-slate-500">Selbstbehalt ({claim.currency})</label>
+              <Input value={deductible} onChange={(e) => setDeductible(e.target.value)} inputMode="decimal" className="w-36" />
+            </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                const cents = toCents(approved);
+                if (cents == null) { toast.error("Bitte einen gültigen Betrag erfassen."); return; }
+                patch(
+                  { action: "SET_APPROVED_AMOUNT", approvedAmountCents: cents, deductibleCents: toCents(deductible) },
+                  "Genehmigter Betrag gespeichert.",
+                );
+              }}
+            >
+              Betrag genehmigen
+            </Button>
+            {claim.status === "SETTLEMENT" && (
+              <Button size="sm" variant="outline" onClick={() => patch({ action: "MARK_PAID" }, "Als bezahlt markiert.")}>
+                Als bezahlt markieren
+              </Button>
+            )}
+          </div>
+        ) : (
+          <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">
+            Die Genehmigung eines Auszahlungsbetrags ist Managern und Tenant-Admins vorbehalten.
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

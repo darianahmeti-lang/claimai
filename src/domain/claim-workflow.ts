@@ -14,6 +14,8 @@ export const CLAIM_STATUSES: ClaimStatus[] = [
   "NEEDS_INFORMATION",
   "MANUAL_REVIEW",
   "APPROVED",
+  "SETTLEMENT",
+  "PAID",
   "REJECTED",
   "CLOSED",
   "ARCHIVED",
@@ -27,14 +29,36 @@ const ALLOWED_TRANSITIONS: Record<ClaimStatus, ClaimStatus[]> = {
   AI_REVIEW: ["MANUAL_REVIEW", "NEEDS_INFORMATION"],
   NEEDS_INFORMATION: ["PROCESSING", "MANUAL_REVIEW"],
   MANUAL_REVIEW: ["APPROVED", "REJECTED", "NEEDS_INFORMATION"],
-  APPROVED: ["CLOSED"],
+  // APPROVED -> CLOSED stays: an approved claim with nothing to pay out
+  // (fully absorbed by the excess, or a liability accepted without a
+  // payment) is closed directly rather than forced through settlement.
+  APPROVED: ["SETTLEMENT", "CLOSED"],
+  SETTLEMENT: ["PAID", "CLOSED"],
+  PAID: ["CLOSED"],
   REJECTED: ["CLOSED"],
-  CLOSED: ["ARCHIVED"],
+  // Reopening: a settled claim goes back into human review when new
+  // evidence, a complaint or a recovery action turns up. ARCHIVED stays
+  // terminal — that is the retention end state, not "finished handling".
+  CLOSED: ["ARCHIVED", "MANUAL_REVIEW"],
   ARCHIVED: [],
 };
 
 /** Statuses that require a `reason` to be supplied (spec §8). */
 const REASON_REQUIRED: ClaimStatus[] = ["NEEDS_INFORMATION", "REJECTED", "ARCHIVED"];
+
+/**
+ * Transitions that need a reason because of where they come *from*, not
+ * where they go. Reopening lands on MANUAL_REVIEW, which is also reached
+ * automatically during normal processing — so the obligation has to hang
+ * on the pair, otherwise every routine hand-off to a human would demand
+ * a justification too.
+ */
+const REASON_REQUIRED_TRANSITIONS: ReadonlyArray<readonly [ClaimStatus, ClaimStatus]> = [["CLOSED", "MANUAL_REVIEW"]];
+
+/** True for the one transition that puts a closed claim back into handling. */
+export function isReopenTransition(from: ClaimStatus, to: ClaimStatus): boolean {
+  return from === "CLOSED" && to === "MANUAL_REVIEW";
+}
 
 export class InvalidClaimTransitionError extends Error {
   constructor(from: ClaimStatus, to: ClaimStatus) {
@@ -56,7 +80,8 @@ export function assertValidTransition(from: ClaimStatus, to: ClaimStatus, reason
   if (!canTransition(from, to)) {
     throw new InvalidClaimTransitionError(from, to);
   }
-  if (REASON_REQUIRED.includes(to) && !reason?.trim()) {
+  const pairNeedsReason = REASON_REQUIRED_TRANSITIONS.some(([f, t]) => f === from && t === to);
+  if ((REASON_REQUIRED.includes(to) || pairNeedsReason) && !reason?.trim()) {
     throw new ClaimTransitionReasonRequiredError(to);
   }
 }
