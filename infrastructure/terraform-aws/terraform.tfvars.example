@@ -1,0 +1,53 @@
+# Copy to terraform.tfvars (git-ignored) and fill in for your account.
+#
+# NOTHING SECRET BELONGS IN THIS FILE except db_password, which Terraform
+# needs to create the RDS instance. Prefer passing that one on the command
+# line (-var) or from your CI secret store rather than writing it to disk.
+# Every application credential (session secrets, SMTP, AI key, Turnstile
+# secret) lives in AWS Secrets Manager and is never handled by Terraform.
+
+environment = "production"
+region      = "eu-central-1" # the only region this stack accepts
+
+# --- Data tier ---------------------------------------------------------------
+db_instance_class = "db.t4g.small"
+db_multi_az       = true
+redis_node_type   = "cache.t4g.small"
+# db_password     = pass with -var or TF_VAR_db_password; do not commit
+
+# --- Public entrypoint -------------------------------------------------------
+acm_certificate_arn = "arn:aws:acm:eu-central-1:<account-id>:certificate/<id>"
+app_url             = "https://app.your-domain.example"
+
+# --- Email (Amazon SES) ------------------------------------------------------
+mail_from     = "ClaimAI <noreply@your-domain.example>"
+support_email = "support@your-domain.example"
+smtp_host     = "email-smtp.eu-central-1.amazonaws.com"
+smtp_port     = 587
+
+# --- AI ----------------------------------------------------------------------
+# The model must belong to the selected provider's family; the application
+# refuses to start on a mismatch (src/lib/config.ts).
+ai_provider = "anthropic"
+ai_model    = "claude-sonnet-5"
+
+# --- Cloudflare Turnstile ----------------------------------------------------
+# Public half only. The secret half goes into Secrets Manager as
+# TURNSTILE_SECRET_KEY.
+turnstile_site_key = "0x4AAAAAAA..."
+
+# --- Production data gate ----------------------------------------------------
+# Keep false until docs/SECURITY_CHECKLIST.md has been worked through and
+# signed off. The app runs either way; with false it refuses to persist real
+# (non-synthetic) claim data.
+production_data_allowed = false
+
+# --- CI/CD (GitHub Actions OIDC — no long-lived AWS keys) --------------------
+github_repository = "darianahmeti-lang/claimai"
+github_deploy_ref = "refs/heads/main"
+# Set this if the account already has a GitHub Actions OIDC provider;
+# an account can only hold one per issuer URL.
+# github_oidc_provider_arn = "arn:aws:iam::<account-id>:oidc-provider/token.actions.githubusercontent.com"
+
+# --- Alerting ----------------------------------------------------------------
+alarm_email = "ops@your-domain.example"

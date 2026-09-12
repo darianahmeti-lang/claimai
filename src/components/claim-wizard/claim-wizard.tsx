@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { FileDropzone } from "@/components/claim-wizard/file-dropzone";
+import { TurnstileWidget } from "@/components/claim-wizard/turnstile-widget";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { formatChf } from "@/lib/utils";
@@ -19,11 +20,12 @@ type WizardInput = z.infer<typeof wizardSchema>;
 
 const STEPS = ["Personendaten", "Schaden", "Dokumente", "Prüfen"] as const;
 
-export function ClaimWizard({ tenantSlug }: { tenantSlug: string }) {
+export function ClaimWizard({ tenantSlug, turnstileSiteKey }: { tenantSlug: string; turnstileSiteKey?: string }) {
   const [step, setStep] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [result, setResult] = useState<{ claimNumber: string; claimId: string; status: string } | null>(null);
 
   const {
@@ -59,7 +61,10 @@ export function ClaimWizard({ tenantSlug }: { tenantSlug: string }) {
     setSubmitError(null);
     try {
       const formData = new FormData();
-      formData.set("payload", JSON.stringify({ ...data, tenantSlug, idempotencyKey: crypto.randomUUID() }));
+      formData.set(
+        "payload",
+        JSON.stringify({ ...data, tenantSlug, idempotencyKey: crypto.randomUUID(), turnstileToken: turnstileToken ?? undefined }),
+      );
       for (const file of files) formData.append("files", file);
 
       const res = await apiFetch("/api/v1/public/claims", { method: "POST", body: formData });
@@ -232,6 +237,8 @@ export function ClaimWizard({ tenantSlug }: { tenantSlug: string }) {
               </label>
               {errors.confirmedAccurate && <p className="mt-1 text-xs text-red-600">{errors.confirmedAccurate.message}</p>}
 
+              {turnstileSiteKey && <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />}
+
               <p className="mt-4 text-xs text-slate-500">
                 AI-Unterstützung wird verwendet, um Ihre Angaben zu strukturieren und die Bearbeitung vorzubereiten.
                 Die endgültige Entscheidung trifft immer ein Mitarbeiter.
@@ -251,7 +258,7 @@ export function ClaimWizard({ tenantSlug }: { tenantSlug: string }) {
               Weiter <ChevronRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting || (Boolean(turnstileSiteKey) && !turnstileToken)}>
               {submitting ? "Wird gesendet…" : "Schaden melden"}
             </Button>
           )}

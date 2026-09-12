@@ -8,15 +8,16 @@ import { checkRateLimit, clientIpFromHeaders } from "@/security/rate-limit";
 import { prisma } from "@/lib/prisma";
 import { recordUsage } from "@/services/billing-service";
 import { logger } from "@/lib/logger";
+import { verifyTurnstileToken } from "@/security/turnstile";
 
 /**
  * Public, unauthenticated claim submission (spec §7, §83, §174, §208) — the
- * "Schaden melden" flow on the public website / customer portal. Anonymous,
- * so it is bot/abuse-hardened: strict per-IP rate limit, a honeypot field,
- * and a hook point for a CAPTCHA provider (Cloudflare Turnstile) via
- * TURNSTILE_SECRET_KEY — verification runs only if that variable is
- * configured, so local/dev/demo works without any external credential
- * while production can require it.
+ * "Schaden melden" flow on the public website. Anonymous, so it is
+ * bot/abuse-hardened: strict per-IP rate limit, a honeypot field, and
+ * Cloudflare Turnstile verification (src/security/turnstile.ts) — the last
+ * runs only if TURNSTILE_SECRET_KEY is configured, so local/dev/CI works
+ * without any external credential, while production refuses to start
+ * without it.
  *
  * Accepts multipart/form-data: a `payload` field (JSON matching the schema
  * below) plus zero or more `files` entries — the whole wizard (personal
@@ -26,6 +27,7 @@ import { logger } from "@/lib/logger";
 const publicClaimSchema = createClaimSchema.extend({
   tenantSlug: z.string().min(1),
   website: z.string().max(0).optional(), // honeypot: real users never fill this
+  turnstileToken: z.string().optional(),
   confirmedAccurate: z.literal(true),
 });
 
@@ -56,6 +58,13 @@ export async function POST(req: NextRequest) {
 
     if (input.website) {
       return NextResponse.json({ claimNumber: "CL-0000-000000" }, { status: 202 });
+    }
+
+    // Checked before the tenant lookup, so an unverified caller cannot use
+    // this endpoint to probe which tenant slugs exist.
+    const turnstile = await verifyTurnstileToken(input.turnstileToken, ip);
+    if (turnstile === "failed") {
+      throw new ApiError(403, "CAPTCHA_FAILED", "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte laden Sie die Seite neu und versuchen Sie es erneut.");
     }
 
     const tenant = await prisma.tenant.findUnique({ where: { slug: input.tenantSlug } });

@@ -29,7 +29,11 @@ function buildCsp(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    "connect-src 'self' https://challenges.cloudflare.com",
+    // Cloudflare Turnstile on the public claim form renders in an iframe.
+    // script-src needs no entry for it: 'strict-dynamic' extends the nonce's
+    // trust to the script the widget component injects at runtime.
+    "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

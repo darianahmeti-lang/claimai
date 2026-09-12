@@ -10,7 +10,14 @@ narrative "how to deploy" guide see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 — this file is the actionable checklist and honest status report that
 complements it.
 
-## Status: **A — Fully locally runtime-ready**
+## Status: **Infrastructure defined in code; not yet applied to AWS**
+
+The AWS `eu-central-1` stack — compute included — and the CI/CD pipeline
+are now defined in this repository and validated locally. Nothing has
+been applied to a real AWS account; see "What still needs a human" at
+the end.
+
+### Earlier status: **A — Fully locally runtime-ready**
 
 The application starts, migrates, and runs the complete claim lifecycle
 end-to-end against **real** PostgreSQL and **real** Redis, with the
@@ -146,176 +153,232 @@ All three are covered by new integration tests
 `src/services/audit-service.integration.test.ts`), each confirmed to
 actually catch its bug.
 
+Everything above records the earlier **local runtime-readiness check**. It
+is kept because its conclusions still hold — in particular the `NODE_ENV`
+build lesson and the three bugs it found. What follows is the current
+production deployment setup.
+
 ## Verification run on this branch
 
 ```
-npx tsc --noEmit        # clean
-npm run lint             # 0 errors, 9 pre-existing warnings (unrelated React-hooks-in-effect style warnings, not touched by this work)
-npm test                 # 12 test files, 51 tests, all passing (against real Postgres)
-npm run test:e2e         # 3/3 Playwright tests passing (against the live app + worker)
-npm run build             # clean — all 63 routes, verified across 3 repeated builds with zero errors
+npx tsc --noEmit         # clean
+npm run lint             # 0 errors, 9 pre-existing warnings (React-hooks/incompatible-library, untouched)
+npm test                 # 23 test files, 167 tests, all passing (against real Postgres + Redis)
+npx playwright test      # 11/11 passing (against the live app + background worker)
+npm run build            # clean — 78 routes, no errors
+terraform validate       # Success (AWS provider 5.100.0)
+terraform fmt -check -recursive   # clean
 ```
+
+`terraform plan` was **not** run against AWS: it stops at STS credential
+validation, and no real AWS credentials exist in this environment. Planning
+against a live account is the operator's first step (`docs/DEPLOYMENT.md` §2).
+
+Turnstile enforcement was verified against the running application rather
+than only in unit tests: with `TURNSTILE_SECRET_KEY` set, a submission to
+`POST /api/v1/public/claims` with no token and one with an invalid token
+both returned `403 CAPTCHA_FAILED`, and the CSP response header carried the
+`frame-src`/`connect-src` entries the widget needs. With the key unset, the
+full E2E suite passes unchanged — verification is genuinely skipped, not
+silently passed.
+
+The new configuration gates were each confirmed to fail without their fix:
+temporarily removing the malware-scanner check, the Turnstile check and the
+AI-model check turned 6 of the 13 new configuration tests red, and restoring
+them turned all 13 green again.
 
 No test was removed, weakened, or given a longer timeout to hide a
 failure. No functionality was faked to make a check pass.
 
 ---
 
-## Deployment checklist (for a real cloud deployment)
+## Deployment checklist — AWS `eu-central-1` (Frankfurt)
+
+The infrastructure is now defined end to end rather than described. This
+section is the operator's checklist; `docs/DEPLOYMENT.md` is the narrative
+guide, and `infrastructure/terraform-aws/README.md` documents the stack
+resource by resource.
+
+### What is provisioned by code
+
+| Layer | Where | Notes |
+|---|---|---|
+| VPC, subnets, NAT, security groups | `infrastructure/terraform-aws/main.tf` | Public / private-app / private-data across 2 AZs |
+| RDS PostgreSQL 16 | `main.tf` | Private, KMS-encrypted, Multi-AZ by default, 14-day backups |
+| ElastiCache Redis 7 | `main.tf` | Private. **Single node** — see "Known trade-offs" below |
+| S3 documents bucket | `main.tf` | Public access blocked, versioned, SSE-KMS |
+| Secrets Manager | `main.tf` | Container only; Terraform writes no values |
+| ALB + ACM + HTTPS | `main.tf` | TLS 1.3 policy, HTTP→HTTPS redirect, health check on `/api/health` |
+| ECS cluster, web / worker / clamav services, migrate task | `ecs.tf` | Fargate; Service Connect for ClamAV |
+| ECR repositories | `ecr.tf` | Scan on push, KMS-encrypted, last 20 images |
+| IAM roles (execution, per-service task, GitHub deploy) | `iam.tf` | Least privilege; OIDC, no long-lived keys |
+| CloudWatch log groups, metric filters, alarms, SNS | `cloudwatch.tf` | Application errors, ALB 5xx, service liveness, RDS, Redis |
+| CI → build → migrate → roll out | `.github/workflows/deploy.yml` | Deployment is gated on the full CI suite |
+
+### Sizing
+
+| Service | Tasks | CPU / memory | Behind the ALB? |
+|---|---|---|---|
+| web | 2 | 1 vCPU / 2 GB | Yes |
+| worker | 1 | 0.5 vCPU / 1 GB | **No** — no port mapping, no target group |
+| clamav | 1 | 0.5 vCPU / 3 GB | No — Service Connect only (`clamav:3310`) |
+| migrate | on demand | 0.5 vCPU / 1 GB | No — runs once and exits |
+
+ClamAV needs ~3 GB because `clamd` holds the whole signature database in
+memory; below that it is OOM-killed shortly after start.
 
 ### Required environment variables
 
-See [`.env.example`](.env.example) for the complete, commented list. The
-app fails fast at startup (`src/lib/config.ts`) if required variables are
-missing or if production defaults are insecure — this is intentional, not
-a bug to route around.
+Injected by the ECS task definitions (`ecs.tf`). Non-secret values are
+plain `environment` entries; the eight below come from Secrets Manager and
+never appear in a task definition or a Terraform diff.
 
-**Always required, every environment:**
-| Variable | Notes |
-|---|---|
-| `DATABASE_URL` | PostgreSQL 16 connection string |
-| `REDIS_URL` | Redis 7 connection string |
-| `SESSION_SECRET`, `CSRF_SECRET` | ≥16 chars; generate with `openssl rand -base64 48`; must not start with `dev-only` in production (fatal startup check) |
-| `APP_URL`, `APP_ENV` | `APP_ENV=production` enables the production security gate |
+**From Secrets Manager** (JSON keys of one secret):
+`DATABASE_URL` · `REDIS_URL` · `SESSION_SECRET` · `CSRF_SECRET` ·
+`AI_API_KEY` · `SMTP_USER` · `SMTP_PASSWORD` · `TURNSTILE_SECRET_KEY`
 
-**Required only when their feature is actually used** (each has a safe
-mock/default for local dev and is validated at startup only if enabled):
-| Variable | Required when |
-|---|---|
-| `STORAGE_PROVIDER=s3` + `STORAGE_ENDPOINT`/`STORAGE_REGION`/`STORAGE_BUCKET`/`STORAGE_ACCESS_KEY_ID`/`STORAGE_SECRET_ACCESS_KEY` | Always in production — `STORAGE_PROVIDER=mock` is a fatal startup error when `APP_ENV=production` |
-| `EMAIL_PROVIDER=smtp` (+ `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASSWORD`/`SMTP_SECURE`) or `EMAIL_PROVIDER=resend` (+ `RESEND_API_KEY`) | Always in production — `EMAIL_PROVIDER=mock` is a fatal startup error when `APP_ENV=production` |
-| `AI_PROVIDER=openai` or `anthropic` + `AI_API_KEY` | If AI analysis should call a real model; `AI_PROVIDER=mock` remains a valid, non-fatal choice if you deliberately want to launch without AI |
-| `MALWARE_SCAN_PROVIDER=clamav` + `CLAMAV_HOST`/`CLAMAV_PORT` | Not fatal at startup — gated instead by the manual `docs/SECURITY_CHECKLIST.md` sign-off before `PRODUCTION_DATA_ALLOWED=true` |
-| `BILLING_PROVIDER=stripe` + `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`/price IDs | Only if `FEATURE_STRIPE=true` |
-| `BOOTSTRAP_SUPER_ADMIN_EMAIL`/`BOOTSTRAP_SUPER_ADMIN_PASSWORD` | Once, for the initial admin seed only — must be unset immediately after (fatal startup check if still set) |
-| `PRODUCTION_DATA_ALLOWED=true` | Only after completing `docs/SECURITY_CHECKLIST.md` — until then the app runs but refuses to persist real claim data |
+All eight must exist before the first deployment — a task with a missing
+secret key fails to start rather than booting half-configured.
 
-### Required external services
+**Plain configuration**: `NODE_ENV=production`, `APP_ENV=production`,
+`APP_URL`, `APP_NAME`, `PRODUCTION_DATA_ALLOWED`, `STORAGE_PROVIDER=s3`,
+`STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_FORCE_PATH_STYLE=false`,
+`STORAGE_SIGNED_URL_TTL_SECONDS`, `MALWARE_SCAN_PROVIDER=clamav`,
+`CLAMAV_HOST=clamav`, `CLAMAV_PORT=3310`, `EMAIL_PROVIDER=smtp`,
+`MAIL_FROM`, `SUPPORT_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`,
+`AI_PROVIDER`, `AI_MODEL`, `AI_DATA_RETENTION_MODE`, `AI_PROVIDER_REGION`,
+`BILLING_PROVIDER=mock`, `TURNSTILE_SITE_KEY`, `CORS_ALLOWED_ORIGINS`,
+`LOG_LEVEL`, and the `FEATURE_*` flags.
 
-- **PostgreSQL 16** — mandatory, always.
-- **Redis 7** — mandatory, always (session/rate-limit state and all background job queues).
-- **S3-compatible object storage** — mandatory in production (document storage).
-- **SMTP or Resend account** — mandatory in production (all transactional email).
-- **AI provider (OpenAI or Anthropic) API key** — optional; only if AI analysis should run for real instead of the deterministic mock.
-- **ClamAV instance** — optional; only if real malware scanning is required (recommended before accepting real, potentially malicious uploads).
-- **Stripe account** — optional; only if self-serve billing is enabled.
+**Deliberately unset in production**:
+- `STORAGE_ACCESS_KEY_ID` / `STORAGE_SECRET_ACCESS_KEY` — the tasks reach S3
+  through their IAM task role, so no long-lived S3 credential exists.
+- `TEST_RECIPIENT` — production always sends to the tenant's own
+  `claimsEmail`; the code ignores this variable under `APP_ENV=production`.
+- `BOOTSTRAP_SUPER_ADMIN_PASSWORD` — after the one-time bootstrap. While it
+  is set, the app refuses to start.
 
-### Deployment order
+### Startup gates (fatal under `APP_ENV=production`)
 
-1. Provision PostgreSQL and Redis (private network, not internet-reachable).
-2. Provision object storage (S3 or compatible), private bucket.
-3. Set all required environment variables via your platform's secret manager (never commit a real `.env`).
-4. Run database migrations: `npx prisma migrate deploy` (never `migrate dev` against production).
-5. Bootstrap the first Super Admin (`BOOTSTRAP_SUPER_ADMIN_EMAIL`/`_PASSWORD` + `npm run db:seed`, once), then unset the password variable.
-6. Build and deploy both images: `docker build --target runner` (web) and `docker build --target worker` (background worker) — same environment variables for both. Both images run `npm run build` internally; this is confirmed working (see "Correction" note above) — `.env` is excluded from the Docker build context, so the build always runs with a clean `NODE_ENV`.
-7. Point DNS at the load balancer; obtain a TLS certificate; terminate TLS at the load balancer/proxy, never at the app container.
-8. Configure the platform's health checks (see below).
-9. Configure SPF/DKIM/DMARC for the `MAIL_FROM` domain.
-10. Work through `docs/SECURITY_CHECKLIST.md`, then set `PRODUCTION_DATA_ALLOWED=true`.
+`src/lib/config.ts` refuses to start on any of: a `dev-only` session or CSRF
+secret · a `localhost` database URL · `STORAGE_PROVIDER=mock` ·
+`EMAIL_PROVIDER=mock` · `MALWARE_SCAN_PROVIDER=mock` · `CLAMAV_HOST` missing
+while ClamAV is selected · missing `TURNSTILE_SITE_KEY`/`TURNSTILE_SECRET_KEY` ·
+a still-set `BOOTSTRAP_SUPER_ADMIN_PASSWORD` · a missing `AI_API_KEY` for a
+real AI provider · missing Stripe keys while Stripe billing is on.
 
-### Database migration
+`AI_MODEL` is validated in **every** environment: a model id belonging to a
+different vendor than `AI_PROVIDER` is a startup error, not a runtime
+surprise. Leaving it unset picks the selected provider's own default.
 
-`npx prisma migrate deploy` — applies pending migrations only, no prompts,
-safe for CI/CD. Run it as a pre-deploy step before the new application
-version receives traffic.
+`PRODUCTION_DATA_ALLOWED=false` is *not* fatal — the app runs but refuses to
+persist real (non-synthetic) claim data (`src/security/production-gate.ts`).
+That is the intended state until `docs/SECURITY_CHECKLIST.md` is signed off.
 
-### Worker start
+### Deployment order (non-negotiable)
 
-The worker is a **separate container/process** from the web app
-(`docker build --target worker`, or `npm run worker` outside Docker) — it
-must run continuously alongside the web app; without it, documents stay
-stuck at "scanning" and claims never reach AI review, exactly as this
-check reproduced when the worker wasn't running.
+```
+CI (lint, typecheck, Gitleaks, tests, build, E2E)
+  → build + push web and worker images, tagged with the commit SHA
+    → `prisma migrate deploy` as a one-off ECS task; non-zero exit stops here
+      → roll web and worker onto the new images
+        → wait for services-stable
+```
 
-### Health checks
+**Migration first, then a full replacement of every running task.** The
+worker service uses `minimumHealthyPercent = 0` / `maximumPercent = 100`, so
+old worker tasks are stopped before new ones start; the web service rolls
+with `minimumHealthyPercent = 100` and still ends with every task on the new
+revision. Nothing survives the migration holding a Prisma client generated
+against the previous schema — the failure mode that causes is
+`Unknown argument <newField>` on requests that should work, and it does not
+resolve on its own.
 
-- `GET /api/health` — liveness only (process is up). No dependency checks.
-- `GET /api/ready` — readiness: verifies real DB and Redis connectivity, returns `503` if either is down. Confirmed working in this check against real Postgres/Redis.
-
-Configure your platform's load balancer / orchestrator to use `/api/ready`
-for readiness and `/api/health` for liveness.
-
-### Domain / HTTPS
-
-TLS termination happens at the load balancer/reverse proxy, not in the
-Node process. Obtain a certificate (ACM, Let's Encrypt, or your platform's
-managed cert) for the production domain before go-live.
-
-### Storage
-
-Set `STORAGE_PROVIDER=s3` with a real bucket, credentials, and region.
-Enable bucket versioning. The app never generates public URLs — all
-document access is through short-lived signed URLs
-(`STORAGE_SIGNED_URL_TTL_SECONDS`).
-
-### Email
-
-Set `EMAIL_PROVIDER=smtp` (with real SMTP credentials) or `resend` (with a
-`RESEND_API_KEY`). Configure SPF/DKIM/DMARC for the sending domain or mail
-will be spam-folded/rejected by receiving providers.
-
-### Redis
-
-Managed Redis 7 recommended, private network. Used for BullMQ job queues,
-rate limiting, and session-adjacent state — if Redis is down, `/api/ready`
-correctly reports `503` and background processing halts (jobs queue up
-and resume once Redis is back; nothing is silently dropped).
-
-### Monitoring
-
-Set `SENTRY_DSN` for error tracking (optional but recommended). `LOG_LEVEL`
-controls structured JSON log verbosity (`src/lib/logger.ts`) — pipe
-container stdout/stderr to your platform's log aggregator.
-
-### Backup
-
-See [`docs/BACKUP_AND_DR.md`](docs/BACKUP_AND_DR.md) for the full
-PostgreSQL backup/restore and disaster-recovery procedure. At minimum:
-automated daily PostgreSQL backups with point-in-time recovery, and a
-tested restore procedure — an untested backup is not a backup.
+Because the web service replaces tasks gradually, a migration must stay
+backward-compatible for the length of one rollout: add columns and tables,
+never drop or rename something the version being replaced still reads. Split
+destructive changes across two releases.
 
 ### Rollback
 
-Application containers are stateless — roll back by redeploying the
-previous image tag. Database migrations in this schema are additive by
-default; a rollback that would require reversing a migration should be
-handled with a new forward-only migration rather than
-`prisma migrate reset` against production. See
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#rolling-back) for details.
+1. **Automatic** — the deployment circuit breaker is enabled with rollback on
+   both services; a deployment that never stabilises reverts itself.
+2. **Pipeline** — run the *Deploy* workflow via `workflow_dispatch` with
+   `image_tag` set to an earlier commit SHA. CI and the image build are
+   skipped (those images already exist); migrate runs as a no-op and the
+   rollout proceeds.
+3. **CLI** — `aws ecs update-service --task-definition <family>:<revision>`.
+
+A rollback never reverses a migration. The schema stays where the forward
+migration left it, which is safe precisely because migrations are additive.
+Undoing a schema change means writing a new forward-only migration. Never
+`prisma migrate reset` against production.
+
+### Monitoring
+
+There is **no third-party error tracker**, and no configuration setting that
+pretends there is. Errors are structured JSON on stdout/stderr, redacted of
+credentials, tokens and claim free text (`src/lib/logger.ts`), collected by
+CloudWatch Logs and alarmed on by metric filters: web errors, worker errors,
+ALB 5xx, unhealthy targets, worker not running, ClamAV not running, RDS free
+storage, Redis evictions. All publish to one SNS topic.
+
+- `/api/health` — liveness, no dependency checks. Used by the ALB and the
+  container health check, so a database blip cannot cause a restart storm.
+- `/api/ready` — readiness, checks Postgres and Redis, returns 503. Point
+  **external** uptime monitoring at this one.
+
+An email SNS subscription must be confirmed by clicking the link AWS sends,
+or every alarm is silently dropped. Confirm it, then fire a test alarm.
+
+### Known trade-offs left in place
+
+- **ElastiCache runs as a single node.** If Redis is lost, background jobs
+  and rate limiting stop and `/api/ready` correctly reports 503. Adding a
+  replica roughly doubles that line item; it is a deliberate, documented
+  choice rather than an oversight.
+- **The ClamAV image is `clamav/clamav:stable` from Docker Hub.** Pin a
+  version and mirror it into ECR before relying on it — Fargate pulls
+  anonymously and is subject to Docker Hub's rate limits.
+- **CloudWatch Logs use the AWS-managed key**, not the stack's CMK. The
+  logger redacts before writing.
+- **A single NAT gateway.** Losing its AZ costs the app tier its egress
+  (AI, SES, Turnstile). A second NAT gateway is the fix if that matters.
 
 ---
 
-## Exactly what I need from you before a real cloud deployment
+## What still needs a human
 
-I have not guessed at any of the following — they are genuinely
-unknown/unavailable to me and must come from you:
+These cannot be done from the repository and are genuinely yours:
 
-1. **Target hosting platform** (AWS/GCP/Azure/Fly.io/Render/other) — the
-   illustrative Terraform in `infrastructure/terraform-aws/` assumes AWS;
-   a different platform needs different infrastructure code.
-2. **A real AI provider decision**: OpenAI or Anthropic, plus a
-   production API key with billing configured, if AI analysis should run
-   against a real model rather than the deterministic mock.
-3. **Object storage credentials**: either a real AWS S3 bucket + IAM
-   credentials, or a self-hosted/managed MinIO endpoint + access keys.
-4. **Email sending credentials**: either real SMTP credentials for your
-   transactional mail provider, or a Resend API key — plus a domain you
-   control for configuring SPF/DKIM/DMARC.
-5. **A decision on malware scanning**: whether to stand up a real ClamAV
-   instance (self-hosted container, or a managed scanning API) before
-   accepting real (potentially malicious) customer uploads, or to
-   knowingly accept the mock EICAR-only detector's limited coverage —
-   this is a real security trade-off only you can make, documented at
-   `docs/SECURITY_CHECKLIST.md` line 33.
-6. **A domain name** for the production deployment (for DNS, TLS
-   certificate issuance, and email deliverability records).
-7. **Stripe keys** (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, price
-   IDs), only if self-serve billing (`FEATURE_STRIPE`) should be enabled.
-8. **Sign-off on `docs/SECURITY_CHECKLIST.md`** — required before setting
-   `PRODUCTION_DATA_ALLOWED=true`, since until then the app deliberately
-   refuses to persist real (non-synthetic) claim data.
+1. **AWS account** — MFA on root, billing alarm, a Terraform IAM role.
+2. **Domain + DNS**, and an **ACM certificate** in `eu-central-1`.
+3. **Amazon SES production access** — request it early; it has lead time.
+   Verify the sending domain and publish SPF, DKIM and DMARC.
+4. **Cloudflare** — DNS, the WAF rules in
+   `infrastructure/cloudflare/waf-rules.md`, and a **Turnstile key pair**
+   (production will not start without one).
+5. **An AI provider account and key** (Anthropic or OpenAI), with a DPA and
+   a data-retention agreement — claim documents pass through it.
+6. **`terraform apply`**, then populate Secrets Manager out of band with the
+   eight keys above. Nothing in this repository writes a secret value.
+7. **Set the GitHub Actions repository variables** listed in
+   `docs/DEPLOYMENT.md` §5. Until `AWS_DEPLOY_ROLE_ARN` is set, every deploy
+   job is skipped and the workflow is a plain CI run, so merging to `main`
+   is safe before AWS exists.
+8. **Bootstrap the Super Admin** and remove
+   `BOOTSTRAP_SUPER_ADMIN_PASSWORD` afterwards. Since self-service signup
+   was removed, this account is the only way into the application.
+9. **Set each tenant's `claimsEmail`.** In production, notifications go only
+   there; a tenant without one silently receives none.
+10. **Verify before real data**: EICAR upload rejected, Turnstile blocking,
+    signed-URL expiry, a **restored database snapshot**, and a received test
+    alarm. Then sign off `docs/SECURITY_CHECKLIST.md` and set
+    `production_data_allowed = true`.
+11. **Legal review of `docs/privacy/`** — those are templates, and every
+    insurer's procurement will read them.
 
 No production claims, compliance certifications, or legal statements are
-made anywhere in this repository or this document — see the "What's real
-vs. documented as a gap" section of the [README](README.md#whats-real-vs-documented-as-a-gap)
-and [`SECURITY.md`](SECURITY.md) for the honest scope statement.
+made anywhere in this repository — see the "What's real vs. documented as a
+gap" section of the [README](README.md#whats-real-vs-documented-as-a-gap)
+and [`SECURITY.md`](SECURITY.md).

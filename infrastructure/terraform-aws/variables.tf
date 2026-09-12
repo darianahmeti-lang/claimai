@@ -1,18 +1,30 @@
 variable "environment" {
   description = "Deployment environment name (staging|production)"
   type        = string
+
+  validation {
+    condition     = contains(["staging", "production"], var.environment)
+    error_message = "environment must be either \"staging\" or \"production\"."
+  }
 }
 
 variable "region" {
-  description = "AWS region — prefer an EU/Switzerland-adjacent region for data residency (spec: CH/EU preference)"
+  description = "AWS region. This stack is pinned to eu-central-1 (Frankfurt) for EU data residency — see docs/DEPLOYMENT.md."
   type        = string
   default     = "eu-central-1"
+
+  validation {
+    condition     = var.region == "eu-central-1"
+    error_message = "This stack is deliberately restricted to eu-central-1 (Frankfurt). Deploying claim data outside the EU requires a documented decision and an updated subprocessor list (docs/privacy/subprocessors.md)."
+  }
 }
 
 variable "vpc_cidr" {
   type    = string
   default = "10.20.0.0/16"
 }
+
+# --- Data tier ------------------------------------------------------------------
 
 variable "db_instance_class" {
   type    = string
@@ -25,6 +37,12 @@ variable "db_password" {
   sensitive   = true
 }
 
+variable "db_multi_az" {
+  description = "Run RDS across two AZs. Required for production; costs roughly double."
+  type        = bool
+  default     = true
+}
+
 variable "redis_node_type" {
   type    = string
   default = "cache.t4g.micro"
@@ -33,4 +51,164 @@ variable "redis_node_type" {
 variable "acm_certificate_arn" {
   description = "ACM certificate ARN for the ALB HTTPS listener"
   type        = string
+}
+
+# --- Application runtime --------------------------------------------------------
+
+variable "app_url" {
+  description = "Public HTTPS base URL of the deployment, e.g. https://app.example.com. Used for links in outgoing email — must match the DNS name pointed at the ALB."
+  type        = string
+}
+
+variable "app_name" {
+  type    = string
+  default = "ClaimAI"
+}
+
+variable "mail_from" {
+  description = "RFC 5322 From header for outgoing mail. The domain must be SES-verified with SPF/DKIM/DMARC configured."
+  type        = string
+}
+
+variable "support_email" {
+  type = string
+}
+
+variable "smtp_host" {
+  description = "SMTP endpoint. For SES in this region: email-smtp.eu-central-1.amazonaws.com"
+  type        = string
+  default     = "email-smtp.eu-central-1.amazonaws.com"
+}
+
+variable "smtp_port" {
+  type    = number
+  default = 587
+}
+
+variable "cors_allowed_origins" {
+  description = "Comma-separated list of origins allowed to call the API. Normally just app_url."
+  type        = string
+  default     = ""
+}
+
+variable "ai_provider" {
+  description = "mock | openai | anthropic"
+  type        = string
+  default     = "anthropic"
+
+  validation {
+    condition     = contains(["mock", "openai", "anthropic"], var.ai_provider)
+    error_message = "ai_provider must be one of: mock, openai, anthropic."
+  }
+}
+
+variable "ai_model" {
+  description = "Model id passed to the AI provider. Must belong to ai_provider's own family — the application refuses to start on a mismatch (src/lib/config.ts)."
+  type        = string
+  default     = "claude-sonnet-5"
+}
+
+variable "turnstile_site_key" {
+  description = "Cloudflare Turnstile site key (public half) for the public claim form. The secret half lives in Secrets Manager."
+  type        = string
+}
+
+variable "production_data_allowed" {
+  description = "Gate on storing real (non-synthetic) customer data. Keep false until docs/SECURITY_CHECKLIST.md is signed off."
+  type        = bool
+  default     = false
+}
+
+variable "log_level" {
+  type    = string
+  default = "info"
+}
+
+variable "log_retention_days" {
+  description = "CloudWatch Logs retention for application/worker logs."
+  type        = number
+  default     = 30
+}
+
+# --- Service sizing (see docs/DEPLOYMENT.md for the cost model) ------------------
+
+variable "web_cpu" {
+  type    = number
+  default = 1024
+}
+
+variable "web_memory" {
+  type    = number
+  default = 2048
+}
+
+variable "web_desired_count" {
+  type    = number
+  default = 2
+}
+
+variable "worker_cpu" {
+  type    = number
+  default = 512
+}
+
+variable "worker_memory" {
+  type    = number
+  default = 1024
+}
+
+variable "worker_desired_count" {
+  type    = number
+  default = 1
+}
+
+# clamd loads the full signature database into memory; below ~3 GB it is
+# killed by the OOM reaper shortly after startup.
+variable "clamav_cpu" {
+  type    = number
+  default = 512
+}
+
+variable "clamav_memory" {
+  type    = number
+  default = 3072
+}
+
+variable "image_tag" {
+  description = "Container image tag to run. CI/CD overrides this per deployment with the commit SHA; the ECS service is the source of truth between applies."
+  type        = string
+  default     = "bootstrap"
+}
+
+# --- CI/CD (GitHub Actions via OIDC — no long-lived AWS keys) -------------------
+
+variable "github_repository" {
+  description = "owner/repo allowed to assume the deploy role, e.g. darianahmeti-lang/claimai"
+  type        = string
+}
+
+variable "github_deploy_ref" {
+  description = "Git ref allowed to deploy. Only this ref can assume the deploy role."
+  type        = string
+  default     = "refs/heads/main"
+}
+
+variable "github_oidc_provider_arn" {
+  description = "ARN of an existing GitHub Actions OIDC provider in this account. Leave empty to have this stack create one (an AWS account can only have a single provider per issuer URL)."
+  type        = string
+  default     = ""
+}
+
+# --- Alerting -------------------------------------------------------------------
+
+variable "alarm_email" {
+  description = "Address subscribed to the CloudWatch alarm topic. Leave empty to create the topic without a subscription and wire it up manually."
+  type        = string
+  default     = ""
+}
+
+variable "clamav_image" {
+  description = "ClamAV container image. Pin to a specific version for production and consider mirroring it into ECR — Fargate pulls from Docker Hub anonymously and is subject to that registry's rate limits."
+  type        = string
+  default     = "clamav/clamav:stable"
 }

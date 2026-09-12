@@ -19,8 +19,9 @@ review — not a substitute for one. See `docs/privacy/dpia-template.md`.
 ## STRIDE-style summary of key flows
 
 ### 1. Public claim submission
-- **Spoofing**: anonymous by design; mitigated by rate limiting + honeypot,
-  CAPTCHA hook point (`TURNSTILE_SECRET_KEY`) for production.
+- **Spoofing**: anonymous by design; mitigated by per-IP rate limiting, a
+  honeypot field, and Cloudflare Turnstile verified server-side before the
+  tenant lookup (`src/security/turnstile.ts`, mandatory in production).
 - **Tampering**: all fields server-validated with Zod; `tenantId` resolved
   server-side from `tenantSlug`, never trusted directly.
 - **Repudiation**: `CLAIM_CREATED` audit log entry with source=PORTAL.

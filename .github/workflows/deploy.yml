@@ -1,0 +1,276 @@
+name: Deploy
+
+# Production deployment to AWS eu-central-1 (ECS Fargate).
+#
+# There are no AWS access keys anywhere in this workflow or in the
+# repository's secrets: the job exchanges GitHub's OIDC token for a
+# short-lived session on an IAM role that only this repository, on only this
+# ref, is allowed to assume (infrastructure/terraform-aws/iam.tf).
+#
+# Order is load-bearing and matches docs/DEPLOYMENT.md:
+#   1. the full CI suite must pass
+#   2. both images are built and pushed
+#   3. `prisma migrate deploy` runs as a one-off task and must succeed
+#   4. only then are web and worker rolled onto the new images, which
+#      replaces every task that was running against the pre-migration
+#      schema — no process keeps a stale Prisma client
+#
+# Until AWS_DEPLOY_ROLE_ARN is configured as a repository variable, every
+# deploy job is skipped and this workflow is a plain CI run on main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Existing image tag to deploy (a commit SHA). Leave empty to build from the current ref. Use this to roll back."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Never let two deployments interleave; queue them instead of cancelling,
+# because a cancelled deploy can leave a migration applied with no matching
+# code rolled out.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    # The unchanged CI workflow — lint, typecheck, Gitleaks, unit and
+    # integration tests against real Postgres and Redis, production build,
+    # and the Playwright E2E suite.
+    if: ${{ github.event_name == 'push' || inputs.image_tag == '' }}
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+    secrets: inherit
+
+  build-and-push:
+    name: Build and push images
+    needs: ci
+    if: ${{ always() && needs.ci.result == 'success' && vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # required to request the OIDC token; nothing else
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve image tag
+        id: meta
+        run: echo "image_tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Assume the deploy role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-central-1
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      # The build runs with a clean environment: `.env` is excluded from the
+      # Docker build context (.dockerignore), so NODE_ENV is never forced to
+      # development for `next build`. See DEPLOYMENT_CHECKLIST.md.
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runner
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_WEB_REPOSITORY }}:${{ steps.meta.outputs.image_tag }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Build and push worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_WORKER_REPOSITORY }}:${{ steps.meta.outputs.image_tag }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+
+  migrate:
+    name: Apply database migrations
+    needs: build-and-push
+    # `always()` so a workflow_dispatch rollback — which deliberately skips
+    # the ci and build jobs — still reaches this step with the tag it was
+    # given. A *failed* CI run leaves build-and-push skipped too, so the
+    # rollback case is matched on the event, never on "skipped".
+    if: >-
+      ${{ always() && vars.AWS_DEPLOY_ROLE_ARN != ''
+          && ( needs.build-and-push.result == 'success'
+               || (github.event_name == 'workflow_dispatch' && inputs.image_tag != '') ) }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image_tag: ${{ steps.tag.outputs.image_tag }}
+    steps:
+      # Both candidates come in as environment variables rather than being
+      # interpolated into the script body: the dispatch input is free text,
+      # and `${{ }}` inside `run:` is substituted before the shell sees it.
+      - name: Resolve image tag
+        id: tag
+        env:
+          REQUESTED_TAG: ${{ inputs.image_tag }}
+          BUILT_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          TAG="${REQUESTED_TAG:-$BUILT_TAG}"
+          if [ -z "$TAG" ]; then echo "::error::No image tag to deploy"; exit 1; fi
+          case "$TAG" in
+            *[!A-Za-z0-9._-]*) echo "::error::Refusing an image tag with unexpected characters"; exit 1 ;;
+          esac
+          echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Assume the deploy role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-central-1
+
+      # Registers a revision of the migration family pointing at the worker
+      # image that is about to be deployed, so the migrations applied are
+      # exactly the ones baked into that image.
+      - name: Run prisma migrate deploy
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          FAMILY: ${{ vars.ECS_MIGRATE_TASK_FAMILY }}
+          SUBNETS: ${{ vars.ECS_SUBNET_IDS }}
+          SECURITY_GROUPS: ${{ vars.ECS_SECURITY_GROUP_IDS }}
+          TAG: ${{ steps.tag.outputs.image_tag }}
+          WORKER_REPO: ${{ vars.ECR_WORKER_REPOSITORY }}
+        run: |
+          set -euo pipefail
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          FULL_IMAGE="${ACCOUNT_ID}.dkr.ecr.eu-central-1.amazonaws.com/${WORKER_REPO}:${TAG}"
+
+          aws ecs describe-task-definition --task-definition "$FAMILY" --query taskDefinition \
+            | jq --arg IMG "$FULL_IMAGE" '
+                del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                    .compatibilities, .registeredAt, .registeredBy)
+                | .containerDefinitions[0].image = $IMG
+              ' > migrate-task.json
+
+          TASK_DEF_ARN="$(aws ecs register-task-definition \
+            --cli-input-json file://migrate-task.json \
+            --query 'taskDefinition.taskDefinitionArn' --output text)"
+          echo "Registered $TASK_DEF_ARN"
+
+          TASK_ARN="$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$TASK_DEF_ARN" \
+            --launch-type FARGATE \
+            --network-configuration "awsvpcConfiguration={subnets=[${SUBNETS}],securityGroups=[${SECURITY_GROUPS}],assignPublicIp=DISABLED}" \
+            --query 'tasks[0].taskArn' --output text)"
+          echo "Started $TASK_ARN"
+
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK_ARN"
+
+          EXIT_CODE="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" \
+            --query 'tasks[0].containers[0].exitCode' --output text)"
+          STOPPED_REASON="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK_ARN" \
+            --query 'tasks[0].stoppedReason' --output text)"
+
+          echo "--- migration task log ---"
+          TASK_ID="${TASK_ARN##*/}"
+          aws logs get-log-events \
+            --log-group-name "/ecs/${CLUSTER}/migrate" \
+            --log-stream-name "migrate/migrate/${TASK_ID}" \
+            --query 'events[].message' --output text || echo "(log stream not available)"
+          echo "--------------------------"
+
+          if [ "$EXIT_CODE" != "0" ]; then
+            echo "::error::Migration task exited with code ${EXIT_CODE} (${STOPPED_REASON}). No rollout was performed; the previous version is still serving traffic."
+            exit 1
+          fi
+
+  deploy:
+    name: Roll out web and worker
+    needs: [migrate, build-and-push]
+    if: ${{ always() && needs.migrate.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Assume the deploy role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-central-1
+
+      # Both services are moved onto the new revision in the same step. The
+      # worker service is configured with minimumHealthyPercent=0, so every
+      # old worker task is stopped before a new one starts — which is what
+      # guarantees no process outlives the migration holding a Prisma client
+      # generated against the previous schema.
+      - name: Update services
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          WEB_SERVICE: ${{ vars.ECS_WEB_SERVICE }}
+          WORKER_SERVICE: ${{ vars.ECS_WORKER_SERVICE }}
+          WEB_REPO: ${{ vars.ECR_WEB_REPOSITORY }}
+          WORKER_REPO: ${{ vars.ECR_WORKER_REPOSITORY }}
+          WEB_FAMILY: ${{ vars.ECS_WEB_TASK_FAMILY }}
+          WORKER_FAMILY: ${{ vars.ECS_WORKER_TASK_FAMILY }}
+          TAG: ${{ needs.migrate.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          REGISTRY="${ACCOUNT_ID}.dkr.ecr.eu-central-1.amazonaws.com"
+
+          update_service() {
+            local service="$1" family="$2" image="$3"
+
+            aws ecs describe-task-definition --task-definition "$family" --query taskDefinition \
+              | jq --arg IMG "$image" '
+                  del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                      .compatibilities, .registeredAt, .registeredBy)
+                  | .containerDefinitions[0].image = $IMG
+                ' > "task-${family}.json"
+
+            local arn
+            arn="$(aws ecs register-task-definition \
+              --cli-input-json "file://task-${family}.json" \
+              --query 'taskDefinition.taskDefinitionArn' --output text)"
+
+            aws ecs update-service \
+              --cluster "$CLUSTER" \
+              --service "$service" \
+              --task-definition "$arn" \
+              --no-cli-pager --query 'service.serviceName' --output text
+          }
+
+          update_service "$WEB_SERVICE"    "$WEB_FAMILY"    "${REGISTRY}/${WEB_REPO}:${TAG}"
+          update_service "$WORKER_SERVICE" "$WORKER_FAMILY" "${REGISTRY}/${WORKER_REPO}:${TAG}"
+
+      # The ECS deployment circuit breaker rolls a service back on its own if
+      # it never reaches a steady state; this makes the workflow wait for
+      # that verdict instead of reporting success while tasks are still
+      # crash-looping.
+      - name: Wait for both services to reach a steady state
+        env:
+          CLUSTER: ${{ vars.ECS_CLUSTER }}
+          WEB_SERVICE: ${{ vars.ECS_WEB_SERVICE }}
+          WORKER_SERVICE: ${{ vars.ECS_WORKER_SERVICE }}
+          TAG: ${{ needs.migrate.outputs.image_tag }}
+        run: |
+          set -euo pipefail
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$WEB_SERVICE" "$WORKER_SERVICE"
+          echo "Deployed image tag: $TAG"

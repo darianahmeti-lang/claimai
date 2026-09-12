@@ -186,6 +186,7 @@ resource "aws_db_instance" "postgres" {
   db_subnet_group_name       = aws_db_subnet_group.main.name
   vpc_security_group_ids     = [aws_security_group.data.id]
   publicly_accessible        = false
+  multi_az                   = var.db_multi_az
   backup_retention_period    = 14
   auto_minor_version_upgrade = true
   deletion_protection        = var.environment == "production"
@@ -200,13 +201,13 @@ resource "aws_elasticache_subnet_group" "main" {
 }
 
 resource "aws_elasticache_cluster" "redis" {
-  cluster_id           = "${local.name}-redis"
-  engine               = "redis"
-  node_type            = var.redis_node_type
-  num_cache_nodes      = 1
-  subnet_group_name    = aws_elasticache_subnet_group.main.name
-  security_group_ids   = [aws_security_group.data.id]
-  port                 = 6379
+  cluster_id         = "${local.name}-redis"
+  engine             = "redis"
+  node_type          = var.redis_node_type
+  num_cache_nodes    = 1
+  subnet_group_name  = aws_elasticache_subnet_group.main.name
+  security_group_ids = [aws_security_group.data.id]
+  port               = 6379
 }
 
 # --- Object storage (private, versioned, encrypted) -----------------------------
