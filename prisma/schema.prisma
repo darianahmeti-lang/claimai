@@ -148,6 +148,16 @@ model Membership {
   role      Role
   status    MembershipStatus @default(ACTIVE)
   invitedAt DateTime?
+
+  // Invitation handshake. The token lives on the membership because the
+  // membership is what the invitation grants — so accepting it determines
+  // the tenant and role from this row alone, never from anything the
+  // caller sends. Only the SHA-256 hash is stored; the raw token exists
+  // solely in the invitation email.
+  inviteTokenHash  String?   @unique
+  inviteExpiresAt  DateTime?
+  acceptedAt       DateTime?
+
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 

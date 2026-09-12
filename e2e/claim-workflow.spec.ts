@@ -1,58 +1,60 @@
 import { test, expect } from "@playwright/test";
-import { verificationLinkFor } from "./helpers";
+import { PrismaClient } from "@prisma/client";
+import { clientForUser, invitationLinkFor } from "./helpers";
 
 /**
  * End-to-end coverage of the core promise of the product (spec §57, §208):
- *   register -> own tenant created -> submit a public claim with a document
- *   -> log in -> see the claim in the dashboard -> open it -> AI analysis
- *   result is visible -> approve it -> audit log records the actions.
+ *   an insurer is onboarded by invitation -> a policyholder submits a
+ *   claim publicly -> staff log in -> see the claim in the dashboard ->
+ *   open it -> AI analysis result is visible -> approve it -> audit log
+ *   records the actions.
  *
  * Runs against a live dev server with mock providers (AI/email/storage/
  * malware-scan), so it exercises the real HTTP + DB + background-worker
  * pipeline end-to-end, not a mocked shortcut.
  */
-test.describe("Full claim workflow", () => {
-  const unique = Date.now();
-  const email = `e2e-${unique}@example.invalid`;
-  const password = "correct-horse-battery-staple-1";
-  const tenantName = `E2E Test Insurance ${unique}`;
+const prisma = new PrismaClient();
 
-  test("register, submit a claim publicly, and review it as staff", async ({ page }) => {
-    await page.goto("/register");
+test.describe("Full claim workflow", () => {
+  test.afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  test("onboard by invitation, submit a claim publicly, and review it as staff", async ({ page, baseURL }) => {
+    // There is no self-service signup: a super admin opens the insurer's
+    // tenant and invites its first administrator.
+    const unique = Date.now();
+    const adminEmail = `e2e-admin-${unique}@example.invalid`;
+    const password = "correct-horse-battery-staple-1";
+
+    const superAdmin = await prisma.user.create({
+      data: {
+        email: `e2e-super-${unique}@example.invalid`,
+        passwordHash: "unused",
+        emailVerifiedAt: new Date(),
+        globalRole: "SUPER_ADMIN",
+      },
+    });
+    const adminApi = await clientForUser(baseURL, prisma, superAdmin.id);
+    const created = await adminApi.post("/api/v1/admin/tenants", {
+      data: { name: `E2E Versicherung ${unique}`, slug: `e2e-vers-${unique}`, adminEmail },
+    });
+    expect(created.ok()).toBeTruthy();
+    const tenantSlug = (await created.json()).tenant.slug;
+
+    // The invited admin activates the account from the emailed link.
+    await page.goto(invitationLinkFor(adminEmail));
     await page.getByLabel("Vorname").fill("Erika");
     await page.getByLabel("Nachname").fill("Musterfrau");
-    await page.getByLabel("Unternehmen").fill(tenantName);
-    await page.getByLabel("E-Mail").fill(email);
     await page.getByLabel(/Passwort/).fill(password);
-    await page.getByRole("button", { name: "Konto erstellen" }).click();
-    await expect(page.getByText(/Bestätigungs-E-Mail versendet/)).toBeVisible();
-
-    // Login is refused until the address is confirmed, so walk the real
-    // verification journey: pull the link out of the message the mock
-    // email provider just wrote to .local-outbox/ and open it, exactly
-    // as the user would from their inbox.
-    await page.goto("/login");
-    await page.getByLabel("E-Mail").fill(email);
-    await page.getByLabel("Passwort").fill(password);
-    await page.getByRole("button", { name: "Anmelden" }).click();
-    await expect(page.getByText(/bestätigen Sie zuerst Ihre E-Mail-Adresse/i)).toBeVisible();
-
-    await page.goto(verificationLinkFor(email));
-    await expect(page.getByText(/bestätigt/i)).toBeVisible();
+    await page.getByRole("button", { name: "Zugang aktivieren" }).click();
+    await expect(page.getByText(/Zugang aktiviert/i)).toBeVisible();
 
     await page.goto("/login");
-    await page.getByLabel("E-Mail").fill(email);
+    await page.getByLabel("E-Mail").fill(adminEmail);
     await page.getByLabel("Passwort").fill(password);
     await page.getByRole("button", { name: "Anmelden" }).click();
     await page.waitForURL(/\/app\/dashboard/);
-
-    await page.goto("/app/settings");
-    await expect(page.getByText(/Mandant:/)).toBeVisible();
-    const settingsText = await page.getByText(/Mandant:/).textContent();
-    const slugMatch = settingsText?.match(/\(([^)]+)\)/);
-    const tenantSlug = slugMatch?.[1];
-    expect(tenantSlug).toBeTruthy();
-
     // Submit a claim publicly as an anonymous customer would, targeting
     // this freshly-created tenant.
     await page.goto(`/schaden-melden?tenant=${tenantSlug}`);

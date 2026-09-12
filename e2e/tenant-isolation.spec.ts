@@ -1,5 +1,8 @@
 import { test, expect, request } from "@playwright/test";
-import { verificationTokenFor } from "./helpers";
+import { PrismaClient } from "@prisma/client";
+import { clientForUser, onboardTenant } from "./helpers";
+
+const prisma = new PrismaClient();
 
 /**
  * Tenant isolation & unauthorized access (spec §4, §57, §134): two
@@ -7,6 +10,10 @@ import { verificationTokenFor } from "./helpers";
  * an unauthenticated caller must never reach protected data.
  */
 test.describe("Tenant isolation & access control", () => {
+  test.afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
   test("an unauthenticated request to the claims API is rejected", async ({ baseURL }) => {
     const ctx = await request.newContext({ baseURL });
     const res = await ctx.get("/api/v1/claims");
@@ -16,46 +23,27 @@ test.describe("Tenant isolation & access control", () => {
   test("two separately-registered tenants cannot see each other's claims", async ({ baseURL }) => {
     const unique = Date.now();
 
-    async function registerAndLogin(label: string) {
-      const ctx = await request.newContext({ baseURL });
-      await ctx.get("/"); // picks up the CSRF cookie
-      const cookies = await ctx.storageState();
-      const csrf = cookies.cookies.find((c) => c.name === "claimai_csrf")?.value ?? "";
-
-      const email = `iso-${label}-${unique}@example.invalid`;
-      const password = "correct-horse-battery-staple-1";
-
-      await ctx.post("/api/v1/auth/register", {
-        headers: { "x-csrf-token": csrf },
-        data: { email, password, firstName: label, lastName: "Tester", tenantName: `Isolation ${label} ${unique}` },
-      });
-      // Login is refused until the address is confirmed, so complete the
-      // real verification step first using the link that was emailed.
-      await ctx.post("/api/v1/auth/verify-email", {
-        headers: { "x-csrf-token": csrf },
-        data: { token: verificationTokenFor(email) },
-      });
-      const login = await ctx.post("/api/v1/auth/login", {
-        headers: { "x-csrf-token": csrf },
-        data: { email, password },
-      });
-      expect(login.ok()).toBeTruthy();
-      return ctx;
+    // Each insurer is onboarded the only way the product allows: a super
+    // admin opens the tenant and invites its first administrator, who
+    // activates the account from the emailed link.
+    async function onboardAndLogin(label: string) {
+      const onboarded = await onboardTenant(baseURL, prisma, `iso-${label}-${unique}`);
+      const ctx = await clientForUser(baseURL, prisma, onboarded.adminUserId);
+      return { ctx, onboarded };
     }
 
-    const tenantAClient = await registerAndLogin("A");
-    const tenantBClient = await registerAndLogin("B");
+    const a = await onboardAndLogin("a");
+    const b = await onboardAndLogin("b");
+    const tenantAClient = a.ctx;
+    const tenantBClient = b.ctx;
 
     const cookiesA = (await tenantAClient.storageState()).cookies;
     const csrfA = cookiesA.find((c) => c.name === "claimai_csrf")?.value ?? "";
-    const tenantsA = await (await tenantAClient.get("/api/v1/tenants")).json();
-    const tenantASlugRes = await tenantAClient.get("/api/v1/tenant/settings");
-    const tenantASettings = await tenantASlugRes.json();
 
     const createRes = await tenantAClient.post("/api/v1/public/claims", {
       multipart: {
         payload: JSON.stringify({
-          tenantSlug: tenantASettings.tenant.slug,
+          tenantSlug: a.onboarded.tenantSlug,
           firstName: "Kunde",
           lastName: "A",
           email: "kunde.a@example.invalid",
@@ -81,7 +69,5 @@ test.describe("Tenant isolation & access control", () => {
 
     const directLookup = await tenantBClient.get(`/api/v1/claims/${created.claimId}`);
     expect(directLookup.status()).toBe(403);
-
-    void tenantsA; // (kept for readability of what was fetched above)
   });
 });

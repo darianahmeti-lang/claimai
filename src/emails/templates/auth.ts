@@ -26,6 +26,18 @@ export function buildPasswordResetMessage(to: string, token: string): EmailMessa
   return { to, subject, html, text: `Passwort zurücksetzen: ${url}` };
 }
 
+export function buildInvitationMessage(to: string, token: string, tenantName: string, validDays: number): EmailMessage {
+  const url = `${config.APP_URL}/einladung?token=${encodeURIComponent(token)}`;
+  const subject = `Einladung zu ClaimAI – ${tenantName}`;
+  const html = renderEmailLayout({
+    title: subject,
+    bodyHtml: `<p>Sie wurden eingeladen, für <strong>${tenantName}</strong> mit ClaimAI zu arbeiten. Über den folgenden Link vergeben Sie Ihr Passwort und aktivieren Ihren Zugang. Der Link ist ${validDays} Tage gültig und nur einmal verwendbar.</p>`,
+    ctaLabel: "Zugang aktivieren",
+    ctaUrl: url,
+  });
+  return { to, subject, html, text: `Einladung zu ClaimAI (${tenantName}). Zugang aktivieren: ${url}` };
+}
+
 export function buildTestEmailMessage(to: string): EmailMessage {
   const subject = "[ClaimAI] Test-E-Mail";
   const html = renderEmailLayout({

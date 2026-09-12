@@ -3,7 +3,7 @@ import { z } from "zod";
 import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
-import { listTenantMembers, inviteUserToTenant } from "@/services/tenant-service";
+import { listTenantMembers, inviteUserToTenant, AlreadyMemberError } from "@/services/tenant-service";
 
 export async function GET() {
   try {
@@ -29,6 +29,9 @@ export async function POST(req: NextRequest) {
     const membership = await inviteUserToTenant(ctx.tenant.id, ctx.session.userId, input.email, input.role);
     return NextResponse.json({ membership }, { status: 201 });
   } catch (err) {
+    if (err instanceof AlreadyMemberError) {
+      return NextResponse.json({ error: { code: err.code, message: err.message } }, { status: 409 });
+    }
     return toApiResponse(err);
   }
 }

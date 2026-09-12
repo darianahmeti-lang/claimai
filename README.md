@@ -12,9 +12,10 @@ of claim submissions, with a human always making the final decision.
 ## What's in this repository
 
 A full-stack Next.js (App Router) application: public marketing site,
-public claim-submission wizard, authenticated staff app (dashboard, claim
-management, AI review, settings, privacy center), customer portal, and a
-super-admin area — backed by PostgreSQL (Prisma), Redis-backed background
+public claim-submission wizard (no account needed for the policyholder),
+authenticated staff app (dashboard, claim management, AI review,
+settings, privacy center), and a super-admin area — backed by PostgreSQL
+(Prisma), Redis-backed background
 jobs (BullMQ), S3-compatible object storage, pluggable email and AI
 providers, and a full security/audit layer.
 
