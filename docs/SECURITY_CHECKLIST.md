@@ -61,15 +61,25 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
 - [ ] Data residency (`Tenant.dataRegion`) matches contractual commitments
 
 ## Monitoring
-- [ ] `SENTRY_DSN` (or equivalent) configured for error tracking
-- [ ] `/api/ready` wired into infrastructure alerting
-- [ ] Alerting configured for: high 5xx rate, queue backlog, failed login
-      spikes, email/AI failure spikes
+- [ ] CloudWatch log groups receiving web, worker and ClamAV logs
+- [ ] CloudWatch alarms deployed and the SNS topic subscription **confirmed**
+      (an unconfirmed email subscription silently drops every alarm) —
+      `infrastructure/terraform-aws/cloudwatch.tf`
+- [ ] `/api/ready` wired into external uptime monitoring (the load balancer
+      only checks `/api/health`, which touches no dependency)
+- [ ] A test alarm has actually been fired and received
+- [ ] Alerting reviewed for: high 5xx rate, worker not running, queue
+      backlog, failed login spikes, email/AI failure spikes
 
 ## CI/CD
 - [ ] CI pipeline green on the deployed commit (lint, typecheck, tests, build)
 - [ ] Gitleaks / dependency audit reviewed with no unresolved high-severity
       findings
+- [ ] The GitHub deploy role is assumable only by this repository on its
+      deploy ref, and no long-lived AWS access key exists in the repository's
+      secrets (`infrastructure/terraform-aws/iam.tf`)
+- [ ] A rollback has been rehearsed at least once
+      (`docs/DEPLOYMENT.md` → Rolling back)
 
 ## Sign-off
 

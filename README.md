@@ -96,10 +96,11 @@ interface, selected via env var, for production use. Key switches:
 | `STORAGE_PROVIDER` | `mock` \| `s3` | Document storage |
 | `EMAIL_PROVIDER` | `mock` \| `smtp` \| `resend` | Outgoing email |
 | `AI_PROVIDER` | `mock` \| `openai` \| `anthropic` | Claim analysis |
-| `MALWARE_SCAN_PROVIDER` | `mock` \| `clamav` | Document scanning |
+| `MALWARE_SCAN_PROVIDER` | `mock` \| `clamav` | Document scanning (`mock` is refused in production) |
 | `BILLING_PROVIDER` | `mock` \| `stripe` | Subscription billing |
 | `TEST_RECIPIENT` | any email | Where new-claim notifications go in dev/staging (never used in production — see below) |
 | `PRODUCTION_DATA_ALLOWED` | `true`/`false` | Gate on accepting real customer data — see `docs/SECURITY_CHECKLIST.md` |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare keys | Bot verification on the public claim form (required in production, skipped when unset) |
 
 ### About the test email recipient
 
@@ -163,9 +164,14 @@ WAF, Stripe, and the production checklist), and:
   `worker` image for the background processor.
 - [`docker-compose.yml`](docker-compose.yml) — full local stack
   (Postgres, Redis, MinIO, Mailpit, optional ClamAV, app, worker).
-- [`infrastructure/terraform-aws/`](infrastructure/terraform-aws/) —
-  illustrative AWS network topology (private DB/Redis, public ALB, private
-  S3, Secrets Manager, KMS).
+- [`infrastructure/terraform-aws/`](infrastructure/terraform-aws/) — the
+  full AWS `eu-central-1` stack: VPC, private RDS/ElastiCache, private S3,
+  Secrets Manager, KMS, public ALB, **and** the ECS Fargate services that
+  run the web app, the background worker and ClamAV, plus the one-off
+  `prisma migrate deploy` task and the GitHub Actions OIDC deploy role.
+- [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — CI →
+  build → migrate → roll out, authenticating to AWS via OIDC with no
+  long-lived access keys.
 - [`infrastructure/cloudflare/waf-rules.md`](infrastructure/cloudflare/waf-rules.md) —
   WAF/rate-limiting configuration guide.
 
@@ -207,7 +213,6 @@ Everything described above is implemented and tested. A few things
 explicitly required by a full enterprise rollout are deliberately scoped
 as **documented, not implemented**, and are called out rather than faked:
 - SSO/SAML, SCIM (behind `FEATURE_SSO`, off — never shown as available in the UI while off)
-- Real CAPTCHA on the public form (honeypot + rate limiting cover baseline abuse today; `TURNSTILE_SECRET_KEY` is the reserved integration point)
 - A dedicated legal-hold feature for retention (see `docs/privacy/retention-policy.md`)
 - SOC 2/ISO 27001 certification (not claimed anywhere in the app or docs)
 

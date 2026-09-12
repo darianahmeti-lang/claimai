@@ -6,10 +6,10 @@
 
 | Provider (example) | Purpose | Country of processing | Data categories | Status |
 |---|---|---|---|---|
-| {{CLOUD_PROVIDER}} (e.g. AWS/Azure/GCP) | Application hosting, database, object storage | {{REGION}} (e.g. Switzerland/EU) | All claim/account data | Configure before production use |
+| {{CLOUD_PROVIDER}} (e.g. AWS/Azure/GCP) | Application hosting, database, object storage, log storage | {{REGION}} (e.g. Switzerland/EU — the bundled Terraform stack is pinned to AWS eu-central-1/Frankfurt) | All claim/account data | Configure before production use |
 | {{AI_PROVIDER}} (e.g. OpenAI/Anthropic/Azure OpenAI) | AI-assisted claim analysis | See provider's documented processing region (`AI_PROVIDER_REGION` setting) | Claim fields + document text sent for the specific analysis (data-minimized) | Configure `AI_PROVIDER`/`AI_API_KEY`; mock by default |
 | {{EMAIL_PROVIDER}} (e.g. Postmark/Resend/SES) | Transactional email delivery | See provider's documented region | Recipient address, claim number, claim summary fields used in the notification template | Configure `EMAIL_PROVIDER`; mock by default |
-| {{MONITORING_PROVIDER}} (e.g. Sentry) | Error tracking | See provider's documented region | Error metadata only — logging is redacted of PII (`src/lib/logger.ts`) | Configure `SENTRY_DSN` if used |
+| Cloudflare | DNS, WAF, and Turnstile bot verification on the public claim form | Global edge network | Request metadata and the Turnstile challenge token. No claim content is sent to the verification endpoint. | Required in production (`TURNSTILE_SITE_KEY`/`TURNSTILE_SECRET_KEY`) |
 | Stripe | Billing/payments (if enabled) | See Stripe's documented region | Billing contact details, subscription/invoice data. No card data touches ClaimAI servers. | Configure only if `FEATURE_STRIPE=true` |
 
 ## AI data retention

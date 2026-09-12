@@ -59,3 +59,15 @@ dump.rdb
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# terraform — local provider cache, state, and variable files. State can
+# contain database endpoints and generated values; tfvars files hold the
+# RDS master password. Only the .tf sources and the example tfvars are
+# tracked.
+infrastructure/**/.terraform/
+infrastructure/**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

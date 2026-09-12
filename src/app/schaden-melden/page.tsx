@@ -1,6 +1,7 @@
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
 import { ClaimWizard } from "@/components/claim-wizard/claim-wizard";
+import { config } from "@/lib/config";
 
 export default async function ReportClaimPage({ searchParams }: { searchParams: Promise<{ tenant?: string }> }) {
   const params = await searchParams;
@@ -15,7 +16,7 @@ export default async function ReportClaimPage({ searchParams }: { searchParams: 
           <p className="mb-8 text-slate-600">
             Füllen Sie das Formular aus — es dauert nur wenige Minuten. Sie erhalten sofort eine Schadennummer.
           </p>
-          <ClaimWizard tenantSlug={tenantSlug} />
+          <ClaimWizard tenantSlug={tenantSlug} turnstileSiteKey={config.TURNSTILE_SITE_KEY} />
         </div>
       </main>
       <SiteFooter />

@@ -29,13 +29,19 @@ export class S3StorageProvider implements StorageProvider {
   }
 
   async putObject({ key, body, contentType }: { key: string; body: Buffer; contentType: string }) {
+    // No explicit ServerSideEncryption header: an explicit AES256 on the
+    // request overrides the bucket's default encryption configuration, which
+    // silently downgraded every uploaded document to SSE-S3 even where the
+    // bucket was configured for a customer-managed KMS key
+    // (infrastructure/terraform-aws/main.tf). Omitting it lets the bucket
+    // default apply, and S3 has applied default encryption to every bucket
+    // since 2023, so objects are never stored unencrypted either way.
     await this.client.send(
       new PutObjectCommand({
         Bucket: config.STORAGE_BUCKET,
         Key: key,
         Body: body,
         ContentType: contentType,
-        ServerSideEncryption: "AES256",
       }),
     );
   }

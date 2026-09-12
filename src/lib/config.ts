@@ -56,7 +56,11 @@ const baseSchema = z.object({
   TEST_RECIPIENT: z.string().optional(),
 
   AI_PROVIDER: z.enum(["mock", "openai", "anthropic"]).default("mock"),
-  AI_MODEL: z.string().default("gpt-4o-mini"),
+  // Left without a default on purpose: no single default is correct for
+  // every provider. When unset, the selected provider's own default from
+  // DEFAULT_AI_MODEL is used, and a model id from the wrong vendor is
+  // rejected at startup (validateAiModel below).
+  AI_MODEL: z.string().min(1).optional(),
   AI_API_KEY: z.string().optional(),
   AI_MAX_INPUT_CHARS: z.coerce.number().int().positive().default(20000),
   AI_MAX_DOCUMENTS_PER_CLAIM: z.coerce.number().int().positive().default(10),
@@ -77,7 +81,12 @@ const baseSchema = z.object({
   RATE_LIMIT_UPLOAD_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
   CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
 
-  SENTRY_DSN: z.string().optional(),
+  // Cloudflare Turnstile protects the public, unauthenticated claim form.
+  // The site key is public (it is rendered into the page); the secret key
+  // is only ever used server-side for the siteverify call.
+  TURNSTILE_SITE_KEY: z.string().optional(),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
+
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
 
   FEATURE_AI_ANALYSIS: boolFromString,
@@ -87,10 +96,27 @@ const baseSchema = z.object({
   FEATURE_WEBHOOKS: boolFromString,
 });
 
-export type AppEnv = z.infer<typeof baseSchema>;
+/**
+ * The model actually sent to each provider when AI_MODEL is unset. These are
+ * per-provider because a single shared default is wrong for every provider
+ * but one — and a wrong model id fails at the provider with an opaque API
+ * error long after startup, rather than here.
+ */
+const DEFAULT_AI_MODEL = {
+  mock: "mock-heuristic-v1",
+  openai: "gpt-4o-mini",
+  anthropic: "claude-sonnet-5",
+} as const satisfies Record<z.infer<typeof baseSchema>["AI_PROVIDER"], string>;
+
+const envSchema = baseSchema.transform((e) => ({
+  ...e,
+  AI_MODEL: e.AI_MODEL ?? DEFAULT_AI_MODEL[e.AI_PROVIDER],
+}));
+
+export type AppEnv = z.infer<typeof envSchema>;
 
 function parseEnv(): AppEnv {
-  const parsed = baseSchema.safeParse(process.env);
+  const parsed = envSchema.safeParse(process.env);
   if (!parsed.success) {
     console.error("Invalid environment configuration:", parsed.error.flatten().fieldErrors);
     throw new Error("Invalid environment configuration. See logged field errors.");
@@ -98,7 +124,29 @@ function parseEnv(): AppEnv {
   return parsed.data;
 }
 
+/**
+ * A model id from the wrong vendor is a configuration bug in any
+ * environment, not an environment-specific policy, so this is enforced
+ * everywhere rather than only under APP_ENV=production. Every Anthropic
+ * model id starts with `claude-` and no OpenAI one does, which catches a
+ * cross-vendor mix-up without maintaining a list of individual model names.
+ */
+export function validateAiModel(e: Pick<AppEnv, "AI_PROVIDER" | "AI_MODEL">) {
+  if (e.AI_PROVIDER === "mock") return;
+
+  const looksAnthropic = e.AI_MODEL.startsWith("claude-");
+  if (e.AI_PROVIDER === "anthropic" && !looksAnthropic) {
+    throw new Error(
+      `AI_PROVIDER=anthropic but AI_MODEL="${e.AI_MODEL}" is not an Anthropic model id (expected one starting with "claude-").`,
+    );
+  }
+  if (e.AI_PROVIDER === "openai" && looksAnthropic) {
+    throw new Error(`AI_PROVIDER=openai but AI_MODEL="${e.AI_MODEL}" is an Anthropic model id.`);
+  }
+}
+
 const env = parseEnv();
+validateAiModel(env);
 
 /**
  * Production readiness / security gate (spec §128, §205-206).
@@ -128,6 +176,20 @@ function validateProductionConfig(e: AppEnv) {
   }
   if (e.AI_PROVIDER !== "mock" && !e.AI_API_KEY) {
     problems.push("AI_API_KEY required when AI_PROVIDER is not mock");
+  }
+  // The mock scanner recognises only the EICAR test string. In production it
+  // would wave every real upload through as CLEAN while the UI and the audit
+  // log both report that the document was scanned.
+  if (e.MALWARE_SCAN_PROVIDER === "mock") {
+    problems.push("MALWARE_SCAN_PROVIDER=mock is not permitted in production — it detects only the EICAR test file");
+  }
+  if (e.MALWARE_SCAN_PROVIDER === "clamav" && !e.CLAMAV_HOST) {
+    problems.push("CLAMAV_HOST required when MALWARE_SCAN_PROVIDER=clamav");
+  }
+  // The public claim form is unauthenticated and internet-facing; a honeypot
+  // field and a per-IP rate limit are not a bot defence on their own.
+  if (!e.TURNSTILE_SITE_KEY || !e.TURNSTILE_SECRET_KEY) {
+    problems.push("TURNSTILE_SITE_KEY/TURNSTILE_SECRET_KEY required in production to protect the public claim form");
   }
   if (!e.PRODUCTION_DATA_ALLOWED) {
     problems.push(

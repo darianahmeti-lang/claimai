@@ -2,8 +2,10 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # Pushes to main run this workflow through deploy.yml instead of directly,
+  # so a deployment is gated on exactly the same jobs rather than a parallel
+  # copy of them. Nothing here is skipped or relaxed for that path.
+  workflow_call:
 
 # Least-privilege default: every job gets read-only repo access unless a
 # job below explicitly grants more. No job in this workflow needs to write

@@ -35,14 +35,23 @@ here rather than hidden:
   signing requires the raw secret, not a one-way hash (unlike API keys).
   Production deployments should move this to envelope encryption or a
   secrets manager — see `docs/DEPLOYMENT.md`.
-- **ClamAV integration is implemented but disabled by default**
-  (`MALWARE_SCAN_PROVIDER=mock`). The mock scanner detects the EICAR test
-  file so the quarantine pipeline is verifiably real, but production
-  deployments handling real documents must configure a real scanner.
-- **CAPTCHA/Turnstile on the public claim form is not wired in** — the
-  honeypot field + per-IP rate limiting provide baseline abuse protection;
-  `TURNSTILE_SECRET_KEY` is reserved for this and documented as a TODO in
-  `src/app/api/v1/public/claims/route.ts`.
+- **ClamAV is disabled by default outside production**
+  (`MALWARE_SCAN_PROVIDER=mock`), so local development and CI need no
+  scanner. The mock detects the EICAR test file, which keeps the quarantine
+  pipeline verifiably real. With `APP_ENV=production` the mock is refused
+  at startup — a production deployment cannot run without a real scanner.
+- **CAPTCHA on the public claim form**: Cloudflare Turnstile
+  (`src/security/turnstile.ts`), verified server-side before the tenant is
+  even looked up, on top of the honeypot field and the per-IP rate limit.
+  Verification is skipped when `TURNSTILE_SECRET_KEY` is unset so local
+  development and CI run without external credentials; in production both
+  key halves are mandatory and the app refuses to start without them.
+  Verification fails closed if Cloudflare cannot be reached.
+- **No third-party error-tracking service is integrated.** Errors are
+  emitted as redacted structured JSON (`src/lib/logger.ts`) and alarmed on
+  in CloudWatch (`infrastructure/terraform-aws/cloudwatch.tf`). There is
+  deliberately no half-wired `SENTRY_DSN` setting that looks like
+  monitoring without being any.
 - **No SSO/SAML/SCIM yet** — `FEATURE_SSO` exists as a flag for future work;
   never presented as available in the UI while disabled.
 
