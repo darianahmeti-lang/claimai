@@ -114,6 +114,11 @@ describe("AI model resolution", () => {
     ).rejects.toThrow(/not an Anthropic model id/);
   });
 
+  it("treats an empty AI_MODEL as unset — .env.example ships it that way", async () => {
+    const { config } = await loadConfig({ AI_PROVIDER: "anthropic", AI_API_KEY: "k", AI_MODEL: "" });
+    expect(config.AI_MODEL).toMatch(/^claude-/);
+  });
+
   it("accepts an explicitly configured model that matches its provider", async () => {
     const { config } = await loadConfig({
       AI_PROVIDER: "anthropic",

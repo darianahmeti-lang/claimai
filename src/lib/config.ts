@@ -60,7 +60,12 @@ const baseSchema = z.object({
   // every provider. When unset, the selected provider's own default from
   // DEFAULT_AI_MODEL is used, and a model id from the wrong vendor is
   // rejected at startup (validateAiModel below).
-  AI_MODEL: z.string().min(1).optional(),
+  //
+  // `AI_MODEL=` in a .env file reaches us as an empty string, not as an
+  // absent variable — which is exactly how .env.example ships it. Treat
+  // that as "not set" rather than as an invalid one-character-minimum
+  // value, or copying .env.example stops the app from booting at all.
+  AI_MODEL: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional()),
   AI_API_KEY: z.string().optional(),
   AI_MAX_INPUT_CHARS: z.coerce.number().int().positive().default(20000),
   AI_MAX_DOCUMENTS_PER_CLAIM: z.coerce.number().int().positive().default(10),
