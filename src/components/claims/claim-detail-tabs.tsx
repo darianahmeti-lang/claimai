@@ -395,6 +395,23 @@ function AiTab({ claim, canManage, onChanged }: any) {
             </Badge>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
+            {latestRun.provider === "mock" && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">
+                <div className="font-semibold">Demo-Simulation – kein KI-Modell</div>
+                <p className="mt-1 text-xs">
+                  Dieses Ergebnis stammt aus der regelbasierten Demo-Auswertung von ClaimAI. Es wurde kein
+                  Sprachmodell aufgerufen. Im Produktivbetrieb steht hier die Antwort des konfigurierten
+                  KI-Anbieters.
+                </p>
+              </div>
+            )}
+
+            <p className="rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-600">
+              Dieser Vorschlag ist <strong>keine Schadenentscheidung</strong>. Er wird erst wirksam, wenn eine
+              berechtigte Person ihn unten ausdrücklich übernimmt oder mit Begründung überstimmt. Beides wird im
+              Audit-Log festgehalten.
+            </p>
+
             <div className="text-xs text-slate-400">
               Modell: {latestRun.provider}/{latestRun.model} · Prompt-Version: {latestRun.promptVersion} · {formatDate(latestRun.startedAt)}
             </div>
@@ -415,12 +432,23 @@ function AiTab({ claim, canManage, onChanged }: any) {
                   </ul>
                 </div>
                 <div>
+                  <div className="font-medium">Risikohinweise</div>
+                  <ul className="ml-4 list-disc text-slate-600">
+                    {output.flags.length === 0 ? <li>Keine</li> : output.flags.map((m: string, i: number) => <li key={i}>{m}</li>)}
+                  </ul>
+                </div>
+                <div>
                   <div className="font-medium">Empfohlener nächster Schritt</div>
                   <Badge>{output.recommendedNextAction}</Badge>
+                  <p className="mt-1 text-xs text-slate-500">Empfehlung zur Vorbereitung — keine automatische Freigabe.</p>
                 </div>
                 <div>
                   <div className="font-medium">AI-Bewertungsscore (kein kalibriertes Wahrscheinlichkeitsmass)</div>
                   <div>{Math.round(output.modelAssessmentScore * 100)}%</div>
+                </div>
+                <div>
+                  <div className="font-medium">Begründung</div>
+                  <p className="text-slate-600">{output.reasoningSummary}</p>
                 </div>
                 <div>
                   <div className="font-medium">Antwortentwurf</div>

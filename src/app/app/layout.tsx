@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { ACTIVE_TENANT_COOKIE } from "@/server/tenant-context";
 import { AppSidebar } from "@/components/app-shell/sidebar";
 import { TopBar } from "@/components/app-shell/topbar";
+import { isProduction } from "@/lib/config";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await getCurrentSession();
@@ -37,6 +38,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           tenants={memberships.map((m) => ({ id: m.tenantId, name: m.tenant.name, role: m.role }))}
           activeTenantId={active.tenantId}
         />
+        {/* Outside production the environment holds seeded, synthetic
+            records only — real customer data is refused at write time by
+            the production gate. Saying so in the shell means a demo can
+            never be mistaken for a live book of claims. */}
+        {!isProduction && (
+          <div className="border-b border-amber-300 bg-amber-100 px-6 py-2 text-sm text-amber-900">
+            <strong>Demo-Umgebung</strong> — sämtliche Fälle, Personen und Beträge sind synthetische Testdaten.
+            Keine echten Kundendaten.
+          </div>
+        )}
         <main className="flex-1 p-6">{children}</main>
       </div>
     </div>
