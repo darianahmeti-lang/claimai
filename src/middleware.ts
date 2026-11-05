@@ -23,9 +23,18 @@ const ALLOWED_ORIGINS = (process.env.CORS_ALLOWED_ORIGINS ?? "http://localhost:3
   .filter(Boolean);
 
 function buildCsp(nonce: string): string {
+  // React's development build calls eval() to rebuild server-side error
+  // stacks in the browser; without 'unsafe-eval' every page logs "eval() is
+  // not supported in this environment". Production builds never call eval,
+  // so the allowance is keyed on NODE_ENV — which `next dev` sets to
+  // "development" and `next build`/`next start` to "production" — rather
+  // than on APP_ENV: a staging deployment runs a production build and must
+  // get the strict policy too. Anything other than an explicit
+  // "development" (including "test") keeps the strict policy.
+  const isDev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
