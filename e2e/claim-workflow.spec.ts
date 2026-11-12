@@ -95,6 +95,14 @@ test.describe("Full claim workflow", () => {
     await page.getByRole("button", { name: "AI-Analyse" }).click();
     await expect(page.getByText("AI-Vorschlag – menschliche Prüfung erforderlich")).toBeVisible({ timeout: 15_000 });
 
+    // With no provider key configured the analysis runs on the deterministic
+    // mock. A demo must never be able to pass that off as a model's answer,
+    // and the result must never read as a decision that has already been
+    // made — so both disclosures are asserted, not just assumed.
+    await expect(page.getByText("Demo-Simulation – kein KI-Modell")).toBeVisible();
+    await expect(page.getByText(/ist .*keine Schadenentscheidung/)).toBeVisible();
+    await expect(page.getByText("Risikohinweise")).toBeVisible();
+
     const acceptButton = page.getByRole("button", { name: "Vorschlag übernehmen" });
     if (await acceptButton.isVisible().catch(() => false)) {
       await acceptButton.click();
