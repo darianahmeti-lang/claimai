@@ -7,7 +7,7 @@ export async function parseJsonBody<T>(req: NextRequest, schema: z.ZodType<T>): 
   try {
     raw = await req.json();
   } catch {
-    throw new ApiError(400, "INVALID_JSON", "Request body must be valid JSON.");
+    throw new ApiError(400, "INVALID_JSON", "Die Anfrage enthält kein gültiges JSON.");
   }
   return schema.parse(raw);
 }

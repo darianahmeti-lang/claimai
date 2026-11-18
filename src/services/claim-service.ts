@@ -2,7 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { nextClaimNumber } from "@/domain/claim-number";
 import {
   assertValidTransition,
+  canRoleTransition,
+  dedicatedActionFor,
+  isDecisionTransition,
+  ClaimTransitionForbiddenError,
   ClaimTransitionReasonRequiredError,
+  ClaimTransitionRequiresActionError,
   InvalidClaimTransitionError,
 } from "@/domain/claim-workflow";
 import { recordAuditLog } from "@/services/audit-service";
@@ -174,11 +179,25 @@ export async function transitionClaimStatus(
   tenantId: string,
   claimId: string,
   toStatus: ClaimStatus,
-  opts: { reason?: string | null; actorUserId?: string | null },
+  opts: { reason?: string | null; actorUserId?: string | null; actorRole?: Role },
 ): Promise<Claim> {
   return prisma.$transaction(async (tx) => {
     const claim = await tx.claim.findFirst({ where: { id: claimId, tenantId } });
     if (!claim) throw new ForbiddenError("Claim not found in this tenant.");
+
+    // Checked against the status read inside this transaction, not one read
+    // earlier: a claim closed concurrently would otherwise turn a permitted
+    // hand-off to MANUAL_REVIEW into a reopen by someone who may not reopen.
+    if (opts.actorRole) {
+      if (!canRoleTransition(opts.actorRole, claim.status, toStatus)) {
+        throw new ClaimTransitionForbiddenError(claim.status, toStatus);
+      }
+    } else if (!opts.actorUserId && isDecisionTransition(claim.status, toStatus)) {
+      // No person behind this change — the AI analysis job or another
+      // automated path. Those may move a claim through handling, but never
+      // approve, reject, settle, pay, close, archive or reopen it.
+      throw new ClaimTransitionForbiddenError(claim.status, toStatus);
+    }
 
     assertValidTransition(claim.status, toStatus, opts.reason);
 
@@ -218,6 +237,44 @@ export async function transitionClaimStatus(
   });
 }
 
+/**
+ * A person changing a claim's status directly (the TRANSITION_STATUS action).
+ *
+ * The generic status change used to check only that the transition existed
+ * in the state machine, so a claims agent could approve, reject, close or
+ * mark a claim paid — and PAID could be reached without the approved amount
+ * MARK_PAID insists on. Here the role is checked first (claim-workflow's
+ * matrix), then transitions owned by a dedicated action are turned away, and
+ * the role is checked once more inside the transaction that writes it.
+ */
+export async function changeClaimStatus(
+  tenantId: string,
+  claimId: string,
+  toStatus: ClaimStatus,
+  actor: { userId: string; role: Role },
+  reason?: string | null,
+): Promise<Claim> {
+  const current = await prisma.claim.findFirst({
+    where: { id: claimId, tenantId, deletedAt: null },
+    select: { status: true },
+  });
+  if (!current) throw new ForbiddenError("Claim not found in this tenant.");
+
+  // Authorisation before the redirect to a dedicated action, so a role that
+  // may never make this decision is told exactly that.
+  if (!canRoleTransition(actor.role, current.status, toStatus)) {
+    throw new ClaimTransitionForbiddenError(current.status, toStatus);
+  }
+  const action = dedicatedActionFor(current.status, toStatus);
+  if (action) throw new ClaimTransitionRequiresActionError(action, current.status, toStatus);
+
+  return transitionClaimStatus(tenantId, claimId, toStatus, {
+    reason,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+  });
+}
+
 /** Roles allowed to pull a settled claim back into handling. */
 export const REOPEN_ROLES = ["TENANT_ADMIN", "MANAGER"] as const;
 
@@ -241,7 +298,10 @@ export async function reopenClaim(
   reason: string,
 ): Promise<Claim> {
   if (!REOPEN_ROLES.includes(actor.role as (typeof REOPEN_ROLES)[number])) {
-    throw new ForbiddenError("Reopening a closed claim requires a manager or tenant admin.");
+    throw new ForbiddenError(
+      "Reopening a closed claim requires a manager or tenant admin.",
+      "Einen abgeschlossenen Fall dürfen nur Manager und Tenant-Admins wiedereröffnen.",
+    );
   }
   if (!reason?.trim()) {
     throw new ClaimTransitionReasonRequiredError("MANUAL_REVIEW");
@@ -255,7 +315,11 @@ export async function reopenClaim(
 
   // Runs the ordinary transition so history, closedAt handling and the
   // state machine stay the single source of truth.
-  const claim = await transitionClaimStatus(tenantId, claimId, "MANUAL_REVIEW", { reason, actorUserId: actor.userId });
+  const claim = await transitionClaimStatus(tenantId, claimId, "MANUAL_REVIEW", {
+    reason,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+  });
 
   await recordAuditLog({
     tenantId,
@@ -280,9 +344,9 @@ export const RESERVE_ROLES = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"] as cons
 /** Committing the insurer to a payout is a management decision. */
 export const APPROVED_AMOUNT_ROLES = ["TENANT_ADMIN", "MANAGER"] as const;
 
-function assertRole(role: Role, allowed: readonly Role[], what: string): void {
+function assertRole(role: Role, allowed: readonly Role[], what: string, publicMessage: string): void {
   if (!allowed.includes(role)) {
-    throw new ForbiddenError(`${what} requires one of: ${allowed.join(", ")}`);
+    throw new ForbiddenError(`${what} requires one of: ${allowed.join(", ")}`, publicMessage);
   }
 }
 
@@ -299,7 +363,7 @@ export async function setClaimReserve(
   actor: { userId: string; role: Role },
   reserveAmountCents: number,
 ): Promise<Claim> {
-  assertRole(actor.role, RESERVE_ROLES, "Setting a reserve");
+  assertRole(actor.role, RESERVE_ROLES, "Setting a reserve", "Ihre Rolle darf keine Reserve erfassen.");
   const claim = await loadClaimForSettlement(tenantId, claimId);
   assertReserveAllowed(claim.status, reserveAmountCents);
 
@@ -325,7 +389,12 @@ export async function setClaimApprovedAmount(
   actor: { userId: string; role: Role },
   amounts: { approvedAmountCents: number; deductibleCents?: number | null },
 ): Promise<Claim> {
-  assertRole(actor.role, APPROVED_AMOUNT_ROLES, "Approving a settlement amount");
+  assertRole(
+    actor.role,
+    APPROVED_AMOUNT_ROLES,
+    "Approving a settlement amount",
+    "Die Genehmigung eines Auszahlungsbetrags ist Managern und Tenant-Admins vorbehalten.",
+  );
   const claim = await loadClaimForSettlement(tenantId, claimId);
   assertApprovedAmountAllowed(claim.status, amounts.approvedAmountCents, amounts.deductibleCents);
 
@@ -361,11 +430,20 @@ export async function markClaimPaid(
   claimId: string,
   actor: { userId: string; role: Role },
 ): Promise<Claim> {
-  assertRole(actor.role, APPROVED_AMOUNT_ROLES, "Marking a claim as paid");
+  assertRole(
+    actor.role,
+    APPROVED_AMOUNT_ROLES,
+    "Marking a claim as paid",
+    "Eine Zahlung als erfolgt markieren dürfen nur Manager und Tenant-Admins.",
+  );
   const claim = await loadClaimForSettlement(tenantId, claimId);
   assertPayable(claim.status, claim.approvedAmountCents);
 
-  const updated = await transitionClaimStatus(tenantId, claimId, "PAID", { reason: null, actorUserId: actor.userId });
+  const updated = await transitionClaimStatus(tenantId, claimId, "PAID", {
+    reason: null,
+    actorUserId: actor.userId,
+    actorRole: actor.role,
+  });
   await recordAuditLog({
     tenantId,
     actorUserId: actor.userId,

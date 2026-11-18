@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireTenantContext, ForbiddenError } from "@/server/tenant-context";
 import { assertClaimAccessible } from "@/server/claim-authz";
 import { getClaimForTenant } from "@/services/claim-service";
+import { statusChangesAvailableTo } from "@/domain/claim-workflow";
 import { ClaimStatusBadge, PriorityBadge } from "@/components/claims/status-badge";
 import { ClaimDetailTabs } from "@/components/claims/claim-detail-tabs";
 import { formatChf, formatDate } from "@/lib/utils";
@@ -30,6 +31,11 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
   // Committing the insurer to a payout, and reopening a settled claim, are
   // management decisions.
   const canApprove = ["TENANT_ADMIN", "MANAGER"].includes(ctx.membership.role);
+  // The status changes offered on screen come from the same rules the PATCH
+  // route enforces, so a button is never shown for a change the server
+  // would refuse. The server still checks every request on its own.
+  const statusChanges = statusChangesAvailableTo(ctx.membership.role, claim.status);
+  const decisionsReserved = statusChangesAvailableTo("TENANT_ADMIN", claim.status).some((s) => !statusChanges.includes(s));
 
   return (
     <div className="space-y-6">
@@ -56,6 +62,8 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
         agents={agents.map((a) => ({ id: a.user.id, name: `${a.user.firstName ?? ""} ${a.user.lastName ?? ""}`.trim() || a.user.email }))}
         canManage={canManage}
         canApprove={canApprove}
+        statusChanges={statusChanges}
+        decisionsReserved={decisionsReserved}
         isCustomer={isCustomer}
       />
     </div>

@@ -5,10 +5,9 @@ import { toApiResponse, ApiError } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
 import { assertClaimAccessible } from "@/server/claim-authz";
-import { isReopenTransition } from "@/domain/claim-workflow";
 import {
   getClaimForTenant,
-  transitionClaimStatus,
+  changeClaimStatus,
   assignClaim,
   reopenClaim,
   setClaimReserve,
@@ -96,13 +95,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     if (input.action === "TRANSITION_STATUS") {
       if (!input.toStatus) throw new ApiError(400, "TO_STATUS_REQUIRED", "toStatus ist erforderlich.");
-      if (isReopenTransition((await getClaimForTenant(ctx.tenant.id, id)).status, input.toStatus)) {
-        throw new ApiError(400, "USE_REOPEN_ACTION", "Bitte die Aktion REOPEN verwenden, um einen geschlossenen Fall wiederzueröffnen.");
-      }
-      const claim = await transitionClaimStatus(ctx.tenant.id, id, input.toStatus, {
-        reason: input.reason,
-        actorUserId: ctx.session.userId,
-      });
+      // The role allowed into this route is not enough on its own: which
+      // status a role may set is decided per transition in the service
+      // (approving, rejecting, settling, paying, closing and archiving are
+      // management decisions), and PAID or a reopen are sent to their own
+      // actions so their extra checks cannot be skipped.
+      const claim = await changeClaimStatus(ctx.tenant.id, id, input.toStatus, actor, input.reason);
       return NextResponse.json({ claim });
     }
 
@@ -111,7 +109,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ claim });
     }
 
-    return NextResponse.json({ error: { code: "UNKNOWN_ACTION", message: "Unknown action." } }, { status: 400 });
+    throw new ApiError(400, "UNKNOWN_ACTION", "Unbekannte Aktion.");
   } catch (err) {
     return toApiResponse(err);
   }

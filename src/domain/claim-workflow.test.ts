@@ -1,5 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { assertValidTransition, canTransition, InvalidClaimTransitionError, ClaimTransitionReasonRequiredError, isTerminalStatus, isReopenTransition } from "@/domain/claim-workflow";
+import {
+  assertValidTransition,
+  canTransition,
+  InvalidClaimTransitionError,
+  ClaimTransitionReasonRequiredError,
+  isTerminalStatus,
+  isReopenTransition,
+  canRoleTransition,
+  isDecisionTransition,
+  dedicatedActionFor,
+  statusChangesAvailableTo,
+} from "@/domain/claim-workflow";
 
 describe("claim workflow state machine", () => {
   it("allows the happy path from submission to closure", () => {
@@ -67,5 +78,94 @@ describe("reopening a closed claim", () => {
     expect(canTransition("CLOSED", "APPROVED")).toBe(false);
     expect(canTransition("CLOSED", "PROCESSING")).toBe(false);
     expect(canTransition("CLOSED", "REJECTED")).toBe(false);
+  });
+});
+
+describe("who may change a claim's status", () => {
+  // Every decision: accepting or declining liability, moving into and through
+  // settlement, closing and archiving.
+  const decisions = [
+    ["MANUAL_REVIEW", "APPROVED"],
+    ["MANUAL_REVIEW", "REJECTED"],
+    ["APPROVED", "SETTLEMENT"],
+    ["SETTLEMENT", "PAID"],
+    ["APPROVED", "CLOSED"],
+    ["SETTLEMENT", "CLOSED"],
+    ["PAID", "CLOSED"],
+    ["REJECTED", "CLOSED"],
+    ["CLOSED", "ARCHIVED"],
+    ["CLOSED", "MANUAL_REVIEW"], // reopen
+  ] as const;
+
+  it.each(decisions)("reserves %s -> %s for managers and tenant admins", (from, to) => {
+    expect(canRoleTransition("TENANT_ADMIN", from, to)).toBe(true);
+    expect(canRoleTransition("MANAGER", from, to)).toBe(true);
+    expect(canRoleTransition("CLAIMS_AGENT", from, to)).toBe(false);
+  });
+
+  it.each([
+    ["RECEIVED", "PROCESSING"],
+    ["RECEIVED", "NEEDS_INFORMATION"],
+    ["PROCESSING", "MANUAL_REVIEW"],
+    ["AI_REVIEW", "MANUAL_REVIEW"],
+    ["NEEDS_INFORMATION", "PROCESSING"],
+    ["NEEDS_INFORMATION", "MANUAL_REVIEW"],
+    ["MANUAL_REVIEW", "NEEDS_INFORMATION"],
+  ] as const)("lets a claims agent make the handling step %s -> %s", (from, to) => {
+    expect(canRoleTransition("CLAIMS_AGENT", from, to)).toBe(true);
+  });
+
+  it("treats MANUAL_REVIEW as handling, except when it reopens a closed claim", () => {
+    expect(isDecisionTransition("PROCESSING", "MANUAL_REVIEW")).toBe(false);
+    expect(isDecisionTransition("CLOSED", "MANUAL_REVIEW")).toBe(true);
+  });
+
+  it("gives read-only and portal roles no status changes at all", () => {
+    for (const role of ["AUDITOR", "VIEWER", "CUSTOMER"] as const) {
+      expect(canRoleTransition(role, "RECEIVED", "PROCESSING")).toBe(false);
+      expect(canRoleTransition(role, "MANUAL_REVIEW", "APPROVED")).toBe(false);
+    }
+  });
+});
+
+describe("transitions owned by a dedicated action", () => {
+  it("sends PAID to MARK_PAID, which checks for an approved amount", () => {
+    expect(dedicatedActionFor("SETTLEMENT", "PAID")).toBe("MARK_PAID");
+  });
+
+  it("sends a reopen to REOPEN, which records a justification and its own audit entry", () => {
+    expect(dedicatedActionFor("CLOSED", "MANUAL_REVIEW")).toBe("REOPEN");
+  });
+
+  it("leaves every other transition to the plain status change", () => {
+    expect(dedicatedActionFor("MANUAL_REVIEW", "APPROVED")).toBeNull();
+    expect(dedicatedActionFor("PROCESSING", "MANUAL_REVIEW")).toBeNull();
+  });
+});
+
+describe("statusChangesAvailableTo — what the claim screen offers", () => {
+  it("offers a claims agent only handling steps from manual review", () => {
+    expect(statusChangesAvailableTo("CLAIMS_AGENT", "MANUAL_REVIEW")).toEqual(["NEEDS_INFORMATION"]);
+  });
+
+  it("offers a manager the decision from manual review", () => {
+    expect(statusChangesAvailableTo("MANAGER", "MANUAL_REVIEW")).toEqual(["APPROVED", "REJECTED", "NEEDS_INFORMATION"]);
+  });
+
+  it("never offers APPROVED from NEEDS_INFORMATION — the reported case", () => {
+    for (const role of ["CLAIMS_AGENT", "MANAGER", "TENANT_ADMIN"] as const) {
+      expect(statusChangesAvailableTo(role, "NEEDS_INFORMATION")).not.toContain("APPROVED");
+    }
+  });
+
+  it("offers PAID and the reopen to nobody as a plain status change", () => {
+    expect(statusChangesAvailableTo("MANAGER", "SETTLEMENT")).toEqual(["CLOSED"]);
+    expect(statusChangesAvailableTo("MANAGER", "CLOSED")).toEqual(["ARCHIVED"]);
+  });
+
+  it("offers a claims agent nothing once the claim has been decided", () => {
+    for (const status of ["APPROVED", "SETTLEMENT", "PAID", "REJECTED", "CLOSED", "ARCHIVED"] as const) {
+      expect(statusChangesAvailableTo("CLAIMS_AGENT", status)).toEqual([]);
+    }
   });
 });

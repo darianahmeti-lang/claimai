@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/utils";
 import { STATUS_LABEL } from "@/components/claims/status-badge";
 import { Bot, Download, Trash2 } from "lucide-react";
 import { useEffect } from "react";
+import type { ClaimStatus } from "@prisma/client";
 
 const TABS = ["Übersicht", "Dokumente", "AI-Analyse", "Kommunikation", "Audit-Log"] as const;
 
@@ -24,12 +25,18 @@ export function ClaimDetailTabs({
   agents,
   canManage,
   canApprove,
+  statusChanges,
+  decisionsReserved,
   isCustomer,
 }: {
   claim: any;
   agents: { id: string; name: string }[];
   canManage: boolean;
   canApprove: boolean;
+  /** Status changes this user may make from the claim's current status, computed on the server. */
+  statusChanges: ClaimStatus[];
+  /** Whether further changes from this status exist that only management may make. */
+  decisionsReserved: boolean;
   isCustomer: boolean;
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Übersicht");
@@ -49,7 +56,17 @@ export function ClaimDetailTabs({
         ))}
       </div>
 
-      {tab === "Übersicht" && <OverviewTab claim={claim} agents={agents} canManage={canManage} canApprove={canApprove} onChanged={() => router.refresh()} />}
+      {tab === "Übersicht" && (
+        <OverviewTab
+          claim={claim}
+          agents={agents}
+          canManage={canManage}
+          canApprove={canApprove}
+          statusChanges={statusChanges}
+          decisionsReserved={decisionsReserved}
+          onChanged={() => router.refresh()}
+        />
+      )}
       {tab === "Dokumente" && <DocumentsTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
       {tab === "AI-Analyse" && <AiTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
       {tab === "Kommunikation" && <CommunicationTab claim={claim} isCustomer={isCustomer} />}
@@ -58,7 +75,7 @@ export function ClaimDetailTabs({
   );
 }
 
-function OverviewTab({ claim, agents, canManage, canApprove, onChanged }: any) {
+function OverviewTab({ claim, agents, canManage, canApprove, statusChanges, decisionsReserved, onChanged }: any) {
   const [reason, setReason] = useState("");
 
   async function transition(toStatus: string) {
@@ -67,7 +84,10 @@ function OverviewTab({ claim, agents, canManage, canApprove, onChanged }: any) {
       body: JSON.stringify({ action: "TRANSITION_STATUS", toStatus, reason: reason || undefined }),
     });
     if (!res.ok) {
-      const j = await res.json();
+      // The API answers refusals with a specific German message (permission,
+      // invalid transition, missing reason); show that rather than a generic
+      // failure. A body that is not JSON must not hide the refusal either.
+      const j = await res.json().catch(() => null);
       toast.error(j?.error?.message ?? "Statuswechsel fehlgeschlagen.");
       return;
     }
@@ -157,10 +177,20 @@ function OverviewTab({ claim, agents, canManage, canApprove, onChanged }: any) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              {Object.entries(STATUS_LABEL).map(([status, label]) => (
-                <Button key={status} size="sm" variant="outline" onClick={() => transition(status)}>{label}</Button>
+              {statusChanges.map((status: ClaimStatus) => (
+                <Button key={status} size="sm" variant="outline" onClick={() => transition(status)}>
+                  {STATUS_LABEL[status]}
+                </Button>
               ))}
+              {statusChanges.length === 0 && !decisionsReserved && (
+                <p className="text-xs text-slate-500">Für diesen Status ist kein weiterer Statuswechsel vorgesehen.</p>
+              )}
             </div>
+            {decisionsReserved && (
+              <p className="text-xs text-slate-500">
+                Genehmigen, Ablehnen, Regulieren, Abschliessen und Archivieren sind Managern und Tenant-Admins vorbehalten.
+              </p>
+            )}
 
             {claim.status === "CLOSED" && canApprove && (
               <div className="rounded-md border border-slate-200 bg-slate-50 p-3">

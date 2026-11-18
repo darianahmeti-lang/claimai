@@ -160,7 +160,11 @@ test.describe("Settlement and reopen authorization", () => {
   test("a reopen without a justification is refused", async ({ baseURL }) => {
     const ctx = await client(baseURL, managerToken);
     const res = await ctx.patch(`/api/v1/claims/${closedClaimId}`, { data: { action: "REOPEN", reason: "  " } });
-    expect(res.ok()).toBeFalsy();
+    // Asserted as 400 rather than just "not ok": a missing justification is
+    // a client error, and this check used to pass while the route answered
+    // with a 500.
+    expect(res.status()).toBe(400);
+    expect((await res.json()).error.code).toBe("REASON_REQUIRED");
 
     const claim = await prisma.claim.findUniqueOrThrow({ where: { id: closedClaimId } });
     expect(claim.status).toBe("CLOSED");
