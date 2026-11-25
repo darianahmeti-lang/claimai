@@ -216,7 +216,7 @@ jobs:
           cache: "npm"
       - run: npm ci
       - name: npm audit (high+ severity)
-        run: npm audit --audit-level=high || true # informational — does not block merges yet, see SECURITY.md
+        run: npm audit --audit-level=high
 
   docker-build:
     runs-on: ubuntu-latest
