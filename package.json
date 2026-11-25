@@ -36,7 +36,7 @@
     "file-type": "^22.0.2",
     "ioredis": "^6.0.0",
     "lucide-react": "^1.44.0",
-    "next": "16.3.4",
+    "next": "16.4.6",
     "nodemailer": "^10.0.3",
     "otpauth": "^9.5.2",
     "pdf-parse": "^2.4.5",
@@ -59,16 +59,20 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/supertest": "^7.2.1",
-    "@vitest/coverage-v8": "^5.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "dotenv-cli": "^11.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.3.4",
+    "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.9.6",
     "supertest": "^7.2.2",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",
     "typescript": "^5",
-    "vitest": "^5.0.0"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.1"
   }
 }
