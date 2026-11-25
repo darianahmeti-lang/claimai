@@ -104,9 +104,10 @@ interface, selected via env var, for production use. Key switches:
 
 ### About the test email recipient
 
-For this environment, `TEST_RECIPIENT=darianahmeti@icloud.com` is
-configured in `.env.example`/`.env` for **development and staging only**.
-It is read from configuration everywhere (`src/services/email-service.ts`)
+Set `TEST_RECIPIENT` to your own test inbox in your local, uncommitted
+`.env` file if you want to receive development/staging notifications.
+Do not put personal email addresses in tracked example files or source
+code. The setting is read from configuration (`src/services/email-service.ts`)
 — never hardcoded in application logic. In production, notifications
 always go to the tenant's own configured `claimsEmail` instead. A
 Super-Admin-only "Send test email" action is available at `/admin/test-email`.
