@@ -1,0 +1,55 @@
+name: Security dependency remediation
+
+on:
+  push:
+    branches:
+      - codex/security-remediation-2026-11-25
+
+# This workflow only updates dependencies on the dedicated remediation branch.
+# It never deploys and never writes to main.
+permissions:
+  contents: write
+
+jobs:
+  remediate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: codex/security-remediation-2026-11-25
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install current lockfile
+        run: npm ci
+
+      # The audit on the current lockfile identifies Next.js 16.3.4 as the
+      # critical issue. Upgrade Next and its matching ESLint config together.
+      # No --force is used; incompatible major-version jumps are not accepted.
+      - name: Upgrade patched Next.js release
+        run: npm install --save-exact next@16.4.6 eslint-config-next@16.4.6
+
+      # Apply only compatible semver-safe fixes to remaining vulnerable
+      # transitive/direct dependencies.
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix
+
+      - name: Require no high or critical advisories
+        run: npm audit --audit-level=high
+
+      - name: Commit dependency manifest and lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+          else
+            git commit -m "fix(security): update vulnerable dependencies"
+            git push origin HEAD:codex/security-remediation-2026-11-25
+          fi
