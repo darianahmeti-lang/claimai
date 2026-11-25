@@ -147,7 +147,11 @@ jobs:
 
       - name: Start production server
         run: |
-          nohup env NODE_ENV=production APP_ENV=production PORT=3000 HOSTNAME=127.0.0.1 \
+          # Run the optimized production build with CI-only synthetic providers.
+          # APP_ENV stays development so the production-readiness gate does not
+          # reject the CI Postgres/Redis and mock storage/email/scanner setup.
+          # NODE_ENV remains production, so production compilation/CSP is tested.
+          nohup env NODE_ENV=production APP_ENV=development PORT=3000 HOSTNAME=127.0.0.1 \
             node .next/standalone/server.js > production.log 2>&1 &
           echo "production server started"
 
