@@ -38,10 +38,23 @@ jobs:
       - name: Upgrade patched Next.js release
         run: npm install --save-exact next@16.4.6 eslint-config-next@16.4.6
 
-      # Apply only compatible semver-safe fixes to remaining vulnerable
-      # transitive/direct dependencies.
-      - name: Apply non-breaking dependency security fixes
-        run: npm audit fix
+      # Apply semver-compatible fixes first. npm audit fix may return non-zero
+      # when Prisma 6's transitive config dependencies require a major update;
+      # retain its safe lockfile changes and handle those packages explicitly.
+      - name: Apply compatible dependency security fixes
+        run: npm audit fix || true
+
+      # Refresh direct Vitest packages so their patched releases are used.
+      - name: Upgrade patched test tooling
+        run: npm install --save-dev vitest@latest @vitest/coverage-v8@latest
+
+      # Prisma 6.19.3 currently pins vulnerable transitive ranges in
+      # @prisma/config. Override only those leaf libraries to patched releases
+      # while keeping Prisma on major 6. Full CI validates runtime compatibility.
+      - name: Patch vulnerable Prisma transitive dependencies
+        run: |
+          npm pkg set 'overrides.deepmerge-ts=^8.0.0' 'overrides.effect=^3.22.1'
+          npm install
 
       - name: Require no high or critical advisories
         run: npm audit --audit-level=high
