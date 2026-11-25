@@ -2,9 +2,12 @@ name: CI
 
 on:
   pull_request:
-  # Pushes to main run this workflow through deploy.yml instead of directly,
-  # so a deployment is gated on exactly the same jobs rather than a parallel
-  # copy of them. Nothing here is skipped or relaxed for that path.
+  # Run the full checks on feature-branch pushes as well, so a developer
+  # gets test results without having to open a PR first. Main is handled
+  # through deploy.yml -> workflow_call to avoid a duplicate run.
+  push:
+    branches-ignore:
+      - main
   workflow_call:
 
 # Least-privilege default: every job gets read-only repo access unless a
@@ -97,9 +100,6 @@ jobs:
       - name: Unit + integration tests
         run: npm test
 
-      - name: Production build
-        run: npm run build
-
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
@@ -123,10 +123,56 @@ jobs:
           nohup npx tsx scripts/worker.ts > worker.log 2>&1 &
           echo "worker started (pid $!)"
 
-      - name: E2E tests
+      - name: E2E tests (development server)
         run: npx playwright test
         env:
           CI: "true"
+
+      # Build after the development E2E run because Next.js dev and production
+      # builds share .next/. This ensures the next E2E pass really exercises
+      # the production standalone server rather than dev output.
+      - name: Production build
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      - name: Prepare standalone static assets
+        run: |
+          mkdir -p .next/standalone/.next/static
+          cp -R .next/static/. .next/standalone/.next/static/
+          if [ -d public ]; then
+            mkdir -p .next/standalone/public
+            cp -R public/. .next/standalone/public/
+          fi
+
+      - name: Start production server
+        run: |
+          nohup env NODE_ENV=production APP_ENV=production PORT=3000 HOSTNAME=127.0.0.1 \
+            node .next/standalone/server.js > production.log 2>&1 &
+          echo "production server started"
+
+      - name: Wait for production server
+        run: |
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3000/login >/dev/null; then
+              echo "Production server is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Production server did not become ready; log follows:"
+          cat production.log
+          exit 1
+
+      # Run the high-risk role/status UI and API checks against the actual
+      # standalone production server. This spec creates and removes its own
+      # isolated synthetic tenant and never edits the seeded demo claims.
+      - name: Production RBAC E2E tests
+        run: npx playwright test e2e/claim-status-authz.spec.ts
+        env:
+          CI: "true"
+          E2E_SKIP_WEBSERVER: "true"
+          E2E_BASE_URL: http://127.0.0.1:3000
 
       - name: Upload worker log
         if: always()
@@ -134,6 +180,15 @@ jobs:
         with:
           name: worker-log
           path: worker.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload production server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-server-log
+          path: production.log
           retention-days: 7
           if-no-files-found: ignore
 
