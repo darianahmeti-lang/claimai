@@ -64,6 +64,10 @@ export const AUDIT_ACTIONS = [
   // to another tenant. Always recorded with result FAILURE; the attempted
   // action is in `metadata.attemptedAction`.
   "ACCESS_DENIED",
+  "CLAIMANT_REQUEST_SENT",
+  "CLAIMANT_REPLY_RECEIVED",
+  "USER_DEACTIVATED",
+  "USER_REACTIVATED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

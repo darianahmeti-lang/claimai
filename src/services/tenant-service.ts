@@ -223,3 +223,41 @@ export async function listTenantMembers(tenantId: string) {
     orderBy: { createdAt: "asc" },
   });
 }
+
+/**
+ * Deactivates or reactivates a person's access to this tenant (offboarding).
+ * The membership is kept for the record; a deactivated person can no longer
+ * open the tenant, and every open session of theirs ends at once. Nobody can
+ * deactivate themselves, and the last active admin stays.
+ */
+export async function setMemberActive(tenantId: string, actorUserId: string, targetUserId: string, active: boolean) {
+  const current = await prisma.membership.findUnique({ where: { userId_tenantId: { userId: targetUserId, tenantId } } });
+  if (!current) throw new RoleChangeRefusedError("Diese Person ist nicht Mitglied dieses Mandanten.");
+  if (targetUserId === actorUserId) throw new RoleChangeRefusedError("Sie können Ihren eigenen Zugang nicht deaktivieren.");
+  if (!active && current.role === "TENANT_ADMIN" && current.status === "ACTIVE") {
+    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
+    if (admins <= 1) throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");
+  }
+  if (active && current.status !== "DISABLED") return current;
+  if (!active && current.status === "DISABLED") return current;
+
+  const updated = await prisma.membership.update({
+    where: { id: current.id },
+    data: active
+      ? { status: "ACTIVE" }
+      : // An open invitation dies with the deactivation.
+        { status: "DISABLED", inviteTokenHash: null, inviteExpiresAt: null },
+  });
+  if (!active) {
+    await prisma.session.updateMany({ where: { userId: targetUserId, revokedAt: null }, data: { revokedAt: new Date() } });
+  }
+  await recordAuditLog({
+    tenantId,
+    actorUserId,
+    action: active ? "USER_REACTIVATED" : "USER_DEACTIVATED",
+    targetType: "User",
+    targetId: targetUserId,
+    metadata: { role: current.role, previousStatus: current.status },
+  });
+  return updated;
+}

@@ -12,7 +12,7 @@ import { FileDropzone } from "@/components/claim-wizard/file-dropzone";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 import { STATUS_LABEL } from "@/components/claims/status-badge";
-import { Bot, Download, Trash2 } from "lucide-react";
+import { Bot, Download, Eye, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import type { ClaimStatus } from "@prisma/client";
 import { AiAnalysisPanel } from "@/components/claims/ai-analysis-panel";
@@ -73,7 +73,7 @@ export function ClaimDetailTabs({
       )}
       {tab === "Dokumente" && <DocumentsTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
       {tab === "AI-Analyse" && !isCustomer && <AiTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
-      {tab === "Kommunikation" && <CommunicationTab claim={claim} isCustomer={isCustomer} />}
+      {tab === "Kommunikation" && <CommunicationTab claim={claim} isCustomer={isCustomer} canManage={canManage} />}
       {tab === "Audit-Log" && !isCustomer && <AuditTab claimId={claim.id} />}
     </div>
   );
@@ -362,9 +362,22 @@ function DocumentsTab({ claim, canManage, onChanged }: any) {
             </div>
             <div className="flex items-center gap-2">
               {doc.scanStatus === "CLEAN" && (
-                <a href={`/api/v1/claims/${claim.id}/documents/${doc.id}/download`} className="rounded p-2 text-slate-500 hover:bg-slate-100" aria-label="Herunterladen">
+                <>
+                {["application/pdf", "image/jpeg", "image/png"].includes(doc.mimeType) && (
+                  <a
+                    href={`/api/v1/claims/${claim.id}/documents/${doc.id}/download?preview=1`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded p-2 text-slate-500 hover:bg-slate-100"
+                    aria-label={`${doc.originalFilename} ansehen`}
+                  >
+                    <Eye className="h-4 w-4" />
+                  </a>
+                )}
+                <a href={`/api/v1/claims/${claim.id}/documents/${doc.id}/download`} className="rounded p-2 text-slate-500 hover:bg-slate-100" aria-label={`${doc.originalFilename} herunterladen`}>
                   <Download className="h-4 w-4" />
                 </a>
+                </>
               )}
               {canManage && (
                 <button onClick={() => remove(doc.id)} className="rounded p-2 text-slate-500 hover:bg-slate-100" aria-label="Löschen">
@@ -538,50 +551,146 @@ function LegacyAnalysis({ output }: { output: any }) {
   );
 }
 
-function CommunicationTab({ claim, isCustomer }: any) {
+function CommunicationTab({ claim, isCustomer, canManage }: any) {
   const [body, setBody] = useState("");
-  const [visibility, setVisibility] = useState<"INTERNAL" | "CUSTOMER">("CUSTOMER");
+  // Staff choose between a note for colleagues and a question that is
+  // e-mailed to the person who reported the claim (with an answer link).
+  const [mode, setMode] = useState<"INTERNAL" | "REQUEST">("INTERNAL");
   const [messages, setMessages] = useState(claim.messages ?? []);
+  const [requests, setRequests] = useState<any[] | null>(null);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (isCustomer) return;
+    apiFetch(`/api/v1/claims/${claim.id}/claimant-requests`)
+      .then((r) => (r.ok ? r.json() : { requests: [] }))
+      .then((j) => setRequests(j.requests ?? []))
+      .catch(() => setRequests([]));
+  }, [claim.id, isCustomer]);
 
   async function send() {
     if (!body.trim()) return;
-    const res = await apiFetch(`/api/v1/claims/${claim.id}/messages`, {
-      method: "POST",
-      body: JSON.stringify({ body, visibility: isCustomer ? "CUSTOMER" : visibility }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      setMessages((prev: any[]) => [...prev, json.message]);
-      setBody("");
+    setSending(true);
+    try {
+      if (!isCustomer && mode === "REQUEST") {
+        const res = await apiFetch(`/api/v1/claims/${claim.id}/claimant-requests`, {
+          method: "POST",
+          body: JSON.stringify({ question: body, markNeedsInformation: true }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) {
+          toast.error(json?.error?.message ?? "Rückfrage konnte nicht gesendet werden.");
+          return;
+        }
+        toast.success("Rückfrage wird per E-Mail an die meldende Person gesendet.");
+        setMessages((prev: any[]) => [...prev, { id: json.request.messageId, visibility: "CUSTOMER", authorType: "AGENT", body, createdAt: new Date().toISOString() }]);
+        setRequests((prev) => [{ id: json.request.id, createdAt: new Date().toISOString(), expiresAt: json.request.expiresAt, respondedAt: null, revokedAt: null, emailPending: true }, ...(prev ?? [])]);
+        setBody("");
+        return;
+      }
+      const res = await apiFetch(`/api/v1/claims/${claim.id}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ body, visibility: isCustomer ? "CUSTOMER" : "INTERNAL" }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setMessages((prev: any[]) => [...prev, json.message]);
+        setBody("");
+      } else {
+        const json = await res.json().catch(() => null);
+        toast.error(json?.error?.message ?? "Nachricht konnte nicht gespeichert werden.");
+      }
+    } finally {
+      setSending(false);
     }
   }
 
+  async function revoke(requestId: string) {
+    const res = await apiFetch(`/api/v1/claims/${claim.id}/claimant-requests/${requestId}`, { method: "DELETE" });
+    if (res.ok) {
+      toast.success("Link widerrufen.");
+      setRequests((prev) => (prev ?? []).map((r) => (r.id === requestId ? { ...r, revokedAt: new Date().toISOString() } : r)));
+    }
+  }
+
+  const label = (m: any) =>
+    m.visibility === "INTERNAL" ? "Interne Notiz" : m.authorType === "CUSTOMER" ? "Antwort meldende Person" : "Rückfrage / an Kunde";
+
   return (
     <div className="space-y-4">
+      {!isCustomer && requests && requests.length > 0 && (
+        <div className="rounded-md border border-slate-200 bg-white p-3 text-sm">
+          <div className="mb-2 font-medium">Rückfragen per E-Mail</div>
+          <ul className="space-y-1">
+            {requests.map((r) => {
+              const expired = new Date(r.expiresAt) < new Date();
+              const state = r.revokedAt
+                ? "widerrufen"
+                : r.respondedAt
+                  ? `beantwortet ${formatDate(r.respondedAt)}`
+                  : expired
+                    ? "abgelaufen"
+                    : r.emailPending
+                      ? "E-Mail wird gesendet"
+                      : "gesendet, offen";
+              return (
+                <li key={r.id} className="flex items-center justify-between gap-2">
+                  <span>
+                    {formatDate(r.createdAt)} · <Badge variant={r.respondedAt ? "success" : r.revokedAt || expired ? "outline" : "info"}>{state}</Badge>
+                    <span className="ml-2 text-xs text-slate-500">gültig bis {formatDate(r.expiresAt)}</span>
+                  </span>
+                  {canManage && !r.revokedAt && !expired && (
+                    <button type="button" onClick={() => revoke(r.id)} className="text-xs text-slate-600 underline hover:text-slate-900">
+                      Link widerrufen
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       <div className="space-y-3">
         {messages.length === 0 && <p className="text-sm text-slate-500">Noch keine Nachrichten.</p>}
         {messages.map((m: any) => (
           <div key={m.id} className={`rounded-md border p-3 text-sm ${m.visibility === "INTERNAL" ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white"}`}>
             <div className="mb-1 flex items-center gap-2 text-xs text-slate-500">
-              <Badge variant={m.visibility === "INTERNAL" ? "warning" : "outline"}>{m.visibility === "INTERNAL" ? "Intern" : "Kunde"}</Badge>
-              {m.authorType} · {formatDate(m.createdAt)}
+              <Badge variant={m.visibility === "INTERNAL" ? "warning" : "outline"}>{label(m)}</Badge>
+              {formatDate(m.createdAt)}
             </div>
             <p className="whitespace-pre-wrap">{m.body}</p>
           </div>
         ))}
       </div>
-      <div className="space-y-2 rounded-md border border-slate-200 p-3">
-        <Textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Nachricht verfassen…" />
-        <div className="flex items-center justify-between">
+      {(isCustomer || canManage) && (
+        <div className="space-y-2 rounded-md border border-slate-200 p-3">
           {!isCustomer && (
-            <Select className="w-40" value={visibility} onChange={(e) => setVisibility(e.target.value as any)}>
-              <option value="CUSTOMER">An Kunde</option>
-              <option value="INTERNAL">Interne Notiz</option>
-            </Select>
+            <div role="radiogroup" aria-label="Art der Nachricht" className="flex gap-4 text-sm">
+              <label className="flex items-center gap-1">
+                <input type="radio" name="mode" checked={mode === "INTERNAL"} onChange={() => setMode("INTERNAL")} /> Interne Notiz
+              </label>
+              <label className="flex items-center gap-1">
+                <input type="radio" name="mode" checked={mode === "REQUEST"} onChange={() => setMode("REQUEST")} /> Rückfrage per E-Mail an meldende Person
+              </label>
+            </div>
           )}
-          <Button size="sm" onClick={send}>Senden</Button>
+          <Textarea
+            rows={3}
+            aria-label="Nachricht"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={mode === "REQUEST" && !isCustomer ? "Was benötigen Sie von der meldenden Person? Sie erhält diese Frage per E-Mail mit einem Link zum Antworten und Hochladen." : "Nachricht verfassen…"}
+          />
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-slate-500">
+              {!isCustomer && mode === "REQUEST" ? "Setzt den Fall auf «Info benötigt», sofern zulässig. Der Link ist 14 Tage gültig." : ""}
+            </p>
+            <Button size="sm" onClick={send} disabled={sending}>
+              {!isCustomer && mode === "REQUEST" ? "Rückfrage senden" : "Speichern"}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

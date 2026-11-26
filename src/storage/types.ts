@@ -9,5 +9,6 @@ export interface StorageProvider {
   getObject(key: string): Promise<Buffer>;
   deleteObject(key: string): Promise<void>;
   /** Returns a short-lived, authenticated download URL (or null if the caller should stream via getObject instead). */
-  getSignedDownloadUrl(key: string, ttlSeconds: number, filename: string): Promise<string | null>;
+  /** `inline` asks the browser to display the file (preview) instead of saving it. */
+  getSignedDownloadUrl(key: string, ttlSeconds: number, filename: string, disposition?: "attachment" | "inline"): Promise<string | null>;
 }

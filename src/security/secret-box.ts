@@ -11,7 +11,7 @@ import { config } from "@/lib/config";
  * (src/services/auth-service.ts), stored values become unreadable if
  * SESSION_SECRET is rotated and must then be entered again.
  */
-export type SecretPurpose = "sso-client-secret" | "sso-state";
+export type SecretPurpose = "sso-client-secret" | "sso-state" | "claimant-link";
 
 function key(purpose: SecretPurpose): Buffer {
   return crypto.createHash("sha256").update(`secret-box:${purpose}:${config.SESSION_SECRET}`).digest();

@@ -3,6 +3,8 @@ import { config, isProduction } from "@/lib/config";
 import { logger } from "@/lib/logger";
 import { getEmailProvider, isEmailConfigured } from "@/emails";
 import { buildClaimNotificationEmail } from "@/emails/templates/claim-notification";
+import { buildClaimantRequestEmail } from "@/emails/templates/claimant-request";
+import { openSecret } from "@/security/secret-box";
 import { buildTestEmailMessage } from "@/emails/templates/auth";
 import { recordAuditLog } from "@/services/audit-service";
 import { emailSendQueue } from "@/jobs/queue";
@@ -57,11 +59,15 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
   await prisma.emailEvent.update({ where: { id: event.id }, data: { status: "PROCESSING", attempts: { increment: 1 } } });
 
   try {
-    const message = await renderEmailForEvent(event.template, event.claimId, event.to);
+    const message = await renderEmailForEvent(event.template, event.claimId, event.to, event.idempotencyKey);
     await getEmailProvider().send(message);
 
     await prisma.emailEvent.update({ where: { id: event.id }, data: { status: "SENT", sentAt: new Date() } });
-    if (event.claimId) {
+    // The link token now exists only in the claimant's mailbox.
+    const requestId = claimantRequestIdOf(event.idempotencyKey);
+    if (requestId) await prisma.claimantRequest.update({ where: { id: requestId }, data: { sealedToken: null } });
+    // emailStatus on the claim tracks the insurer's new-claim notification only.
+    if (event.claimId && event.template === "claim-notification") {
       await prisma.claim.update({ where: { id: event.claimId }, data: { emailStatus: "SENT" } });
     }
     await recordAuditLog({
@@ -88,14 +94,35 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
     // Claim is never lost because email failed (spec §185) — only the
     // notification status reflects the failure. The BullMQ job itself will
     // retry with exponential backoff; final exhaustion marks the claim.
-    if (event.claimId) {
+    if (event.claimId && event.template === "claim-notification") {
       await prisma.claim.update({ where: { id: event.claimId }, data: { emailStatus: "FAILED" } });
     }
     throw err; // let BullMQ retry
   }
 }
 
-async function renderEmailForEvent(template: string, claimId: string | null, to: string) {
+function claimantRequestIdOf(idempotencyKey: string): string | null {
+  return idempotencyKey.startsWith("claimant-request:") ? idempotencyKey.slice("claimant-request:".length) : null;
+}
+
+async function renderEmailForEvent(template: string, claimId: string | null, to: string, idempotencyKey: string) {
+  if (template === "claimant-request") {
+    const requestId = claimantRequestIdOf(idempotencyKey);
+    const request = requestId
+      ? await prisma.claimantRequest.findUnique({ where: { id: requestId }, include: { claim: { include: { tenant: true } } } })
+      : null;
+    const token = request?.sealedToken && !request.revokedAt ? openSecret("claimant-link", request.sealedToken) : null;
+    const question = request?.messageId ? await prisma.message.findUnique({ where: { id: request.messageId } }) : null;
+    if (!request || !token || !question) throw new Error("Claimant request is no longer sendable (revoked or already sent).");
+    const message = buildClaimantRequestEmail({
+      insurerName: request.claim.tenant.name,
+      claimNumber: request.claim.claimNumber,
+      question: question.body,
+      link: `${config.APP_URL}/rueckfrage/${token}`,
+      expiresAt: request.expiresAt,
+    });
+    return { ...message, to };
+  }
   if (template === "claim-notification" && claimId) {
     const claim = await prisma.claim.findUniqueOrThrow({
       where: { id: claimId },

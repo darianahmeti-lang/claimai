@@ -649,6 +649,7 @@ export function customerClaimView(claim: ClaimDetail) {
     documents: claim.documents.map((d) => ({
       id: d.id,
       originalFilename: d.originalFilename,
+      sanitizedFilename: d.sanitizedFilename,
       mimeType: d.mimeType,
       size: d.size,
       scanStatus: d.scanStatus,

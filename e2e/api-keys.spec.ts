@@ -149,4 +149,38 @@ test.describe("Tenant API keys", () => {
     expect((await admin.delete(`/api/v1/tenant/api-keys/${keyId}`)).status()).toBe(200);
     expect((await (await withKey(baseURL, rawKey)).get("/api/v1/claims")).status()).toBe(401);
   });
+
+  test("a new key expires within the chosen lifetime; other lifetimes are refused", async () => {
+    const res = await admin.post("/api/v1/tenant/api-keys", { data: { name: "Monatlich", expiresInDays: 30 } });
+    expect(res.status()).toBe(201);
+    const { expiresAt } = await res.json();
+    const days = (new Date(expiresAt).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
+
+    for (const expiresInDays of [0, 7, 3650]) {
+      const bad = await admin.post("/api/v1/tenant/api-keys", { data: { name: "Ungültig", expiresInDays } });
+      expect(bad.status()).toBe(400);
+    }
+    const list = await (await admin.get("/api/v1/tenant/api-keys")).json();
+    expect(list.keys.every((k: { expiresAt: string | null }) => k.expiresAt !== null)).toBe(true);
+  });
+
+  test("an expired key is answered with 401", async ({ baseURL }) => {
+    const res = await admin.post("/api/v1/tenant/api-keys", { data: { name: "Läuft ab", expiresInDays: 30 } });
+    const key = (await res.json()).apiKey as string;
+    expect((await (await withKey(baseURL, key)).get("/api/v1/claims")).status()).toBe(200);
+    const row = await prisma.apiKey.findFirstOrThrow({ where: { tenantId, name: "Läuft ab" } });
+    await prisma.apiKey.update({ where: { id: row.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await (await withKey(baseURL, key)).get("/api/v1/claims")).status()).toBe(401);
+  });
+
+  test("an admin cannot revoke another tenant's key", async () => {
+    const foreign = await prisma.apiKey.create({
+      data: { tenantId: otherTenantId, name: "Fremd", prefix: "clm_test_", hashedKey: `e2e-foreign-${suffix}`, expiresAt: new Date(Date.now() + 86_400_000) },
+    });
+    expect((await admin.delete(`/api/v1/tenant/api-keys/${foreign.id}`)).status()).toBe(404);
+    expect((await prisma.apiKey.findUniqueOrThrow({ where: { id: foreign.id } })).revokedAt).toBeNull();
+    await prisma.apiKey.delete({ where: { id: foreign.id } });
+  });
 });

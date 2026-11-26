@@ -67,6 +67,7 @@ model Tenant {
   auditLogs             AuditLog[]
   apiKeys               ApiKey[]
   webhooks              Webhook[]
+  claimantRequests      ClaimantRequest[]
   subscription          Subscription?
   usageRecords          UsageRecord[]
   securityIncidents     SecurityIncident[]
@@ -404,6 +405,7 @@ model Claim {
   messages             Message[]
   aiRuns               AIRun[]
   notifications        Notification[]
+  claimantRequests     ClaimantRequest[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, createdAt])
@@ -634,6 +636,8 @@ model ApiKey {
   hashedKey  String    @unique
   lastUsedAt DateTime?
   revokedAt  DateTime?
+  /// Null = no expiry (only for keys created before expiry existed).
+  expiresAt  DateTime?
   createdAt  DateTime  @default(now())
 
   tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -872,4 +876,26 @@ model SystemSetting {
   tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, key])
+}
+
+/// A question sent to the person who reported a claim, with a link to answer
+/// and upload documents without an account. Only the hash of the link token
+/// is stored; the token itself is kept sealed until the e-mail has gone out.
+model ClaimantRequest {
+  id          String    @id @default(uuid())
+  tenantId    String
+  claimId     String
+  messageId   String?
+  tokenHash   String    @unique
+  sealedToken String?
+  expiresAt   DateTime
+  createdById String?
+  respondedAt DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  claim       Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, claimId])
 }

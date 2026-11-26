@@ -10,6 +10,15 @@ import { apiFetch } from "@/lib/csrf-client";
 import { toast } from "sonner";
 
 const ROLES = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT", "AUDITOR", "VIEWER"];
+const ROLE_LABEL: Record<string, string> = {
+  TENANT_ADMIN: "Admin",
+  MANAGER: "Manager:in",
+  CLAIMS_AGENT: "Sachbearbeitung",
+  AUDITOR: "Revision (nur lesen)",
+  VIEWER: "Nur lesen",
+  CUSTOMER: "Kundenzugang",
+};
+const STATUS_LABEL: Record<string, string> = { ACTIVE: "Aktiv", INVITED: "Eingeladen", DISABLED: "Deaktiviert" };
 
 export default function UsersPage() {
   const [members, setMembers] = useState<any[]>([]);
@@ -40,8 +49,20 @@ export default function UsersPage() {
     const res = await apiFetch(`/api/v1/tenant/users/${userId}/role`, { method: "PATCH", body: JSON.stringify({ role: newRole }) });
     if (res.ok) {
       toast.success("Rolle aktualisiert.");
-      load();
+    } else {
+      const j = await res.json().catch(() => null);
+      toast.error(j?.error?.message ?? "Rolle konnte nicht geändert werden.");
     }
+    load();
+  }
+
+  async function setActive(userId: string, active: boolean) {
+    if (!active && !confirm("Zugang deaktivieren? Die Person wird sofort abgemeldet und kann den Mandanten nicht mehr öffnen.")) return;
+    const res = await apiFetch(`/api/v1/tenant/users/${userId}/status`, { method: "PATCH", body: JSON.stringify({ active }) });
+    const j = await res.json().catch(() => null);
+    if (res.ok) toast.success(active ? "Zugang reaktiviert." : "Zugang deaktiviert.");
+    else toast.error(j?.error?.message ?? "Aktion fehlgeschlagen.");
+    load();
   }
 
   return (
@@ -58,7 +79,7 @@ export default function UsersPage() {
             <div>
               <Label htmlFor="role">Rolle</Label>
               <Select id="role" value={role} onChange={(e) => setRole(e.target.value)}>
-                {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </Select>
             </div>
             <Button type="submit">Einladen</Button>
@@ -71,13 +92,28 @@ export default function UsersPage() {
             <div>
               <div className="font-medium text-slate-900">{m.user.email}</div>
               <div className="flex items-center gap-2 text-xs text-slate-500">
-                <Badge variant={m.status === "ACTIVE" ? "success" : "warning"}>{m.status}</Badge>
+                <Badge variant={m.status === "ACTIVE" ? "success" : m.status === "DISABLED" ? "outline" : "warning"}>{STATUS_LABEL[m.status] ?? m.status}</Badge>
                 {m.user.mfaEnabled && <Badge variant="info">MFA aktiv</Badge>}
               </div>
             </div>
-            <Select className="w-40" value={m.role} onChange={(e) => changeRole(m.user.id, e.target.value)}>
-              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-            </Select>
+            <div className="flex items-center gap-2">
+              {m.role === "CUSTOMER" ? (
+                <span className="text-sm text-slate-500">{ROLE_LABEL.CUSTOMER}</span>
+              ) : (
+                <Select
+                  className="w-48"
+                  aria-label={`Rolle von ${m.user.email}`}
+                  value={m.role}
+                  disabled={m.status === "DISABLED"}
+                  onChange={(e) => changeRole(m.user.id, e.target.value)}
+                >
+                  {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                </Select>
+              )}
+              <Button size="sm" variant="outline" onClick={() => setActive(m.user.id, m.status === "DISABLED")}>
+                {m.status === "DISABLED" ? "Reaktivieren" : "Deaktivieren"}
+              </Button>
+            </div>
           </div>
         ))}
       </div>
