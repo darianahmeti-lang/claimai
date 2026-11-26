@@ -21,11 +21,11 @@ const SECTIONS = [
   },
   {
     title: "Backups & Wiederherstellung",
-    body: "Regelmässige, verschlüsselte Backups mit dokumentiertem Restore-Verfahren. Ziel-RPO/RTO werden pro Umgebung konfiguriert (siehe docs/BACKUP_AND_DR.md).",
+    body: "Regelmässige, verschlüsselte Backups mit dokumentiertem Restore-Verfahren. Ziel-RPO/RTO werden pro Umgebung konfiguriert.",
   },
   {
     title: "Monitoring & Incident Response",
-    body: "Health-Checks, strukturierte Logs und ein Security-Incident-Modul für die interne Nachverfolgung. Ein dokumentierter Incident-Response-Prozess bereitet auf Vorfälle vor (siehe docs/INCIDENT_RESPONSE.md).",
+    body: "Health-Checks, strukturierte Logs und ein Security-Incident-Modul für die interne Nachverfolgung. Ein dokumentierter Incident-Response-Prozess bereitet auf Vorfälle vor.",
   },
   {
     title: "Sichere Entwicklung",
