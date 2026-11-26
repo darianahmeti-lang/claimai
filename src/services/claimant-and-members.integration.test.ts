@@ -245,5 +245,21 @@ describe("Claimant requests and member deactivation (integration)", () => {
       await expect(setMemberActive(b.tenantId, b.admin, a.agent, false)).rejects.toBeInstanceOf(RoleChangeRefusedError);
       expect((await prisma.membership.findFirstOrThrow({ where: { userId: a.agent, tenantId: a.tenantId } })).status).toBe("ACTIVE");
     });
+
+    it("does not log a person out of another tenant they still work for", async () => {
+      const both = await prisma.user.create({ data: { email: `rf-both-${suffix}@example.invalid`, passwordHash: "unused" } });
+      users.push(both.id);
+      await prisma.membership.create({ data: { userId: both.id, tenantId: a.tenantId, role: "CLAIMS_AGENT", status: "ACTIVE" } });
+      await prisma.membership.create({ data: { userId: both.id, tenantId: b.tenantId, role: "CLAIMS_AGENT", status: "ACTIVE" } });
+      await prisma.session.create({ data: { userId: both.id, tokenHash: `s-${suffix}-both`, expiresAt: new Date(Date.now() + 3600_000) } });
+
+      await setMemberActive(a.tenantId, a.admin, both.id, false);
+      expect(await prisma.session.count({ where: { userId: both.id, revokedAt: null } })).toBe(1);
+      expect(await prisma.membership.count({ where: { userId: both.id, status: "ACTIVE" } })).toBe(1);
+
+      // Once the last tenant deactivates the person too, the session ends.
+      await setMemberActive(b.tenantId, b.admin, both.id, false);
+      expect(await prisma.session.count({ where: { userId: both.id, revokedAt: null } })).toBe(0);
+    });
   });
 });

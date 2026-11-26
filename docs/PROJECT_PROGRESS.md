@@ -9,8 +9,8 @@ ausgeführte Prüfungen werden eingetragen.
 | Phase | Inhalt | Branch / PR | Status |
 |---|---|---|---|
 | 1 | Bestandsaufnahme, Claude-Code-Workflow | PR #19 | gemergt (`a5ae347`) |
-| 2 | Security-Audit, 12 Befunde | `claude/phase2-security`, PR #20 | lokal vollständig geprüft; CI auf `dc6f50a` läuft; Merge nach grüner CI |
-| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests` | in Arbeit |
+| 2 | Security-Audit, 12 Befunde | `claude/phase2-security`, PR #20 | gemergt (`e3393aa`), CI 6/6 grün auf `dc6f50a` |
+| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests` | Abschlussprüfung läuft |
 | 4 | UI/UX | – | offen |
 | 5 | Testabdeckung, Mutationstests, Testmatrix | – | offen |
 | 6 | Datenschutz/Compliance-Dokumentation | – | offen |
@@ -24,14 +24,16 @@ Aktueller Arbeitsbranch: `claude/phase3-claimant-requests` (enthält Phase 2).
 
 Phase 3 – erledigt:
 - F1 Rückfragen per E-Mail mit befristetem Antwort-Link (`ClaimantRequest`, `/rueckfrage/[token]`)
-- F2 Mitarbeitende deaktivieren/reaktivieren (Sitzungen enden sofort)
-- F3 API-Key-Ablauf (30/90/180/365 Tage), serverseitige Laufzeitprüfung, Widerruf fremder Keys → 404, Integrationstests
-- F4 Dokumentvorschau (`?preview=1`, nur PDF/JPEG/PNG)
+- F2 Mitarbeitende deaktivieren/reaktivieren (Zugang endet mit der nächsten Anfrage;
+  Sitzungen enden, sofern die Person nicht noch für einen anderen Mandanten arbeitet)
+- F3 API-Key-Ablauf (30/90/180/365 Tage), serverseitige Laufzeitprüfung, Widerruf fremder Keys → 404
+- F4 Dokumentvorschau (`?preview=1`, nur PDF/JPEG/PNG, eigene CSP, Fotos in Sandbox)
+- Tests: Integration `claimant-and-members` (16), `api-key-auth` (11); E2E
+  `claimant-requests` (4), `document-preview` (6), `api-keys` (10); Middleware-Unit-Tests
+- Doku: `openapi/openapi.yaml`, `docs/API.md`, `docs/SECURITY_CHECKLIST.md`, `docs/ASSESSMENT.md`
 
 Phase 3 – offen:
-- E2E für API-Key-Ablauf ausführen (Tests in `e2e/api-keys.spec.ts` ergänzt)
-- Tests für Vorschau, Rückfragen (inkl. E-Mail und Antwortseite) und Deaktivierung
-- Mandanten-/Rollenmatrix der neuen Routen, volle Tests, Reviews, PR
+- Volle Prüfung auf frischer Datenbank, `/code-review`, `/security-review`, PR, CI, Merge
 
 ## Umgebung
 

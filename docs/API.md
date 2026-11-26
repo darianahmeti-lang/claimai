@@ -9,6 +9,9 @@ operation list is in [`openapi/openapi.yaml`](../openapi/openapi.yaml).
 Tenant admins create keys under **Einstellungen → API-Keys**.
 
 - A key is shown once, and only its hash is stored.
+- Every key expires: the admin chooses 30, 90, 180 or 365 days (default
+  365). An expired key is refused like a revoked one; the page marks keys
+  that expire within 14 days. Create a new key before the old one expires.
 - It is prefixed `clm_live_` in production and `clm_test_` elsewhere.
 - A key belongs to one tenant and sees only that tenant's data. The tenant
   comes from the key, never from the request.
@@ -46,7 +49,7 @@ How keys are treated:
 
 | Status | When |
 |---|---|
-| `401 UNAUTHORIZED` | The key is malformed, unknown or revoked, or its tenant is suspended |
+| `401 UNAUTHORIZED` | The key is malformed, unknown, expired or revoked, or its tenant is suspended |
 | `403 FORBIDDEN` | The claim belongs to another tenant, or the endpoint does not accept API keys. The body says which in German |
 | `429 RATE_LIMITED` | Too many requests for this key |
 

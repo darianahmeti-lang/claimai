@@ -27,6 +27,11 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
       `TEST_RECIPIENT`)
 - [ ] Test email sent successfully via the Super Admin "Send test email"
       action
+- [ ] Questions to claimants (Rückfragen): the answer link carries a secret
+      token in the URL path (`/rueckfrage/<token>`, valid 14 days, revocable).
+      Exclude or mask this path in load balancer, CDN and proxy access logs.
+      The token is stored only as a hash; the sealed copy used to build the
+      e-mail is erased once the e-mail is sent
 
 ## Storage & documents
 - [ ] `STORAGE_PROVIDER=s3` with real credentials (not `mock`)
@@ -34,6 +39,9 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
       (`MALWARE_SCAN_PROVIDER=clamav` with a reachable ClamAV instance, or
       an equivalent managed scanner)
 - [ ] Signed URL TTL reviewed (`STORAGE_SIGNED_URL_TTL_SECONDS`)
+- [ ] Document preview (`?preview=1`) checked with the real S3 bucket: the
+      signed URL must return `Content-Disposition: inline` only for PDF/JPEG/PNG
+      and the bucket must not override `Content-Type`
 
 ## AI
 - [ ] `AI_PROVIDER` set to a real provider with `AI_API_KEY` configured, or
@@ -56,6 +64,10 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
       balancer only = 1, CDN + load balancer = 2). Too low lets clients choose
       their IP for rate limiting; too high makes all users share a proxy IP
 - [ ] `SESSION_IDLE_MINUTES` agreed with each customer (default 60)
+- [ ] Offboarding agreed with each customer: a tenant admin deactivates leavers
+      under Einstellungen → Benutzer (access ends with the next request)
+- [ ] API keys: each customer knows that keys expire (30–365 days) and who
+      renews them
 
 ## Single sign-on (if offered)
 - [ ] `FEATURE_SSO=true` only once a customer's connection is set up (`docs/SSO.md`)

@@ -73,4 +73,10 @@ Der verbindliche Ablauf steht in `CLAUDE.md` und `.claude/skills/claimai-workflo
 
 ## 6. Status der Behebung
 
-- Phase 2: S1–S12 behoben, siehe `docs/SECURITY_AUDIT.md`.
+- Phase 2: S1–S12 behoben, siehe `docs/SECURITY_AUDIT.md` (PR #20, Merge `e3393aa`).
+- Phase 3: F1–F4 umgesetzt, siehe `docs/PROJECT_PROGRESS.md`:
+  - F1 Rückfragen per E-Mail mit befristetem Antwort- und Upload-Link (14 Tage, widerrufbar, ohne Konto).
+  - F2 Mitarbeitende deaktivieren und reaktivieren; Einladungen verfallen dabei.
+  - F3 API-Keys mit Ablaufdatum (30/90/180/365 Tage), Hinweis auf baldigen Ablauf, Berechtigung «nur lesen» angezeigt, Ziel-ID im Audit.
+  - F4 Dokumentvorschau im Browser für PDF/JPEG/PNG mit eigener CSP.
+  - F5 (Filter der Fallliste) gehört zu Phase 4 (Oberfläche).

@@ -262,10 +262,126 @@ paths:
           name: documentId
           required: true
           schema: { type: string, format: uuid }
+        - in: query
+          name: preview
+          required: false
+          schema: { type: string, enum: ["1"] }
+          description: >
+            Show a PDF, JPEG or PNG in the browser (Content-Disposition inline,
+            nosniff, no-store, restrictive CSP; photos sandboxed). Other types
+            are always a download. Audited as DOCUMENT_DOWNLOADED with preview=true.
       responses:
         "302": { description: Redirect to a signed storage URL (production/S3) }
         "200": { description: Streamed file bytes (local mock storage) }
-        "403": { description: Not available (wrong tenant, or not yet scanned clean) }
+        "403": { description: "Not available (wrong tenant, another policyholder's claim, or not yet scanned clean)" }
+
+  /claims/{id}/claimant-requests:
+    get:
+      summary: Questions sent to the person who reported the claim, with their status (staff, auditors, viewers)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: "Requests: id, expiresAt, respondedAt, revokedAt, emailPending (no token material)" }
+        "403": { description: Wrong tenant or role }
+    post:
+      summary: >
+        Send a question to the person who reported the claim. They receive an
+        e-mail with a link (valid 14 days) to answer and upload documents
+        without an account. Admins, managers and claims agents only.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, minLength: 5, maxLength: 3000 }
+                markNeedsInformation: { type: boolean, default: true, description: Also set the claim to NEEDS_INFORMATION }
+      responses:
+        "201": { description: "Request created, e-mail queued" }
+        "403": { description: Wrong tenant or role }
+        "409": { description: "Claim closed or archived, or no e-mail address on file" }
+
+  /claims/{id}/claimant-requests/{requestId}:
+    delete:
+      summary: Revoke a question's answer link (admins, managers, claims agents)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: requestId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Revoked }
+        "404": { description: "Unknown, of another tenant or claim, or already revoked" }
+
+  /public/claimant-requests/{token}:
+    post:
+      summary: >
+        The claimant's answer from /rueckfrage/{token}. No account: the link
+        token is the authorisation and reaches only its own claim. CSRF
+        double-submit applies. Rate limited.
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                answer: { type: string, maxLength: 5000 }
+                files:
+                  type: array
+                  maxItems: 10
+                  items: { type: string, format: binary }
+      responses:
+        "200": { description: Answer recorded; upload result per file }
+        "400": { description: Neither an answer nor a document }
+        "404": { description: "Link unknown, expired, revoked, or the claim is closed" }
+        "411": { description: Content-Length missing }
+        "413": { description: Request too large }
+        "429": { description: Too many attempts }
+
+  /tenant/users/{userId}/status:
+    patch:
+      summary: >
+        Deactivate (offboarding) or reactivate a team member. Admins only.
+        Access to the tenant ends with the next request; sessions end unless
+        the person still works for another tenant.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        "200": { description: Membership status }
+        "403": { description: Not an admin }
+        "409": { description: "Not a member of this tenant, oneself, or the last active admin" }
 
   /claims/{id}/analyze:
     post:
@@ -361,7 +477,7 @@ paths:
     post:
       summary: Start a Stripe Checkout session (or activate a plan in demo/mock mode if Stripe is not configured)
       responses:
-        "200": { description: Checkout session URL, or mock activation confirmation }
+        "200": { description: "Checkout session URL, or mock activation confirmation" }
 
 responses:
   Unauthorized:

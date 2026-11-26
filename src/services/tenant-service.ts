@@ -227,7 +227,8 @@ export async function listTenantMembers(tenantId: string) {
 /**
  * Deactivates or reactivates a person's access to this tenant (offboarding).
  * The membership is kept for the record; a deactivated person can no longer
- * open the tenant, and every open session of theirs ends at once. Nobody can
+ * open the tenant from their next request on, and their open sessions end
+ * unless they still work for another tenant. Nobody can
  * deactivate themselves, and the last active admin stays.
  */
 export async function setMemberActive(tenantId: string, actorUserId: string, targetUserId: string, active: boolean) {
@@ -249,7 +250,16 @@ export async function setMemberActive(tenantId: string, actorUserId: string, tar
         { status: "DISABLED", inviteTokenHash: null, inviteExpiresAt: null },
   });
   if (!active) {
-    await prisma.session.updateMany({ where: { userId: targetUserId, revokedAt: null }, data: { revokedAt: new Date() } });
+    // Access to this tenant ends with the membership (checked on every
+    // request). Sessions are not tenant-bound, so they are only ended when
+    // the person has no other active tenant: one insurer must not log a
+    // person out of another insurer's workspace.
+    const otherTenants = await prisma.membership.count({
+      where: { userId: targetUserId, status: "ACTIVE", tenantId: { not: tenantId } },
+    });
+    if (otherTenants === 0) {
+      await prisma.session.updateMany({ where: { userId: targetUserId, revokedAt: null }, data: { revokedAt: new Date() } });
+    }
   }
   await recordAuditLog({
     tenantId,
