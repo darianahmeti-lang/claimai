@@ -11,7 +11,7 @@ src/
   security/       Password hashing, sessions, CSRF, rate limiting, file/malware validation, SSRF guard, production gate
   storage/        Object storage abstraction (S3 / mock)
   emails/         Email provider abstraction (SMTP / Resend / mock) + templates
-  ai/             AI provider abstraction (mock / OpenAI / Anthropic) + prompts + output schema
+  ai/             AI provider abstraction (mock / OpenAI / Anthropic), analysis pipeline (evidence check, rules, guardrails), benchmark — see docs/AI.md
   jobs/           BullMQ queues + background job handlers (separate worker process)
   components/     React UI (shadcn-style primitives + feature components)
   lib/            Config validation, Prisma client, logger, small utilities
