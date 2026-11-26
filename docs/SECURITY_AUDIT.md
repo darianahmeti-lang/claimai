@@ -51,3 +51,38 @@ Massgeblich für den Merge ist zusätzlich die CI auf dem finalen Commit (PR #20
 - `TRUSTED_PROXY_HOPS` muss zur realen Infrastruktur passen (Load Balancer = 1, CDN + Load Balancer = 2); in `docs/SECURITY_CHECKLIST.md` aufgenommen.
 - Bei Redis-Ausfall lassen Rate Limits und die TOTP-Einmalprüfung Anfragen durch (protokolliert); Alarmierung darauf einrichten.
 - Das MFA-Limit pro Konto kann eine Person, deren Passwort bekannt ist, für 15 Minuten am zweiten Faktor sperren (bewusster Zielkonflikt).
+
+# Phase 3: neue Funktionen (26.11.2026)
+
+Branch `claude/phase3-claimant-requests`. Interne Prüfung; kein externer Test.
+
+## Umgesetzte Schutzmassnahmen
+
+| Funktion | Schutz | Test |
+|---|---|---|
+| Rückfragen per E-Mail (F1) | Link-Token 32 Byte zufällig, nur als Hash gespeichert; Klartext versiegelt bis zum Versand, danach gelöscht; 14 Tage gültig; widerrufbar (auch der noch nicht versandte Brief wird storniert); ungültig bei geschlossenem/gelöschtem Fall, gelöschten Kundendaten oder gesperrtem Mandanten; Seite zeigt nur Fallnummer, Art, Datum und Nachrichten an den Kunden; `noindex`, `no-referrer`; CSRF, Rate Limit, Grössenprüfung, Upload-Prüfung wie für Mitarbeitende | Integration `claimant-and-members` (17), E2E `claimant-requests` (5) |
+| Deaktivieren (F2) | Nur Admins; nicht sich selbst, nicht den letzten aktiven Admin; Zugang endet mit der nächsten Anfrage; Sitzungen enden, wenn kein anderer Mandant aktiv ist; nie angenommene Einladung wird nicht reaktiviert | Integration, E2E |
+| API-Key-Ablauf (F3) | Laufzeit nur 30/90/180/365 Tage, serverseitig geprüft; abgelaufene Keys 401; fremde Keys nicht widerrufbar (404) | Integration `api-key-auth` (11), E2E `api-keys` (10) |
+| Dokumentvorschau (F4) | Nur PDF/JPEG/PNG nach am Inhalt erkanntem Typ; `nosniff`, `no-store`, CSP ohne Skripte, `frame-ancestors 'none'`, Fotos in `sandbox`; gleiche Zugriffsregeln wie Download; als Vorschau protokolliert | E2E `document-preview` (6), Unit `middleware.test.ts` |
+
+Während der Prüfung behoben: Deaktivierung beendete Sitzungen auch für andere
+Mandanten; Reaktivierung machte nie angenommene Einladungen zu aktiven
+Zugängen; E-Mail-Jobs suchten Datensätze ohne `tenantId`. Jeweils mit
+Regressionstest, die Wirksamkeit per Mutationsprobe bestätigt.
+
+## Reviews
+
+- `/code-review` (high): 6 Befunde (2 wichtig, 4 Kleinigkeiten), alle behoben.
+- Sicherheitsreview (Agent `claimai-security-reviewer`): keine Befunde mit
+  Konfidenz ≥ 8. Ein Nebenbefund (Link nach Löschung der Kundendaten) wurde
+  behoben.
+
+## Offen
+
+- Schlägt der Versand einer Rückfrage endgültig fehl, bleibt der versiegelte
+  Token gespeichert (nur mit `SESSION_SECRET` lesbar) bis zum Widerruf.
+- API-Keys von vor Phase 3 haben kein Ablaufdatum; die Oberfläche markiert
+  sie («bitte ersetzen»). Ersetzen ist Sache der Mandanten.
+- Antwort-Link im URL-Pfad: Zugriffsprotokolle von Load Balancer/CDN müssen
+  den Pfad `/rueckfrage/` maskieren (`docs/SECURITY_CHECKLIST.md`).
+- Vorschau über S3: Header des Buckets mit echter Infrastruktur prüfen.

@@ -139,18 +139,20 @@ export async function revokeClaimantRequest(tenantId: string, claimId: string, r
 
 /**
  * Resolves a link token to its request, or null when the link is unknown,
- * expired, revoked, or its claim is closed or deleted. Every refusal looks
+ * expired, revoked, its claim is closed or deleted, or the claimant's data
+ * was deleted. Every refusal looks
  * the same to the caller.
  */
 export async function resolveClaimantToken(token: string) {
   if (!/^[A-Za-z0-9_-]{20,128}$/.test(token)) return null;
   const request = await prisma.claimantRequest.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { claim: { include: { tenant: { select: { name: true, status: true } } } } },
+    include: { claim: { include: { tenant: { select: { name: true, status: true } }, customer: { select: { deletedAt: true } } } } },
   });
   if (!request || request.revokedAt || request.expiresAt < new Date()) return null;
   const claim = request.claim;
-  if (claim.deletedAt || ["CLOSED", "ARCHIVED"].includes(claim.status) || claim.tenant.status !== "ACTIVE") return null;
+  // Also when the claimant's own data was deleted (privacy request).
+  if (claim.deletedAt || claim.customer.deletedAt || ["CLOSED", "ARCHIVED"].includes(claim.status) || claim.tenant.status !== "ACTIVE") return null;
   return request;
 }
 

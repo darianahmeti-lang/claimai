@@ -210,6 +210,17 @@ describe("Claimant requests and member deactivation (integration)", () => {
       await prisma.claim.update({ where: { id: b.claimId }, data: { status: "MANUAL_REVIEW" } });
     });
 
+    it("stops the link once the claimant's data was deleted", async () => {
+      const r = await createClaimantRequest(b.tenantId, b.claimId, { userId: b.agent, role: "CLAIMS_AGENT" }, { question: `Frage D [${suffix}-qd]`, markNeedsInformation: false });
+      const { token } = await sendAndGetToken(r.id, `[${suffix}-qd]`);
+      expect(await resolveClaimantToken(token)).not.toBeNull();
+      const claim = await prisma.claim.findUniqueOrThrow({ where: { id: b.claimId } });
+      await prisma.customer.update({ where: { id: claim.customerId }, data: { deletedAt: new Date() } });
+      expect(await resolveClaimantToken(token)).toBeNull();
+      expect(await claimantPageData(token)).toBeNull();
+      await prisma.customer.update({ where: { id: claim.customerId }, data: { deletedAt: null } });
+    });
+
     it("stays inside the tenant: no question to, listing of, or revoking on another tenant's claim", async () => {
       await expect(
         createClaimantRequest(b.tenantId, a.claimId, { userId: b.agent, role: "CLAIMS_AGENT" }, { question: "Fremder Fall", markNeedsInformation: false }),

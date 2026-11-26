@@ -10,7 +10,7 @@ ausgeführte Prüfungen werden eingetragen.
 |---|---|---|---|
 | 1 | Bestandsaufnahme, Claude-Code-Workflow | PR #19 | gemergt (`a5ae347`) |
 | 2 | Security-Audit, 12 Befunde | `claude/phase2-security`, PR #20 | gemergt (`e3393aa`), CI 6/6 grün auf `dc6f50a` |
-| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests` | Abschlussprüfung läuft |
+| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests` | lokal vollständig geprüft; PR und CI folgen |
 | 4 | UI/UX | – | offen |
 | 5 | Testabdeckung, Mutationstests, Testmatrix | – | offen |
 | 6 | Datenschutz/Compliance-Dokumentation | – | offen |
@@ -32,8 +32,13 @@ Phase 3 – erledigt:
   `claimant-requests` (4), `document-preview` (6), `api-keys` (10); Middleware-Unit-Tests
 - Doku: `openapi/openapi.yaml`, `docs/API.md`, `docs/SECURITY_CHECKLIST.md`, `docs/ASSESSMENT.md`
 
-Phase 3 – offen:
-- Volle Prüfung auf frischer Datenbank, `/code-review`, `/security-review`, PR, CI, Merge
+Phase 3 – Prüfung (frische DB `claimai_p3final`): Unit+Integration 425/425,
+E2E 99/99, E2E Produktions-Build 52/52 (vor den Review-Korrekturen), Typecheck ok,
+Lint 0 Fehler, Build ok, Migrationsdiff leer, `npm audit` 0, `/code-review`
+6 Befunde behoben, Sicherheitsreview ohne Befund ≥ 8. Details:
+`docs/SECURITY_AUDIT.md` (Abschnitt Phase 3).
+
+Phase 3 – offen: PR, CI, Merge.
 
 ## Umgebung
 
