@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { TERMINAL_CLAIM_STATUSES } from "@/domain/claim-status-label";
 
 /**
  * A claim sitting in a non-terminal status for longer than this is shown
@@ -8,14 +9,14 @@ import { prisma } from "@/lib/prisma";
  */
 export const OVERDUE_AFTER_DAYS = 14;
 
-const TERMINAL_STATUSES = ["CLOSED", "ARCHIVED", "REJECTED", "PAID"] as const;
+const TERMINAL_STATUSES = TERMINAL_CLAIM_STATUSES;
 
 /** Dashboard KPIs & chart data (spec §17), all scoped to the current tenant. */
 export async function getDashboardKpis(tenantId: string, forUserId?: string) {
   const overdueBefore = new Date(Date.now() - OVERDUE_AFTER_DAYS * 86_400_000);
 
   const [open, newLast7d, aiReview, manualReview, closed, byStatus, byType, total] = await Promise.all([
-    prisma.claim.count({ where: { tenantId, deletedAt: null, status: { notIn: ["CLOSED", "ARCHIVED", "REJECTED"] } } }),
+    prisma.claim.count({ where: { tenantId, deletedAt: null, status: { notIn: [...TERMINAL_STATUSES] } } }),
     prisma.claim.count({ where: { tenantId, deletedAt: null, createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) } } }),
     prisma.claim.count({ where: { tenantId, deletedAt: null, status: "AI_REVIEW" } }),
     prisma.claim.count({ where: { tenantId, deletedAt: null, status: "MANUAL_REVIEW" } }),
@@ -64,7 +65,7 @@ export async function getDashboardKpis(tenantId: string, forUserId?: string) {
   const last30Days = await prisma.$queryRaw<{ day: string; count: bigint }[]>`
     SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') as day, count(*)::bigint as count
     FROM "Claim"
-    WHERE "tenantId" = ${tenantId} AND "deletedAt" IS NULL AND "createdAt" >= now() - interval '30 days'
+    WHERE "tenantId" = ${tenantId} AND "deletedAt" IS NULL AND "createdAt" >= date_trunc('day', now()) - interval '30 days'
     GROUP BY 1 ORDER BY 1 ASC
   `;
 
@@ -94,6 +95,20 @@ export async function getDashboardKpis(tenantId: string, forUserId?: string) {
     overdueAfterDays: OVERDUE_AFTER_DAYS,
     byStatus: byStatus.map((r) => ({ status: r.status, count: r._count })),
     byType: byType.map((r) => ({ claimType: r.claimType, count: r._count })),
-    claimsPerDay: last30Days.map((r) => ({ day: r.day, count: Number(r.count) })),
+    claimsPerDay: fillDailySeries(last30Days.map((r) => ({ day: r.day, count: Number(r.count) })), new Date()),
   };
+}
+
+/**
+ * One point per calendar day (UTC, like the query) for the last `days` days,
+ * ending today: days without claims count 0 instead of being skipped, so the
+ * line does not suggest activity between two busy days.
+ */
+export function fillDailySeries(rows: { day: string; count: number }[], today: Date, days = 31): { day: string; count: number }[] {
+  const byDay = new Map(rows.map((r) => [r.day, r.count]));
+  const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  return Array.from({ length: days }, (_, i) => {
+    const day = new Date(end - (days - 1 - i) * 86_400_000).toISOString().slice(0, 10);
+    return { day, count: byDay.get(day) ?? 0 };
+  });
 }

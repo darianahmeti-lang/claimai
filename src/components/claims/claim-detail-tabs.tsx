@@ -12,6 +12,7 @@ import { FileDropzone } from "@/components/claim-wizard/file-dropzone";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
 import { STATUS_LABEL } from "@/components/claims/status-badge";
+import { AI_STATUS_LABEL, EMAIL_STATUS_LABEL, labelFor } from "@/domain/labels";
 import { Bot, Download, Eye, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import type { ClaimStatus } from "@prisma/client";
@@ -45,20 +46,46 @@ export function ClaimDetailTabs({
 }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Übersicht");
   const router = useRouter();
+  const visibleTabs = TABS.filter((t) => !isCustomer || !STAFF_ONLY_TABS.has(t));
+  const tabId = (t: string) => `tab-${t.replace(/[^A-Za-z]/g, "")}`;
+
+  // WAI-ARIA tabs: arrow keys move between tabs, Home/End jump to the ends.
+  function onTabKey(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const i = visibleTabs.indexOf(tab);
+    const next =
+      e.key === "ArrowRight" ? visibleTabs[(i + 1) % visibleTabs.length]
+      : e.key === "ArrowLeft" ? visibleTabs[(i - 1 + visibleTabs.length) % visibleTabs.length]
+      : e.key === "Home" ? visibleTabs[0]
+      : e.key === "End" ? visibleTabs[visibleTabs.length - 1]
+      : null;
+    if (!next) return;
+    e.preventDefault();
+    setTab(next);
+    document.getElementById(tabId(next))?.focus();
+  }
 
   return (
     <div>
-      <div className="mb-4 flex gap-1 border-b border-slate-200">
-        {TABS.filter((t) => !isCustomer || !STAFF_ONLY_TABS.has(t)).map((t) => (
+      <div role="tablist" aria-label="Bereiche des Falls" className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
+        {visibleTabs.map((t) => (
           <button
             key={t}
+            id={tabId(t)}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            aria-controls="fall-bereich"
+            tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium ${tab === t ? "border-b-2 border-slate-900 text-slate-900" : "text-slate-500 hover:text-slate-700"}`}
+            onKeyDown={onTabKey}
+            className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${tab === t ? "border-b-2 border-slate-900 text-slate-900" : "text-slate-500 hover:text-slate-700"}`}
           >
             {t}
           </button>
         ))}
       </div>
+
+      <div id="fall-bereich" role="tabpanel" aria-labelledby={tabId(tab)}>
 
       {tab === "Übersicht" && (
         <OverviewTab
@@ -75,6 +102,7 @@ export function ClaimDetailTabs({
       {tab === "AI-Analyse" && !isCustomer && <AiTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
       {tab === "Kommunikation" && <CommunicationTab claim={claim} isCustomer={isCustomer} canManage={canManage} />}
       {tab === "Audit-Log" && !isCustomer && <AuditTab claimId={claim.id} />}
+      </div>
     </div>
   );
 }
@@ -150,11 +178,11 @@ function OverviewTab({ claim, agents, canManage, canApprove, statusChanges, deci
               <span className="font-semibold">Deckungshinweis:</span> {claim.coverage.message} Bitte vor der Entscheidung prüfen.
             </p>
           )}
-          {claim.aiStatus && <div className="flex justify-between"><span className="text-slate-500">AI-Status</span><span>{claim.aiStatus}</span></div>}
+          {claim.aiStatus && <div className="flex justify-between"><span className="text-slate-500">AI-Status</span><span>{labelFor(AI_STATUS_LABEL, claim.aiStatus)}</span></div>}
           {claim.emailStatus && <div className="flex justify-between items-center">
             <span className="text-slate-500">E-Mail-Status</span>
             <span className="flex items-center gap-2">
-              {claim.emailStatus}
+              {labelFor(EMAIL_STATUS_LABEL, claim.emailStatus)}
               {claim.emailStatus === "FAILED" && canManage && (
                 <Button size="sm" variant="outline" onClick={retryEmail}>Erneut senden</Button>
               )}

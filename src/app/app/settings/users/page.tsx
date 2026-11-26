@@ -8,17 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/csrf-client";
 import { toast } from "sonner";
+import { ROLE_LABEL as ROLES_LABELS, MEMBERSHIP_STATUS_LABEL } from "@/domain/labels";
 
 const ROLES = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT", "AUDITOR", "VIEWER"];
-const ROLE_LABEL: Record<string, string> = {
-  TENANT_ADMIN: "Admin",
-  MANAGER: "Manager:in",
-  CLAIMS_AGENT: "Sachbearbeitung",
-  AUDITOR: "Revision (nur lesen)",
-  VIEWER: "Nur lesen",
-  CUSTOMER: "Kundenzugang",
-};
-const STATUS_LABEL: Record<string, string> = { ACTIVE: "Aktiv", INVITED: "Eingeladen", DISABLED: "Deaktiviert" };
+const ROLE_LABEL: Record<string, string> = ROLES_LABELS;
+const STATUS_LABEL: Record<string, string> = MEMBERSHIP_STATUS_LABEL;
 
 export default function UsersPage() {
   const [members, setMembers] = useState<any[]>([]);

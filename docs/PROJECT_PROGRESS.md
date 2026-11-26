@@ -10,8 +10,8 @@ ausgeführte Prüfungen werden eingetragen.
 |---|---|---|---|
 | 1 | Bestandsaufnahme, Claude-Code-Workflow | PR #19 | gemergt (`a5ae347`) |
 | 2 | Security-Audit, 12 Befunde | `claude/phase2-security`, PR #20 | gemergt (`e3393aa`), CI 6/6 grün auf `dc6f50a` |
-| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests` | lokal vollständig geprüft; PR und CI folgen |
-| 4 | UI/UX | – | offen |
+| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests`, PR #21 | gemergt (`6fee365`), CI 6/6 grün auf `ef92db2` |
+| 4 | UI/UX | `claude/phase4-ui` | in Arbeit |
 | 5 | Testabdeckung, Mutationstests, Testmatrix | – | offen |
 | 6 | Datenschutz/Compliance-Dokumentation | – | offen |
 | 7 | Produktionsvorbereitung | – | offen |
@@ -20,7 +20,23 @@ ausgeführte Prüfungen werden eingetragen.
 
 ## Fortsetzung
 
-Aktueller Arbeitsbranch: `claude/phase3-claimant-requests` (enthält Phase 2).
+Aktueller Arbeitsbranch: `claude/phase4-ui` (von `main` nach Phase 3).
+
+Phase 4 – Befund (Screenshots Desktop 1440 px und Mobil 390 px) und Umsetzung:
+- Mobil keine Navigation, Seiten liefen seitlich über → Menü mit `<dialog>`, `min-w-0`; E2E prüft 0 px Überlauf
+- Interne Codes sichtbar (Rolle, Priorität, KI-/E-Mail-Status, Regeln als JSON) → `src/domain/labels.ts`, `describeRule`
+- Fallliste nur Seite 1 erreichbar, wenige Filter (F5) → Blättern, Filter Priorität/Typ/offen/meine, Leerzustände, Suche Vor- und Nachname
+- Dashboard: Statusdiagramm ohne Beschriftung, Tageslinie mit Lücken → beschriftete Balken, Tage mit 0 aufgefüllt, Kennzahlen = verlinkte Liste
+- Kein Lade-/Fehlerzustand, Reiter ohne Tab-Semantik → `error.tsx` (retry), `not-found.tsx`, Dashboard-Skelett, WAI-ARIA-Reiter, Sprunglink
+- Konventionen: `docs/UI_GUIDELINES.md`
+
+Phase 4 – Prüfung (DB `claimai_p3final`): Unit+Integration 433/433, E2E 117/117,
+E2E Produktions-Build (Rollen, Oberfläche, Sicherheit) 46/46 (vor den zwei
+Kundensicht-Korrekturen), Typecheck ok, Lint 0 Fehler, Build ok; `/code-review`
+10 Befunde behoben (5 mit Mutationsprobe bestätigt); Sicherheitsreview ohne
+Befund ≥ 8, zwei vorbestehende, latente Punkte der Kundenrolle behoben
+(Liste per API nur mit freigegebenen Feldern, Dashboard leitet Kunden auf
+ihre Fälle um; E2E `portal-scope`, Mutationsprobe). Offen: PR, CI, Merge.
 
 Phase 3 – erledigt:
 - F1 Rückfragen per E-Mail mit befristetem Antwort-Link (`ClaimantRequest`, `/rueckfrage/[token]`)
@@ -38,7 +54,7 @@ Lint 0 Fehler, Build ok, Migrationsdiff leer, `npm audit` 0, `/code-review`
 6 Befunde behoben, Sicherheitsreview ohne Befund ≥ 8. Details:
 `docs/SECURITY_AUDIT.md` (Abschnitt Phase 3).
 
-Phase 3 – offen: PR, CI, Merge.
+Phase 3 – abgeschlossen: PR #21 gemergt (`6fee365`).
 
 ## Umgebung
 

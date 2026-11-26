@@ -1,6 +1,8 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { PRIORITY_LABEL } from "@/domain/labels";
+import { describeRule } from "@/domain/rule-description";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
@@ -46,7 +48,7 @@ export default function RulesPage() {
       <Card>
         <CardHeader>
           <CardTitle>Neue Regel: Betragsschwelle → Priorität</CardTitle>
-          <CardDescription>Beispiel: „Wenn Schadensumme &gt; CHF X, dann Priorität = HIGH“.</CardDescription>
+          <CardDescription>Beispiel: «Wenn Schadensumme &gt; CHF X, dann Priorität = Hoch».</CardDescription>
         </CardHeader>
         <CardContent>
           <form className="grid gap-3 sm:grid-cols-3" onSubmit={create}>
@@ -61,9 +63,9 @@ export default function RulesPage() {
             <div>
               <Label htmlFor="priority">Priorität setzen auf</Label>
               <Select id="priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="HIGH">HIGH</option>
-                <option value="URGENT">URGENT</option>
+                {(["MEDIUM", "HIGH", "URGENT"] as const).map((p) => (
+                  <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
+                ))}
               </Select>
             </div>
             <Button type="submit" className="sm:col-span-3">Regel erstellen</Button>
@@ -76,7 +78,7 @@ export default function RulesPage() {
           <div key={r.id} className="flex items-center justify-between border-b border-slate-100 px-4 py-3 last:border-0 text-sm">
             <div>
               <div className="font-medium">{r.name}</div>
-              <code className="text-xs text-slate-500">{JSON.stringify(r.definition)}</code>
+              <p className="text-xs text-slate-600">{describeRule(r.definition)}</p>
             </div>
             <Badge variant={r.enabled ? "success" : "outline"}>v{r.version} {r.enabled ? "aktiv" : "inaktiv"}</Badge>
           </div>

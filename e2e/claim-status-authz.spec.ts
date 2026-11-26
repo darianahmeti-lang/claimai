@@ -346,7 +346,7 @@ test.describe("Claim status changes by role", () => {
       const domain = new URL(baseURL ?? "http://localhost:3000").hostname;
       await page.context().addCookies([{ name: "claimai_session", value: token, domain, path: "/" }]);
       await page.goto(`/app/claims/${claimId}`);
-      await expect(page.getByText("Bearbeitung")).toBeVisible();
+      await expect(page.getByText("Bearbeitung", { exact: true })).toBeVisible();
     }
 
     test("offers a claims agent only handling steps and no payout controls", async ({ page, baseURL }) => {

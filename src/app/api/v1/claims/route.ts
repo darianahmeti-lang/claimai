@@ -3,7 +3,7 @@ import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
 import { apiKeyContext } from "@/server/api-key-auth";
-import { createClaimSchema, createClaim, listClaims, maybeTriggerClaimAnalysis } from "@/services/claim-service";
+import { createClaimSchema, createClaim, listClaims, maybeTriggerClaimAnalysis, customerClaimListItem } from "@/services/claim-service";
 import { recordUsage } from "@/services/billing-service";
 import type { ClaimStatus } from "@prisma/client";
 
@@ -16,19 +16,22 @@ export async function GET(req: NextRequest) {
     const tenantId = api ? api.tenant.id : ctx!.tenant.id;
     const { searchParams } = new URL(req.url);
 
+    const isCustomer = ctx?.membership.role === "CUSTOMER";
     const result = await listClaims(tenantId, {
       // Same rule the single-claim route enforces via assertClaimAccessible.
-      restrictToCustomerUserId: ctx?.membership.role === "CUSTOMER" ? ctx.session.userId : undefined,
+      restrictToCustomerUserId: isCustomer ? ctx.session.userId : undefined,
       status: (searchParams.get("status") as ClaimStatus) || undefined,
       claimType: searchParams.get("claimType") || undefined,
-      priority: searchParams.get("priority") || undefined,
-      assignedUserId: searchParams.get("assignedUserId") || undefined,
+      // Internal handling fields: filtering on them would reveal them to a policyholder.
+      priority: isCustomer ? undefined : searchParams.get("priority") || undefined,
+      assignedUserId: isCustomer ? undefined : searchParams.get("assignedUserId") || undefined,
       search: searchParams.get("search") || undefined,
       page: Number(searchParams.get("page")) || undefined,
       pageSize: Number(searchParams.get("pageSize")) || undefined,
     });
 
-    return NextResponse.json(result);
+    // A policyholder gets the allow-listed fields only, like on the detail route.
+    return NextResponse.json(isCustomer ? { ...result, items: result.items.map(customerClaimListItem) } : result);
   } catch (err) {
     return toApiResponse(err);
   }

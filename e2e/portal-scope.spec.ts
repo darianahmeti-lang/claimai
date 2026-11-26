@@ -123,6 +123,47 @@ test.describe("Policyholder portal scope", () => {
     expect(ids).not.toContain(foreignClaimId);
   });
 
+  test("list items carry only fields meant for the policyholder", async ({ baseURL }) => {
+    await prisma.claim.update({ where: { id: ownClaimId }, data: { reserveAmountCents: 4_200_00, priority: "URGENT", aiStatus: "COMPLETED" } });
+    const ctx = await portalClient(baseURL);
+    const body = await (await ctx.get("/api/v1/claims")).json();
+    const own = body.items.find((c: { id: string }) => c.id === ownClaimId);
+    expect(Object.keys(own).sort()).toEqual(
+      ["amountCents", "approvedAmountCents", "claimNumber", "claimType", "createdAt", "currency", "id", "incidentDate", "status"].sort(),
+    );
+    const raw = JSON.stringify(body);
+    for (const internal of ["reserveAmountCents", "priority", "aiStatus", "assignedAgent", "idempotencyKey", "URGENT", "420000"]) {
+      expect(raw).not.toContain(internal);
+    }
+  });
+
+  test("filtering by priority or assignee reveals nothing to a policyholder", async ({ baseURL }) => {
+    const ctx = await portalClient(baseURL);
+    // The own claim is URGENT (set above); a filter for another priority would hide it if it applied.
+    for (const q of ["priority=LOW", `assignedUserId=${crypto.randomUUID()}`]) {
+      const ids = (await (await ctx.get(`/api/v1/claims?${q}`)).json()).items.map((c: { id: string }) => c.id);
+      expect(ids, q).toEqual([ownClaimId]);
+    }
+  });
+
+  test("a search by name stays within the policyholder's own claims", async ({ baseURL }) => {
+    const ctx = await portalClient(baseURL);
+    const ids = (await (await ctx.get("/api/v1/claims?search=Fremd%20Melder")).json()).items.map((c: { id: string }) => c.id);
+    expect(ids).toEqual([]);
+    const own = (await (await ctx.get("/api/v1/claims?search=Eigen%20Melder")).json()).items.map((c: { id: string }) => c.id);
+    expect(own).toEqual([ownClaimId]);
+  });
+
+  test("the dashboard page sends a policyholder to their own claims", async ({ page, baseURL }) => {
+    const domain = new URL(baseURL ?? "http://localhost:3000").hostname;
+    await page.context().addCookies([{ name: "claimai_session", value: sessionToken, domain, path: "/" }]);
+    await page.goto("/app/dashboard");
+    await expect(page).toHaveURL(/\/app\/claims$/);
+    await expect(page.getByRole("heading", { name: "Meine Fälle" })).toBeVisible();
+    await expect(page.getByText("Schadenvolumen")).toHaveCount(0);
+    await expect(page.getByText(`CL-TEST-${suffix}-2`)).toHaveCount(0);
+  });
+
   test("the insurer's dashboard KPIs are not readable from a portal login", async ({ baseURL }) => {
     const ctx = await portalClient(baseURL);
     const res = await ctx.get("/api/v1/dashboard/kpis");

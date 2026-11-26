@@ -92,7 +92,7 @@ test.describe("Full claim workflow", () => {
     await page.waitForURL(/\/app\/claims\/.+/);
 
     // AI analysis should complete asynchronously (mock provider, near-instant).
-    await page.getByRole("button", { name: "AI-Analyse" }).click();
+    await page.getByRole("tab", { name: "AI-Analyse" }).click();
     await expect(page.getByText("AI-Vorschlag – menschliche Prüfung erforderlich")).toBeVisible({ timeout: 15_000 });
 
     // With no provider key configured the analysis runs on the deterministic
@@ -110,7 +110,7 @@ test.describe("Full claim workflow", () => {
     }
 
     // Audit log must show the key lifecycle events for this claim.
-    await page.getByRole("button", { name: "Audit-Log" }).click();
+    await page.getByRole("tab", { name: "Audit-Log" }).click();
     await expect(page.getByText("CLAIM_CREATED")).toBeVisible({ timeout: 10_000 });
   });
 });
