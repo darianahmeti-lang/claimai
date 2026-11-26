@@ -30,10 +30,13 @@ Phase 4 – Befund (Screenshots Desktop 1440 px und Mobil 390 px) und Umsetzung:
 - Kein Lade-/Fehlerzustand, Reiter ohne Tab-Semantik → `error.tsx` (retry), `not-found.tsx`, Dashboard-Skelett, WAI-ARIA-Reiter, Sprunglink
 - Konventionen: `docs/UI_GUIDELINES.md`
 
-Phase 4 – Prüfung (DB `claimai_p3final`): Unit+Integration 433/433, E2E 113/113,
-E2E Produktions-Build (Rollen, Oberfläche, Sicherheit) 46/46, Typecheck ok,
-Lint 0 Fehler, Build ok; `/code-review` 10 Befunde behoben (5 mit Mutationsprobe
-bestätigt). Offen: Sicherheitsreview, PR, CI, Merge.
+Phase 4 – Prüfung (DB `claimai_p3final`): Unit+Integration 433/433, E2E 117/117,
+E2E Produktions-Build (Rollen, Oberfläche, Sicherheit) 46/46 (vor den zwei
+Kundensicht-Korrekturen), Typecheck ok, Lint 0 Fehler, Build ok; `/code-review`
+10 Befunde behoben (5 mit Mutationsprobe bestätigt); Sicherheitsreview ohne
+Befund ≥ 8, zwei vorbestehende, latente Punkte der Kundenrolle behoben
+(Liste per API nur mit freigegebenen Feldern, Dashboard leitet Kunden auf
+ihre Fälle um; E2E `portal-scope`, Mutationsprobe). Offen: PR, CI, Merge.
 
 Phase 3 – erledigt:
 - F1 Rückfragen per E-Mail mit befristetem Antwort-Link (`ClaimantRequest`, `/rueckfrage/[token]`)

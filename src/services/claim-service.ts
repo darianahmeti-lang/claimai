@@ -649,6 +649,26 @@ const DECIDED_STATUSES = new Set(["APPROVED", "SETTLEMENT", "PAID", "CLOSED"]);
  * someone decides otherwise: no internal notes, AI analyses, rule results,
  * reserves, coverage hints, status reasons or staff names.
  */
+/**
+ * A claim in a policyholder's claim list (API). Allow-list like
+ * customerClaimView: no priority, reserves, AI status, assignment, staff
+ * details or internal keys; approved amount only once decided.
+ */
+export function customerClaimListItem(claim: Claim) {
+  const decided = DECIDED_STATUSES.has(claim.status);
+  return {
+    id: claim.id,
+    claimNumber: claim.claimNumber,
+    status: claim.status,
+    claimType: claim.claimType,
+    incidentDate: claim.incidentDate,
+    amountCents: claim.amountCents,
+    currency: claim.currency,
+    approvedAmountCents: decided ? claim.approvedAmountCents : null,
+    createdAt: claim.createdAt,
+  };
+}
+
 export function customerClaimView(claim: ClaimDetail) {
   const decided = DECIDED_STATUSES.has(claim.status);
   return {

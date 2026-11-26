@@ -3,10 +3,13 @@ import { getDashboardKpis } from "@/services/dashboard-service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DashboardCharts } from "@/components/dashboard/charts";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 
 export default async function DashboardPage() {
   const ctx = await requireTenantContext();
+  // The figures describe the insurer's whole book; a policyholder sees their own claims instead.
+  if (ctx.membership.role === "CUSTOMER") redirect("/app/claims");
   const data = await getDashboardKpis(ctx.tenant.id, ctx.session.userId);
 
   const kpiItems: { label: string; value: string | number; href?: string }[] = [
