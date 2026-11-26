@@ -73,4 +73,4 @@ Der verbindliche Ablauf steht in `CLAUDE.md` und `.claude/skills/claimai-workflo
 
 ## 6. Status der Behebung
 
-Wird nach jeder Phase ergänzt.
+- Phase 2: S1–S12 behoben, siehe `docs/SECURITY_AUDIT.md`.
