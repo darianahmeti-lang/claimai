@@ -3,8 +3,10 @@ import { z } from "zod";
 import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { getCurrentSession } from "@/security/session";
-import { UnauthorizedError } from "@/server/tenant-context";
-import { beginMfaSetup, confirmMfaSetup, disableMfa } from "@/services/auth-service";
+import { UnauthorizedError, ForbiddenError, listMembershipsForUser } from "@/server/tenant-context";
+import { beginMfaSetup, confirmMfaSetup, disableMfa, verifyMfaCode } from "@/services/auth-service";
+import { mfaRequirement } from "@/server/mfa-policy";
+import { ApiError } from "@/lib/api-error";
 import QRCode from "qrcode";
 
 export async function POST() {
@@ -33,10 +35,30 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-export async function DELETE() {
+const disableSchema = z.object({ code: z.string().min(6).max(20) });
+
+/**
+ * Turning the second factor off. It used to need nothing but a session, so
+ * whoever got hold of one could strip the account's MFA. It now takes a
+ * current code (or a recovery code), and is refused outright while the
+ * account is required to use MFA.
+ */
+export async function DELETE(req: NextRequest) {
   try {
     const session = await getCurrentSession();
     if (!session) throw new UnauthorizedError();
+    const input = await parseJsonBody(req, disableSchema);
+
+    const memberships = await listMembershipsForUser(session.userId);
+    if (mfaRequirement({ globalRole: session.user.globalRole, memberships })) {
+      throw new ForbiddenError(
+        "MFA is mandatory for this account.",
+        "Die Zwei-Faktor-Authentifizierung ist für Ihr Konto Pflicht und kann nicht deaktiviert werden.",
+      );
+    }
+    if (!(await verifyMfaCode(session.userId, input.code))) {
+      throw new ApiError(400, "INVALID_MFA_CODE", "Der Code ist ungültig.");
+    }
     await disableMfa(session.userId);
     return NextResponse.json({ success: true });
   } catch (err) {

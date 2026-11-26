@@ -99,6 +99,22 @@ describe("production configuration gate", () => {
     );
   });
 
+  it("refuses to start with the admin MFA requirement switched off", async () => {
+    await expect(loadConfig({ ADMIN_MFA_REQUIRED: "false" })).rejects.toThrow(/insecure\/incomplete configuration/);
+  });
+
+  it("requires MFA for admins in production without being told to", async () => {
+    const { adminMfaRequired } = await loadConfig();
+    expect(adminMfaRequired()).toBe(true);
+  });
+
+  it("leaves it off elsewhere unless switched on", async () => {
+    const dev = { APP_ENV: "development", NODE_ENV: "development" };
+    expect((await loadConfig(dev)).adminMfaRequired()).toBe(false);
+    vi.resetModules();
+    expect((await loadConfig({ ...dev, ADMIN_MFA_REQUIRED: "true" })).adminMfaRequired()).toBe(true);
+  });
+
   it("still starts with PRODUCTION_DATA_ALLOWED=false — that gate is enforced at write time", async () => {
     const { config } = await loadConfig({ PRODUCTION_DATA_ALLOWED: "false" });
     expect(config.PRODUCTION_DATA_ALLOWED).toBe(false);

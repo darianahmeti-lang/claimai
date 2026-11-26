@@ -20,7 +20,7 @@ and impact. We aim to acknowledge reports within 3 business days.
 | Network | WAF/CDN in front of the app (see `infrastructure/cloudflare/`), private DB/storage subnets in production (see `infrastructure/terraform-aws/`) |
 | Transport | TLS 1.2+ (1.3 preferred) everywhere; HSTS in production |
 | Application | RBAC + tenant-scoped queries on every endpoint; Zod validation at every boundary; CSRF double-submit tokens; strict CORS allowlist; nonce-based CSP |
-| Auth | Argon2id password hashing; TOTP MFA + hashed recovery codes; progressive account lockout; session revocation on password/MFA change |
+| Auth | Argon2id password hashing; TOTP MFA + hashed recovery codes, **mandatory for super admins and tenant admins in production** (`ADMIN_MFA_REQUIRED`, cannot be switched off there) and optionally for every member of a tenant (`Tenant.requireMfa`); an SSO login counts, as the customer's provider enforces its own factor; turning MFA off takes a current code and is refused while it is required; progressive account lockout; session revocation on password/MFA change |
 | Data | Tenant isolation enforced server-side (never trusted from the client); private object storage with signed, short-lived, audited download URLs; malware scanning before any document is usable |
 | AI | Structured, schema-validated output only; document/user content is always treated as untrusted data; explicit prompt-injection defenses (see `src/ai/prompts.ts`); human-in-the-loop for every consequential action |
 | Operations | Structured, redacted logging; rate limiting (Redis-backed) on auth, claim creation, uploads, AI, admin API; audit log for sensitive actions; production data gate (`PRODUCTION_DATA_ALLOWED`) |

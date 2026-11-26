@@ -34,6 +34,8 @@ export const updateTenantSettingsSchema = z.object({
   aiProvider: z.enum(["mock", "openai", "anthropic"]).nullable().optional(),
   aiDataRetentionMode: z.enum(["no_training", "provider_default"]).optional(),
   dataRegion: z.enum(["CH", "EU", "OTHER"]).optional(),
+  /** Every member must use a second factor (src/server/mfa-policy.ts). */
+  requireMfa: z.boolean().optional(),
 });
 
 export type UpdateTenantSettingsInput = z.infer<typeof updateTenantSettingsSchema>;

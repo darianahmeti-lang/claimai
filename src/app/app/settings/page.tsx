@@ -32,6 +32,16 @@ export default function TenantSettingsPage() {
     else toast.error("Speichern fehlgeschlagen.");
   }
 
+  async function toggleRequireMfa(requireMfa: boolean) {
+    const res = await apiFetch("/api/v1/tenant/settings", { method: "PATCH", body: JSON.stringify({ requireMfa }) });
+    if (res.ok) {
+      setTenant((t: any) => ({ ...t, requireMfa }));
+      toast.success(requireMfa ? "Zwei-Faktor-Authentifizierung ist jetzt für alle Pflicht." : "Pflicht aufgehoben.");
+    } else {
+      toast.error("Speichern fehlgeschlagen.");
+    }
+  }
+
   if (!tenant) return <p className="text-sm text-slate-500">Wird geladen…</p>;
 
   return (
@@ -55,6 +65,26 @@ export default function TenantSettingsPage() {
             </div>
             <Button type="submit" disabled={saving}>{saving ? "Wird gespeichert…" : "Speichern"}</Button>
           </form>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Anmeldung</CardTitle>
+          <CardDescription>
+            Administratoren müssen in Produktion immer eine Zwei-Faktor-Authentifizierung verwenden. Hier können Sie sie
+            für alle Benutzer dieses Mandanten verlangen; wer noch keine eingerichtet hat, wird bei der nächsten Anmeldung
+            dazu aufgefordert. Eine Anmeldung über Ihr Firmenkonto (SSO) gilt als erfüllt.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={Boolean(tenant.requireMfa)}
+              onChange={(e) => toggleRequireMfa(e.target.checked)}
+            />
+            Zwei-Faktor-Authentifizierung für alle Benutzer verlangen
+          </label>
         </CardContent>
       </Card>
       <Card>

@@ -2,6 +2,7 @@ import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, type AuthenticatedSession } from "@/security/session";
 import type { Membership, Role, Tenant } from "@prisma/client";
+import { MfaRequiredError, mfaRequirement, sessionMeetsMfa } from "@/server/mfa-policy";
 
 export const ACTIVE_TENANT_COOKIE = "claimai_active_tenant";
 
@@ -69,6 +70,11 @@ export async function requireTenantContext(): Promise<TenantContext> {
     throw new ForbiddenError("No active tenant membership.", "Ihr Konto ist keinem aktiven Mandanten zugeordnet.");
   }
 
+  const mfaReason = mfaRequirement({ globalRole: session.user.globalRole, memberships });
+  if (mfaReason && !sessionMeetsMfa(session)) {
+    throw new MfaRequiredError(!session.user.mfaEnabled, mfaReason);
+  }
+
   const active =
     memberships.find((m) => Boolean(requestedTenantId) && m.tenantId === requestedTenantId) ?? memberships[0];
 
@@ -90,6 +96,8 @@ export async function requireSuperAdmin(): Promise<AuthenticatedSession> {
   const session = await getCurrentSession();
   if (!session) throw new UnauthorizedError();
   if (session.user.globalRole !== "SUPER_ADMIN") throw new ForbiddenError("Super admin required.");
+  const mfaReason = mfaRequirement({ globalRole: session.user.globalRole, memberships: [] });
+  if (mfaReason && !sessionMeetsMfa(session)) throw new MfaRequiredError(!session.user.mfaEnabled, mfaReason);
   return session;
 }
 

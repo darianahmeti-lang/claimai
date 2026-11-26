@@ -47,6 +47,10 @@ const baseSchema = z.object({
   CSRF_SECRET: z.string().min(16, "CSRF_SECRET must be set"),
   SESSION_COOKIE_NAME: z.string().default("claimai_session"),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
+  // Super admins and tenant admins must use a second factor. Unset means:
+  // on in production, off elsewhere (so local demos keep working). An
+  // explicit "false" is refused in production — see validateProductionConfig.
+  ADMIN_MFA_REQUIRED: z.preprocess(blankAsUnset, z.enum(["true", "false"]).optional()),
 
   BOOTSTRAP_SUPER_ADMIN_EMAIL: z.string().optional(),
   BOOTSTRAP_SUPER_ADMIN_PASSWORD: z.string().optional(),
@@ -193,6 +197,9 @@ function validateProductionConfig(e: AppEnv) {
   if (e.EMAIL_PROVIDER === "smtp" && (!e.SMTP_HOST || !e.MAIL_FROM)) {
     problems.push("SMTP_HOST/MAIL_FROM required when EMAIL_PROVIDER=smtp");
   }
+  if (e.ADMIN_MFA_REQUIRED === "false") {
+    problems.push("ADMIN_MFA_REQUIRED=false is not permitted in production — admin accounts must use a second factor");
+  }
   if (e.BOOTSTRAP_SUPER_ADMIN_PASSWORD) {
     problems.push("BOOTSTRAP_SUPER_ADMIN_PASSWORD must be unset after initial bootstrap in production");
   }
@@ -249,6 +256,11 @@ validateProductionConfig(env);
 export const config = env;
 
 export const isProduction = config.APP_ENV === "production";
+
+/** Whether super admins and tenant admins must use a second factor. */
+export function adminMfaRequired(): boolean {
+  return config.ADMIN_MFA_REQUIRED === undefined ? isProduction : config.ADMIN_MFA_REQUIRED === "true";
+}
 export const isDevelopment = config.APP_ENV === "development";
 export const isTest = config.NODE_ENV === "test";
 

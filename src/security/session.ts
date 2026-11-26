@@ -9,6 +9,8 @@ export interface CreateSessionInput {
   ip?: string | null;
   userAgent?: string | null;
   mfaVerified: boolean;
+  /** "sso" for a login through the tenant's identity provider. */
+  authMethod?: "password" | "sso";
 }
 
 export interface SessionCookiePayload {
@@ -30,6 +32,7 @@ export async function createSession(input: CreateSessionInput): Promise<SessionC
       userAgent: input.userAgent ?? undefined,
       expiresAt,
       mfaVerified: input.mfaVerified,
+      authMethod: input.authMethod ?? "password",
     },
   });
 
@@ -65,6 +68,7 @@ export interface AuthenticatedSession {
   sessionId: string;
   userId: string;
   mfaVerified: boolean;
+  authMethod: string;
   user: {
     id: string;
     email: string;
@@ -105,6 +109,7 @@ export async function getCurrentSession(): Promise<AuthenticatedSession | null> 
     sessionId: session.id,
     userId: session.userId,
     mfaVerified: session.mfaVerified,
+    authMethod: session.authMethod,
     user: {
       id: session.user.id,
       email: session.user.email,
