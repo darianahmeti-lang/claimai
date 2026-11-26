@@ -1,53 +1,38 @@
-"use client";
-
-import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { apiFetch } from "@/lib/csrf-client";
-import { PLANS } from "@/lib/plans";
-import { toast } from "sonner";
+import { billingIsLive } from "@/services/billing-service";
+import { BillingActions } from "./billing-actions";
 
 export default function BillingPage() {
-  const [loading, setLoading] = useState<string | null>(null);
-
-  async function subscribe(planId: string) {
-    setLoading(planId);
-    try {
-      const res = await apiFetch("/api/v1/billing/checkout", { method: "POST", body: JSON.stringify({ planId }) });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error?.message ?? "Fehler");
-      if (json.mode === "mock") {
-        toast.success(`Plan "${planId}" aktiviert (Demo-Abrechnungsmodus — keine echte Zahlung).`);
-      } else {
-        window.location.href = json.redirectUrl;
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Fehler");
-    } finally {
-      setLoading(null);
-    }
-  }
+  const billingEnabled = billingIsLive();
 
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Abrechnung</h1>
-      <p className="text-sm text-slate-500">
-        Ohne konfigurierten Stripe-Zugang läuft die Aktivierung im Demo-Abrechnungsmodus — es findet keine echte
-        Zahlung statt. Sobald <code>STRIPE_SECRET_KEY</code> und <code>FEATURE_STRIPE=true</code> konfiguriert sind,
-        wird ein echter Stripe-Checkout gestartet.
-      </p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {PLANS.filter((p) => p.priceChf != null).map((plan) => (
-          <Card key={plan.id}>
-            <CardHeader><CardTitle>{plan.name} — CHF {plan.priceChf}/Monat</CardTitle></CardHeader>
-            <CardContent>
-              <Button onClick={() => subscribe(plan.id)} disabled={loading === plan.id}>
-                {loading === plan.id ? "Wird verarbeitet…" : "Plan wählen"}
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">Abrechnung</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Verwalten Sie Ihr ClaimAI-Abonnement und wählen Sie den passenden Leistungsumfang für Ihr Unternehmen.
+        </p>
       </div>
+
+      {!billingEnabled && (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardHeader>
+            <CardTitle className="text-base text-amber-950">Online-Abrechnung noch nicht verfügbar</CardTitle>
+          </CardHeader>
+          <CardContent className="text-sm text-amber-900">
+            Der Zahlungsanbieter ist für diese Umgebung noch nicht vollständig eingerichtet. Es wird kein Abonnement
+            aktiviert und es werden keine Zahlungen ausgelöst. Bitte kontaktieren Sie ClaimAI, wenn Sie ein Angebot
+            für Ihr Unternehmen wünschen.
+          </CardContent>
+        </Card>
+      )}
+
+      <BillingActions enabled={billingEnabled} />
+
+      <p className="text-xs text-slate-500">
+        Abonnements werden erst nach erfolgreicher Bestätigung durch den Zahlungsanbieter aktiviert. Angezeigte Preise
+        verstehen sich pro Monat und müssen vor dem Verkaufsstart vertraglich und steuerlich geprüft werden.
+      </p>
     </div>
   );
 }
