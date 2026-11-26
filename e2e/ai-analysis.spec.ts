@@ -72,7 +72,7 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
   const token = (await api.storageState()).cookies.find((c) => c.name === "claimai_session")!.value;
   await page.context().addCookies([{ name: "claimai_session", value: token, domain, path: "/" }]);
   await page.goto(`/app/claims/${claim.id}`);
-  await page.getByRole("button", { name: "AI-Analyse" }).click();
+  await page.getByRole("tab", { name: "AI-Analyse" }).click();
 
   await expect(page.getByText("AI-Vorschlag – menschliche Prüfung erforderlich")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Demo-Simulation – kein KI-Modell")).toBeVisible();

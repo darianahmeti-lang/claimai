@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import type { ClaimStatus, ClaimPriority } from "@prisma/client";
 import { CLAIM_STATUS_LABEL } from "@/domain/claim-status-label";
+import { PRIORITY_LABEL } from "@/domain/labels";
 
 const STATUS_VARIANT: Record<ClaimStatus, "default" | "success" | "warning" | "destructive" | "info" | "outline"> = {
   DRAFT: "outline",
@@ -33,7 +34,7 @@ const PRIORITY_VARIANT: Record<ClaimPriority, "default" | "success" | "warning" 
 };
 
 export function PriorityBadge({ priority }: { priority: ClaimPriority }) {
-  return <Badge variant={PRIORITY_VARIANT[priority]}>{priority}</Badge>;
+  return <Badge variant={PRIORITY_VARIANT[priority]}>{PRIORITY_LABEL[priority]}</Badge>;
 }
 
 export { STATUS_LABEL };

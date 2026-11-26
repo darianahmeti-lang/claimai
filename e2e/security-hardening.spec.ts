@@ -102,8 +102,10 @@ test("a policyholder gets the allow-listed claim view from the API and the page"
   for (const secret of ["Interne Notiz", "REFER_TO_SPECIALIST", a.admin.email]) {
     expect(html).not.toContain(secret);
   }
-  await expect(page.getByRole("button", { name: "AI-Analyse" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Audit-Log" })).toHaveCount(0);
+  // The tab bar is there (so the checks below are not vacuous), without the staff-only tabs.
+  await expect(page.getByRole("tab", { name: "Dokumente" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "AI-Analyse" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Audit-Log" })).toHaveCount(0);
 });
 
 test("privacy deletion cannot reach another tenant's claim", async ({ baseURL }) => {

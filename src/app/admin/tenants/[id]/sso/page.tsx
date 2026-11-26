@@ -1,5 +1,6 @@
 "use client";
 
+import { ROLE_LABEL as SHARED_ROLE_LABEL } from "@/domain/labels";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -28,12 +29,7 @@ interface Loaded {
   provisionableRoles: string[];
 }
 
-const ROLE_LABEL: Record<string, string> = {
-  VIEWER: "Leser",
-  AUDITOR: "Auditor",
-  CLAIMS_AGENT: "Sachbearbeiter",
-  MANAGER: "Manager",
-};
+const ROLE_LABEL: Record<string, string> = SHARED_ROLE_LABEL;
 
 export default function TenantSsoPage() {
   const { id } = useParams<{ id: string }>();

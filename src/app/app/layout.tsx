@@ -38,24 +38,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen bg-slate-50">
+      <a
+        href="#inhalt"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow"
+      >
+        Zum Inhalt springen
+      </a>
       <AppSidebar role={active.role} tenantName={active.tenant.name} />
-      <div className="flex flex-1 flex-col">
+      {/* min-w-0: lets wide content (tables) scroll inside the page instead of widening it. */}
+      <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
           user={session.user}
           tenants={memberships.map((m) => ({ id: m.tenantId, name: m.tenant.name, role: m.role }))}
           activeTenantId={active.tenantId}
+          role={active.role}
+          tenantName={active.tenant.name}
         />
         {/* Outside production the environment holds seeded, synthetic
             records only — real customer data is refused at write time by
             the production gate. Saying so in the shell means a demo can
             never be mistaken for a live book of claims. */}
         {!isProduction && (
-          <div className="border-b border-amber-300 bg-amber-100 px-6 py-2 text-sm text-amber-900">
+          <div className="border-b border-amber-300 bg-amber-100 px-4 py-2 text-sm text-amber-900 md:px-6">
             <strong>Demo-Umgebung</strong> — sämtliche Fälle, Personen und Beträge sind synthetische Testdaten.
             Keine echten Kundendaten.
           </div>
         )}
-        <main className="flex-1 p-6">{children}</main>
+        <main id="inhalt" tabIndex={-1} className="min-w-0 flex-1 p-4 focus:outline-none md:p-6">{children}</main>
       </div>
     </div>
   );

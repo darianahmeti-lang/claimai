@@ -10,8 +10,8 @@ ausgeführte Prüfungen werden eingetragen.
 |---|---|---|---|
 | 1 | Bestandsaufnahme, Claude-Code-Workflow | PR #19 | gemergt (`a5ae347`) |
 | 2 | Security-Audit, 12 Befunde | `claude/phase2-security`, PR #20 | gemergt (`e3393aa`), CI 6/6 grün auf `dc6f50a` |
-| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests` | lokal vollständig geprüft; PR und CI folgen |
-| 4 | UI/UX | – | offen |
+| 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests`, PR #21 | gemergt (`6fee365`), CI 6/6 grün auf `ef92db2` |
+| 4 | UI/UX | `claude/phase4-ui` | in Arbeit |
 | 5 | Testabdeckung, Mutationstests, Testmatrix | – | offen |
 | 6 | Datenschutz/Compliance-Dokumentation | – | offen |
 | 7 | Produktionsvorbereitung | – | offen |
@@ -20,7 +20,14 @@ ausgeführte Prüfungen werden eingetragen.
 
 ## Fortsetzung
 
-Aktueller Arbeitsbranch: `claude/phase3-claimant-requests` (enthält Phase 2).
+Aktueller Arbeitsbranch: `claude/phase4-ui` (von `main` nach Phase 3).
+
+Phase 4 – Plan (aus Screenshots Desktop 1440 px und Mobil 390 px):
+- Mobil: keine Navigation (Seitenleiste ausgeblendet, kein Menü), Seiten laufen seitlich über
+- Interne Codes sichtbar: Rolle `CLAIMS_AGENT`, Priorität `MEDIUM`, KI-Status `NOT_STARTED`, E-Mail-Status `PENDING`
+- Fallliste: nur Seite 1 erreichbar (keine Seitennavigation), Filter nur Status/Text/«meine» (F5)
+- Dashboard: Statusdiagramm ohne Beschriftung/Legende
+- Kein Lade- und Fehlerzustand im App-Bereich; Reiter ohne Tab-Semantik
 
 Phase 3 – erledigt:
 - F1 Rückfragen per E-Mail mit befristetem Antwort-Link (`ClaimantRequest`, `/rueckfrage/[token]`)
@@ -38,7 +45,7 @@ Lint 0 Fehler, Build ok, Migrationsdiff leer, `npm audit` 0, `/code-review`
 6 Befunde behoben, Sicherheitsreview ohne Befund ≥ 8. Details:
 `docs/SECURITY_AUDIT.md` (Abschnitt Phase 3).
 
-Phase 3 – offen: PR, CI, Merge.
+Phase 3 – abgeschlossen: PR #21 gemergt (`6fee365`).
 
 ## Umgebung
 

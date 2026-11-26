@@ -93,7 +93,7 @@ test("a handler asks, the claimant answers via the e-mailed link with a document
   await page.context().addCookies([{ name: "claimai_session", value: token, domain: new URL(baseURL!).hostname, path: "/" }]);
 
   await page.goto(`/app/claims/${claimId}`);
-  await page.getByRole("button", { name: "Kommunikation" }).click();
+  await page.getByRole("tab", { name: "Kommunikation" }).click();
   await page.getByRole("radio", { name: /Rückfrage per E-Mail/ }).check();
   await page.getByLabel("Nachricht", { exact: true }).fill(`Bitte senden Sie uns ein Foto des Schadens. ${marker}`);
   await page.getByRole("button", { name: "Rückfrage senden" }).click();
@@ -121,7 +121,7 @@ test("a handler asks, the claimant answers via the e-mailed link with a document
   expect(await prisma.document.count({ where: { claimId, originalFilename: "schaden.png", uploadedById: null } })).toBe(1);
 
   await page.reload();
-  await page.getByRole("button", { name: "Kommunikation" }).click();
+  await page.getByRole("tab", { name: "Kommunikation" }).click();
   await expect(page.getByText("Foto anbei.")).toBeVisible();
   await expect(page.getByText(/beantwortet/)).toBeVisible();
 });
@@ -133,7 +133,7 @@ test("a handler can still write to the policyholder in the portal without an e-m
   const emailsBefore = await prisma.emailEvent.count({ where: { claimId } });
 
   await page.goto(`/app/claims/${claimId}`);
-  await page.getByRole("button", { name: "Kommunikation" }).click();
+  await page.getByRole("tab", { name: "Kommunikation" }).click();
   await page.getByRole("radio", { name: "Nachricht an Kunde (Portal)" }).check();
   await page.getByLabel("Nachricht", { exact: true }).fill(`Portal-Nachricht ${suffix}`);
   await page.getByRole("button", { name: "Speichern" }).click();
