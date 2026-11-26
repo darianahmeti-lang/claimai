@@ -38,8 +38,8 @@ export function BillingActions({ enabled }: { enabled: boolean }) {
         </Button>
       </div>
       <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold text-slate-900">Professional — CHF 1'499/Monat</h2>
-        <p className="mt-2 text-sm text-slate-600">Für wachsende Teams mit erweiterten Integrationen und bis zu 1'000 Schadenfällen pro Monat.</p>
+        <h2 className="font-semibold text-slate-900">Professional — CHF 1&apos;499/Monat</h2>
+        <p className="mt-2 text-sm text-slate-600">Für wachsende Teams mit erweiterten Integrationen und bis zu 1&apos;000 Schadenfällen pro Monat.</p>
         <Button className="mt-5 w-full" onClick={() => subscribe("professional")} disabled={!enabled || loading !== null}>
           {loading === "professional" ? "Checkout wird geöffnet…" : "Professional abonnieren"}
         </Button>
