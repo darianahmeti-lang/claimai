@@ -52,6 +52,10 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
 - [ ] Password policy reviewed (`src/security/password.ts`)
 - [ ] Rate limits reviewed for expected production traffic
       (`RATE_LIMIT_*` env vars)
+- [ ] `TRUSTED_PROXY_HOPS` matches the proxies in front of the app (load
+      balancer only = 1, CDN + load balancer = 2). Too low lets clients choose
+      their IP for rate limiting; too high makes all users share a proxy IP
+- [ ] `SESSION_IDLE_MINUTES` agreed with each customer (default 60)
 
 ## Single sign-on (if offered)
 - [ ] `FEATURE_SSO=true` only once a customer's connection is set up (`docs/SSO.md`)

@@ -202,7 +202,7 @@ export async function changeUserRole(tenantId: string, actorUserId: string, targ
     throw new RoleChangeRefusedError("Die Rolle eines Kundenzugangs kann nicht geändert werden.");
   }
   // Never leave a tenant without an administrator — including by demoting oneself.
-  if (current.role === "TENANT_ADMIN" && role !== "TENANT_ADMIN") {
+  if (current.role === "TENANT_ADMIN" && current.status === "ACTIVE" && role !== "TENANT_ADMIN") {
     const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
     if (admins <= 1) {
       throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin. Ernennen Sie zuerst eine weitere Person zum Admin.");

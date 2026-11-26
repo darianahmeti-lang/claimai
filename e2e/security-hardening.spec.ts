@@ -59,6 +59,17 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // Remove everything this spec created (synthetic tenants, users, claims).
+  const tenantIds = [a.tenant.id, b.tenant.id];
+  const users = await prisma.user.findMany({ where: { email: { contains: `-${suffix}@example.invalid` } }, select: { id: true } });
+  const userIds = users.map((u) => u.id);
+  await prisma.auditLog.deleteMany({ where: { OR: [{ tenantId: { in: tenantIds } }, { actorUserId: { in: userIds } }] } });
+  await prisma.claim.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prisma.customer.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+  await prisma.membership.deleteMany({ where: { userId: { in: userIds } } });
+  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  await prisma.tenant.deleteMany({ where: { id: { in: tenantIds } } });
   await prisma.$disconnect();
 });
 
