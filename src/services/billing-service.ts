@@ -18,22 +18,16 @@ export function billingIsLive(): boolean {
 }
 
 /**
- * Creates a Stripe Checkout session, or — when Stripe is not configured
- * (the default for a pilot/demo) — activates the plan directly in mock
- * mode so the pricing/upgrade flow is always demonstrable end-to-end
- * (spec §38, §192: never claim real pricing without configured Stripe).
+ * Creates a real Stripe Checkout session for an insurer/enterprise tenant.
+ * A missing billing configuration must never create or activate a local
+ * subscription: paid access is only granted after a verified Stripe webhook.
  */
 export async function startCheckout(tenantId: string, planId: string, successUrl: string, cancelUrl: string) {
   const plan = getPlan(planId);
-  if (!plan) throw new Error("Unknown plan.");
+  if (!plan || plan.id === "enterprise") throw new Error("Unknown or unsupported plan.");
 
   if (!billingIsLive()) {
-    await prisma.subscription.upsert({
-      where: { tenantId },
-      create: { tenantId, plan: planId, status: "ACTIVE" },
-      update: { plan: planId, status: "ACTIVE" },
-    });
-    return { mode: "mock" as const, redirectUrl: successUrl };
+    throw new Error("Online-Abrechnung ist noch nicht eingerichtet. Es wurde kein Abonnement aktiviert.");
   }
 
   const priceId = plan.priceEnvKey ? config[plan.priceEnvKey] : undefined;
@@ -42,9 +36,24 @@ export async function startCheckout(tenantId: string, planId: string, successUrl
   const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, include: { subscription: true } });
   const stripe = getStripe();
 
+  // Stripe idempotency prevents concurrent first-time checkouts from creating
+  // multiple customer records for the same insurer tenant.
   const customerId =
     tenant.subscription?.stripeCustomerId ??
-    (await stripe.customers.create({ name: tenant.name, metadata: { tenantId } })).id;
+    (
+      await stripe.customers.create(
+        { name: tenant.name, metadata: { tenantId } },
+        { idempotencyKey: `claimai-customer-${tenantId}` },
+      )
+    ).id;
+
+  // Persist the customer before creating Checkout. If Checkout fails or the
+  // request is retried, the tenant still reuses the same Stripe customer.
+  await prisma.subscription.upsert({
+    where: { tenantId },
+    create: { tenantId, plan: planId, status: "INCOMPLETE", stripeCustomerId: customerId },
+    update: { stripeCustomerId: customerId },
+  });
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
@@ -53,15 +62,11 @@ export async function startCheckout(tenantId: string, planId: string, successUrl
     success_url: successUrl,
     cancel_url: cancelUrl,
     client_reference_id: tenantId,
+    subscription_data: { metadata: { tenantId, planId } },
   });
 
-  await prisma.subscription.upsert({
-    where: { tenantId },
-    create: { tenantId, plan: planId, status: "INCOMPLETE", stripeCustomerId: customerId },
-    update: { stripeCustomerId: customerId },
-  });
-
-  return { mode: "stripe" as const, redirectUrl: session.url! };
+  if (!session.url) throw new Error("Stripe did not return a Checkout URL.");
+  return { mode: "stripe" as const, redirectUrl: session.url };
 }
 
 export async function createBillingPortalSession(tenantId: string, returnUrl: string): Promise<string> {
@@ -73,25 +78,29 @@ export async function createBillingPortalSession(tenantId: string, returnUrl: st
   return session.url;
 }
 
-/** Verifies the Stripe webhook signature and applies the event idempotently (spec §38, §99, §148). */
+/** Verifies Stripe signatures and applies subscription/invoice changes safely on webhook retries. */
 export async function handleStripeWebhook(rawBody: string, signature: string): Promise<void> {
   if (!config.STRIPE_WEBHOOK_SECRET) throw new Error("Stripe webhook secret not configured.");
   const stripe = getStripe();
   const event = stripe.webhooks.constructEvent(rawBody, signature, config.STRIPE_WEBHOOK_SECRET);
 
-  // Idempotency: Stripe event IDs are unique; skip if we've already recorded this invoice/event.
   switch (event.type) {
     case "customer.subscription.updated":
-    case "customer.subscription.created": {
+    case "customer.subscription.created":
+    case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
       const tenantId = sub.metadata?.tenantId ?? (await findTenantByCustomer(sub.customer as string));
+      const currentPeriodEnd = (sub as unknown as { current_period_end?: number }).current_period_end;
       if (tenantId) {
         await prisma.subscription.updateMany({
           where: { tenantId },
           data: {
-            status: mapStripeStatus(sub.status),
+            status: event.type === "customer.subscription.deleted" ? "CANCELED" : mapStripeStatus(sub.status),
+            ...(event.type !== "customer.subscription.deleted" && getPlan(sub.metadata?.planId ?? "")
+              ? { plan: sub.metadata.planId }
+              : {}),
             stripeSubscriptionId: sub.id,
-            currentPeriodEnd: new Date((sub as unknown as { current_period_end: number }).current_period_end * 1000),
+            currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd * 1000) : null,
           },
         });
       }
@@ -100,20 +109,31 @@ export async function handleStripeWebhook(rawBody: string, signature: string): P
     case "invoice.paid":
     case "invoice.payment_failed": {
       const invoice = event.data.object as Stripe.Invoice;
-      const existing = invoice.id ? await prisma.invoice.findUnique({ where: { stripeInvoiceId: invoice.id } }) : null;
-      if (!existing) {
-        const subscriptionId = (invoice as unknown as { subscription?: string }).subscription;
-        const localSub = subscriptionId
-          ? await prisma.subscription.findFirst({ where: { stripeSubscriptionId: subscriptionId } })
-          : null;
-        if (localSub) {
-          await prisma.invoice.create({
-            data: {
+      const subscriptionId = getInvoiceSubscriptionId(invoice);
+      const localSub = subscriptionId
+        ? await prisma.subscription.findFirst({ where: { stripeSubscriptionId: subscriptionId } })
+        : null;
+
+      if (localSub && invoice.id) {
+        const status = event.type === "invoice.paid" ? "paid" : "payment_failed";
+        const existing = await prisma.invoice.findUnique({ where: { stripeInvoiceId: invoice.id } });
+
+        // A delayed payment_failed delivery must never downgrade an invoice
+        // that Stripe has already confirmed as paid.
+        if (existing?.status !== "paid" || status === "paid") {
+          await prisma.invoice.upsert({
+            where: { stripeInvoiceId: invoice.id },
+            create: {
               subscriptionId: localSub.id,
               stripeInvoiceId: invoice.id,
-              amountCents: invoice.amount_paid || invoice.amount_due,
+              amountCents: event.type === "invoice.paid" ? invoice.amount_paid : invoice.amount_due,
               currency: invoice.currency.toUpperCase(),
-              status: invoice.status ?? "unknown",
+              status,
+            },
+            update: {
+              amountCents: event.type === "invoice.paid" ? invoice.amount_paid : invoice.amount_due,
+              currency: invoice.currency.toUpperCase(),
+              status,
             },
           });
         }
@@ -123,6 +143,18 @@ export async function handleStripeWebhook(rawBody: string, signature: string): P
     default:
       logger.debug("Unhandled Stripe webhook event", { type: event.type });
   }
+}
+
+/** Stripe API versions expose the invoice subscription in legacy or parent details. */
+function getInvoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
+  const value = invoice as unknown as {
+    subscription?: string | { id: string } | null;
+    parent?: { subscription_details?: { subscription?: string | { id: string } | null } | null } | null;
+  };
+  const subscription = value.subscription ?? value.parent?.subscription_details?.subscription;
+  if (typeof subscription === "string") return subscription;
+  if (subscription && typeof subscription.id === "string") return subscription.id;
+  return null;
 }
 
 async function findTenantByCustomer(customerId: string): Promise<string | null> {
@@ -147,7 +179,7 @@ function mapStripeStatus(status: Stripe.Subscription.Status): "TRIALING" | "ACTI
 }
 
 export async function recordUsage(tenantId: string, field: "claimsCreated" | "documentsUploaded" | "aiTokensUsed" | "apiCalls", delta = 1) {
-  const period = new Date().toISOString().slice(0, 7); // YYYY-MM
+  const period = new Date().toISOString().slice(0, 7);
   await prisma.usageRecord.upsert({
     where: { tenantId_period: { tenantId, period } },
     create: { tenantId, period, [field]: delta },
