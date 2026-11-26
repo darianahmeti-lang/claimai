@@ -4,6 +4,7 @@ import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
 import { listWebhooks, createWebhook, WEBHOOK_EVENTS } from "@/services/webhook-service";
+import { WebhookUrlNotAllowedError } from "@/services/webhook-transport";
 import { featureEnabled } from "@/lib/config";
 import { ApiError } from "@/lib/api-error";
 
@@ -18,7 +19,7 @@ export async function GET() {
   }
 }
 
-const schema = z.object({ url: z.string().url(), events: z.array(z.enum(WEBHOOK_EVENTS)).min(1) });
+const schema = z.object({ url: z.string().url().max(2000), events: z.array(z.enum(WEBHOOK_EVENTS)).min(1) });
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,6 +31,7 @@ export async function POST(req: NextRequest) {
     // Signing secret shown once, like an API key.
     return NextResponse.json({ webhook, secret }, { status: 201 });
   } catch (err) {
+    if (err instanceof WebhookUrlNotAllowedError) return toApiResponse(new ApiError(400, "WEBHOOK_URL_NOT_ALLOWED", err.message));
     return toApiResponse(err);
   }
 }

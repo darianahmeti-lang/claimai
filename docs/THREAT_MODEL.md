@@ -66,7 +66,12 @@ review — not a substitute for one. See `docs/privacy/dpia-template.md`.
 
 ### 5. Webhooks (outbound)
 - **SSRF**: `src/security/ssrf-guard.ts` blocks private/loopback/link-local/
-  metadata addresses and resolves DNS itself before connecting.
+  metadata addresses. Delivery (`src/services/webhook-transport.ts`)
+  connects to the address it validated, never resolving the host a second
+  time (DNS rebinding), and never follows redirects. Production requires
+  https. See `docs/WEBHOOKS.md`.
+- **Information disclosure**: payloads carry claim id, number and status
+  only, never personal data; receivers fetch details through the API.
 - **Tampering**: payloads are HMAC-signed with a per-webhook secret;
   receivers should verify the signature and reject stale timestamps
   (replay protection).
