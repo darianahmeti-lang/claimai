@@ -58,11 +58,11 @@ export class S3StorageProvider implements StorageProvider {
     await this.client.send(new DeleteObjectCommand({ Bucket: config.STORAGE_BUCKET, Key: key }));
   }
 
-  async getSignedDownloadUrl(key: string, ttlSeconds: number, filename: string): Promise<string> {
+  async getSignedDownloadUrl(key: string, ttlSeconds: number, filename: string, disposition: "attachment" | "inline" = "attachment"): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: config.STORAGE_BUCKET,
       Key: key,
-      ResponseContentDisposition: `attachment; filename="${filename.replace(/"/g, "")}"`,
+      ResponseContentDisposition: `${disposition}; filename="${filename.replace(/"/g, "")}"`,
     });
     return getSignedUrl(this.client, command, { expiresIn: ttlSeconds });
   }

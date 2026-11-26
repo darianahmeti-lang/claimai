@@ -12,19 +12,30 @@ import { config } from "@/lib/config";
  * (a UUID) is never exposed directly to the client and the original
  * filename is never used to locate the file.
  */
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string; documentId: string }> }) {
+/** Types the browser may show inline. Everything else is always a download. */
+const PREVIEWABLE = new Set(["application/pdf", "image/jpeg", "image/png"]);
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string; documentId: string }> }) {
   try {
     const { id, documentId } = await params;
     const ctx = await requireTenantContext();
     const claim = await getClaimForTenant(ctx.tenant.id, id);
     assertClaimAccessible(ctx, claim);
 
-    const document = await getDownloadableDocument(ctx.tenant.id, claim.id, documentId, ctx.session.userId);
-
+    // ?preview=1 opens PDFs and photos in the browser; the bytes were
+    // type-checked from their content and malware-scanned before release.
+    // Same access rules as a download: tenant, claim, policyholder's own
+    // claim, released by the scanner; the view is audited.
+    const wantsPreview = req.nextUrl.searchParams.get("preview") === "1";
+    const document = await getDownloadableDocument(ctx.tenant.id, claim.id, documentId, ctx.session.userId, {
+      preview: (mimeType) => wantsPreview && PREVIEWABLE.has(mimeType),
+    });
+    const inline = wantsPreview && PREVIEWABLE.has(document.mimeType);
     const signedUrl = await getStorageProvider().getSignedDownloadUrl(
       document.storageKey,
       config.STORAGE_SIGNED_URL_TTL_SECONDS,
       document.sanitizedFilename,
+      inline ? "inline" : "attachment",
     );
 
     if (signedUrl) {
@@ -36,8 +47,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         "Content-Type": document.mimeType,
-        "Content-Disposition": `attachment; filename="${document.sanitizedFilename}"`,
+        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${document.sanitizedFilename}"`,
         "Cache-Control": "private, max-age=0, no-store",
+        "X-Content-Type-Options": "nosniff",
+        // The uploaded bytes never run as part of ClaimAI: no script, no
+        // framing; photos are additionally sandboxed. PDFs keep the browser's
+        // own viewer, which a sandbox would block.
+        "Content-Security-Policy": document.mimeType.startsWith("image/")
+          ? "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
+          : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'none'",
       },
     });
   } catch (err) {

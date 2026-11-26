@@ -50,8 +50,15 @@ function buildCsp(nonce: string): string {
   ].join("; ");
 }
 
-function applySecurityHeaders(res: NextResponse, csp: string) {
-  res.headers.set("Content-Security-Policy", csp);
+/**
+ * Uploaded files served for download or preview. Their route sets a CSP of
+ * its own that fits the file (photos: no script at all, sandboxed); the page
+ * CSP set here would replace it, because middleware headers win.
+ */
+const DOCUMENT_FILE_PATH = /^\/api\/v1\/claims\/[^/]+\/documents\/[^/]+\/download$/;
+
+function applySecurityHeaders(res: NextResponse, csp: string | null) {
+  if (csp) res.headers.set("Content-Security-Policy", csp);
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
@@ -134,7 +141,7 @@ export function middleware(req: NextRequest) {
     });
   }
 
-  return applySecurityHeaders(res, csp);
+  return applySecurityHeaders(res, DOCUMENT_FILE_PATH.test(pathname) ? null : csp);
 }
 
 function origin_allowed(req: NextRequest): boolean {

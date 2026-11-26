@@ -132,3 +132,17 @@ describe("CSRF exemption is limited to inbound provider callbacks", () => {
     expect(res.status).not.toBe(403);
   });
 });
+
+describe("uploaded files keep the CSP their route sets", () => {
+  it("does not put the page CSP on document downloads and previews", () => {
+    const res = run("/api/v1/claims/c1/documents/d1/download");
+    expect(res.headers.get("Content-Security-Policy")).toBeNull();
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(res.headers.get("X-Frame-Options")).toBe("DENY");
+  });
+
+  it("still sets the page CSP everywhere else under /api/v1/claims", () => {
+    expect(run("/api/v1/claims/c1/documents").headers.get("Content-Security-Policy")).toContain("default-src 'self'");
+    expect(run("/api/v1/claims/c1/documents/d1/download/x").headers.get("Content-Security-Policy")).toContain("default-src 'self'");
+  });
+});

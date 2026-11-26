@@ -223,3 +223,56 @@ export async function listTenantMembers(tenantId: string) {
     orderBy: { createdAt: "asc" },
   });
 }
+
+/**
+ * Deactivates or reactivates a person's access to this tenant (offboarding).
+ * The membership is kept for the record; a deactivated person can no longer
+ * open the tenant from their next request on, and their open sessions end
+ * unless they still work for another tenant. Nobody can
+ * deactivate themselves, and the last active admin stays.
+ */
+export async function setMemberActive(tenantId: string, actorUserId: string, targetUserId: string, active: boolean) {
+  const current = await prisma.membership.findUnique({ where: { userId_tenantId: { userId: targetUserId, tenantId } } });
+  if (!current) throw new RoleChangeRefusedError("Diese Person ist nicht Mitglied dieses Mandanten.");
+  if (targetUserId === actorUserId) throw new RoleChangeRefusedError("Sie können Ihren eigenen Zugang nicht deaktivieren.");
+  if (!active && current.role === "TENANT_ADMIN" && current.status === "ACTIVE") {
+    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
+    if (admins <= 1) throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");
+  }
+  if (active && current.status !== "DISABLED") return current;
+  // An invitation that was cancelled before it was accepted is not turned
+  // into access: the person has to be invited (and accept) again.
+  if (active && current.invitedAt && !current.acceptedAt) {
+    throw new RoleChangeRefusedError("Diese Einladung wurde nie angenommen. Bitte laden Sie die Person erneut ein.");
+  }
+  if (!active && current.status === "DISABLED") return current;
+
+  const updated = await prisma.membership.update({
+    where: { id: current.id },
+    data: active
+      ? { status: "ACTIVE" }
+      : // An open invitation dies with the deactivation.
+        { status: "DISABLED", inviteTokenHash: null, inviteExpiresAt: null },
+  });
+  if (!active) {
+    // Access to this tenant ends with the membership (checked on every
+    // request). Sessions are not tenant-bound, so they are only ended when
+    // the person has no other active tenant: one insurer must not log a
+    // person out of another insurer's workspace.
+    const otherTenants = await prisma.membership.count({
+      where: { userId: targetUserId, status: "ACTIVE", tenantId: { not: tenantId } },
+    });
+    if (otherTenants === 0) {
+      await prisma.session.updateMany({ where: { userId: targetUserId, revokedAt: null }, data: { revokedAt: new Date() } });
+    }
+  }
+  await recordAuditLog({
+    tenantId,
+    actorUserId,
+    action: active ? "USER_REACTIVATED" : "USER_DEACTIVATED",
+    targetType: "User",
+    targetId: targetUserId,
+    metadata: { role: current.role, previousStatus: current.status },
+  });
+  return updated;
+}

@@ -29,7 +29,8 @@ export type LimiterName =
   | "api-default"
   | "admin-api"
   | "contact-form"
-  | "mfa-user";
+  | "mfa-user"
+  | "claimant-reply";
 
 const LIMITER_SPECS: Record<LimiterName, { points: number; durationSeconds: number }> = {
   login: { points: config.RATE_LIMIT_LOGIN_MAX, durationSeconds: config.RATE_LIMIT_LOGIN_WINDOW_SECONDS },
@@ -43,6 +44,8 @@ const LIMITER_SPECS: Record<LimiterName, { points: number; durationSeconds: numb
   // Per account, whatever the IP: bounds guessing a second-factor code even
   // for an attacker who already has the password and rotates addresses.
   "mfa-user": { points: 10, durationSeconds: 900 },
+  // Answers via a claimant link (per link and IP).
+  "claimant-reply": { points: 20, durationSeconds: 3600 },
 };
 
 const limiters = new Map<LimiterName, RateLimiterRedis | RateLimiterMemory>();

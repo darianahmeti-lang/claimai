@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { closeAllQueues } from "@/jobs/queue";
 import { apiKeyContext } from "@/server/api-key-auth";
-import { createApiKey, revokeApiKey } from "@/services/api-key-service";
+import { createApiKey, revokeApiKey, ApiKeyLifetimeError } from "@/services/api-key-service";
 import { UnauthorizedError } from "@/server/tenant-context";
 
 /**
@@ -73,5 +73,33 @@ describe("API key authentication (integration)", () => {
     expect(await revokeApiKey(tenantId, adminId, key.id)).toBe(false);
     await expect(apiKeyContext(req(`Bearer ${rawKey}`))).rejects.toBeInstanceOf(UnauthorizedError);
     expect(await prisma.auditLog.count({ where: { tenantId, action: "API_KEY_REVOKED" } })).toBe(1);
+  });
+
+  it("gives every new key an expiry within the allowed lifetimes, and refuses others", async () => {
+    const before = Date.now();
+    const { expiresAt } = await createApiKey(tenantId, adminId, "Kurzlebig", 30);
+    expect(expiresAt.getTime() - before).toBeGreaterThanOrEqual(30 * 86_400_000 - 1000);
+    expect(expiresAt.getTime() - before).toBeLessThanOrEqual(30 * 86_400_000 + 1000);
+    await expect(createApiKey(tenantId, adminId, "Ewig", 10_000)).rejects.toBeInstanceOf(ApiKeyLifetimeError);
+    await expect(createApiKey(tenantId, adminId, "Null", 0)).rejects.toBeInstanceOf(ApiKeyLifetimeError);
+  });
+
+  it("refuses an expired key", async () => {
+    const { rawKey: shortKey, id } = await createApiKey(tenantId, adminId, "Abgelaufen", 30);
+    expect((await apiKeyContext(req(`Bearer ${shortKey}`)))?.apiKey.id).toBe(id);
+    await prisma.apiKey.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await expect(apiKeyContext(req(`Bearer ${shortKey}`))).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it("cannot revoke another tenant's key", async () => {
+    const other = await prisma.tenant.create({ data: { name: `Key other ${suffix}`, slug: `key-int-other-${suffix}` } });
+    try {
+      const { id, rawKey: foreignKey } = await createApiKey(other.id, adminId, "Fremd", 90);
+      expect(await revokeApiKey(tenantId, adminId, id)).toBe(false);
+      expect((await apiKeyContext(req(`Bearer ${foreignKey}`)))?.tenant.id).toBe(other.id);
+    } finally {
+      await prisma.auditLog.deleteMany({ where: { tenantId: other.id } });
+      await prisma.tenant.delete({ where: { id: other.id } });
+    }
   });
 });
