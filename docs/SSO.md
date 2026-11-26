@@ -75,7 +75,10 @@ so a tenant admin must not be able to claim one.
   `SESSION_SECRET`. Rotating it makes stored client secrets unreadable; enter
   them again afterwards.
 - ClaimAI's own TOTP is not asked for on an SSO login; the provider enforces
-  its own MFA. Sessions record `mfaVerified: false` accordingly.
+  its own MFA. Sessions record `mfaVerified: false` and `authMethod: "sso"`,
+  and an SSO session meets ClaimAI's MFA requirement (admins, or a tenant
+  that requires it for everyone). Make sure the customer's provider really
+  requires a second factor for these users — ClaimAI cannot see that.
 - **Deprovisioning:** disabling a person at the provider stops new logins.
   An open ClaimAI session stays valid until it expires (`SESSION_TTL_HOURS`,
   12 h by default). There is no single logout and no SCIM. To cut access at

@@ -12,6 +12,7 @@ const {
   ClaimTransitionRequiresActionError,
 } = await import("@/domain/claim-workflow");
 const { SettlementValidationError } = await import("@/domain/settlement");
+const { MfaRequiredError } = await import("@/server/mfa-policy");
 
 /**
  * Expected domain errors used to fall through to the generic handler and
@@ -115,6 +116,23 @@ describe("authentication and authorisation", () => {
     );
     expect(r.message).toBe("Die Genehmigung ist Managern vorbehalten.");
     expect(r.raw).not.toContain("TENANT_ADMIN");
+  });
+});
+
+describe("second factor", () => {
+  it("sends an account without MFA to set it up, saying why", async () => {
+    const r = await render(new MfaRequiredError(true, "ADMIN"));
+    expect(r.status).toBe(403);
+    expect(r.code).toBe("MFA_SETUP_REQUIRED");
+    expect(r.message).toContain("Administratoren");
+    expect(r.message).toContain("/mfa/einrichten");
+  });
+
+  it("asks an account that has MFA to sign in again with the code", async () => {
+    const r = await render(new MfaRequiredError(false, "TENANT_POLICY"));
+    expect(r.status).toBe(403);
+    expect(r.code).toBe("MFA_REQUIRED");
+    expect(r.message).toContain("Mandant");
   });
 });
 

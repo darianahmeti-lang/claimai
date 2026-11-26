@@ -7,6 +7,7 @@ import { ACTIVE_TENANT_COOKIE } from "@/server/tenant-context";
 import { AppSidebar } from "@/components/app-shell/sidebar";
 import { TopBar } from "@/components/app-shell/topbar";
 import { isProduction } from "@/lib/config";
+import { MFA_SETUP_PATH, mfaRequirement, sessionMeetsMfa } from "@/server/mfa-policy";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await getCurrentSession();
@@ -23,6 +24,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </main>
     );
+  }
+
+  // The API refuses these sessions too (requireTenantContext); here the
+  // person is sent where they can fix it instead of seeing errors.
+  if (mfaRequirement({ globalRole: session.user.globalRole, memberships }) && !sessionMeetsMfa(session)) {
+    redirect(session.user.mfaEnabled ? "/login?mfa=required" : MFA_SETUP_PATH);
   }
 
   const jar = await cookies();

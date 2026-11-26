@@ -11,6 +11,7 @@ import {
   isReopenTransition,
 } from "@/domain/claim-workflow";
 import { SettlementValidationError } from "@/domain/settlement";
+import { MfaRequiredError } from "@/server/mfa-policy";
 import { CLAIM_STATUS_LABEL } from "@/domain/claim-status-label";
 import { logger } from "@/lib/logger";
 import crypto from "node:crypto";
@@ -72,6 +73,16 @@ export function toApiResponse(err: unknown, reqId: string = requestId()): NextRe
 
   if (err instanceof UnauthorizedError) {
     return NextResponse.json(body("UNAUTHORIZED", "Bitte melden Sie sich an.", reqId), { status: 401 });
+  }
+
+  if (err instanceof MfaRequiredError) {
+    const why =
+      err.reason === "ADMIN"
+        ? "Für Administratoren ist die Zwei-Faktor-Authentifizierung Pflicht."
+        : "Ihr Mandant verlangt die Zwei-Faktor-Authentifizierung.";
+    return err.setup
+      ? NextResponse.json(body("MFA_SETUP_REQUIRED", `${why} Bitte richten Sie sie unter /mfa/einrichten ein.`, reqId), { status: 403 })
+      : NextResponse.json(body("MFA_REQUIRED", `${why} Bitte melden Sie sich erneut mit Ihrem Code an.`, reqId), { status: 403 });
   }
 
   // Before ForbiddenError: a status the role may not set gets a message

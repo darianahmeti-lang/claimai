@@ -50,6 +50,9 @@ model Tenant {
   aiDataRetentionMode   String       @default("no_training")
 
   featureFlags          Json         @default("{}")
+  /// Every member must use a second factor (TOTP, or SSO). Admins need one
+  /// in production regardless — see src/server/mfa-policy.ts.
+  requireMfa            Boolean      @default(false)
 
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
@@ -179,6 +182,9 @@ model Session {
   expiresAt    DateTime
   revokedAt    DateTime?
   mfaVerified  Boolean   @default(false)
+  /// "password" or "sso". An SSO session meets an MFA requirement: the
+  /// customer's identity provider enforces its own second factor.
+  authMethod   String    @default("password")
 
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

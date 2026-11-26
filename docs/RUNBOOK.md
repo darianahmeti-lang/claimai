@@ -55,6 +55,22 @@
   (`revokeAllSessionsForUser`), force a password reset, and record a
   `SecurityIncident` via the Super Admin panel (`/admin/incidents`).
 
+### Lost authenticator (MFA)
+
+1. The person signs in with one of the recovery codes they were shown when
+   they set MFA up. Each code works once, on the same screen as the
+   authenticator code.
+2. Without recovery codes there is no self-service reset, and no reset in
+   the UI. Verify the person's identity out of band, the way your support
+   process requires, then clear their second factor directly in the database:
+   `UPDATE "User" SET "mfaEnabled" = false, "mfaSecretEncrypted" = NULL,
+   "mfaRecoveryCodesHashed" = '{}' WHERE email = '…';`
+   and revoke their sessions (`UPDATE "Session" SET "revokedAt" = now() WHERE
+   "userId" = …`).
+3. If MFA is required for the account, the next login sends them straight to
+   `/mfa/einrichten` to enrol a new authenticator.
+4. Record who approved the reset, and why, in your change log.
+
 ## Key rotation
 
 - **SESSION_SECRET / CSRF_SECRET**: rotating invalidates all active

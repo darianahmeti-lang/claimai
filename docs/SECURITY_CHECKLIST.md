@@ -43,7 +43,12 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
 - [ ] AI usage quotas configured appropriately for expected volume
 
 ## Auth & access
-- [ ] MFA enabled on the Super Admin account and all Tenant Admin accounts
+- [ ] MFA set up on the Super Admin account and on every Tenant Admin account.
+      Enforced in production (`ADMIN_MFA_REQUIRED` unset or `true`; the server
+      refuses to start with `false`): an admin without MFA is sent to
+      `/mfa/einrichten` and the API answers 403 until it is set up
+- [ ] Each customer asked whether all their users must use MFA (Einstellungen →
+      Anmeldung), or whether their SSO covers it
 - [ ] Password policy reviewed (`src/security/password.ts`)
 - [ ] Rate limits reviewed for expected production traffic
       (`RATE_LIMIT_*` env vars)

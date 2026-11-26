@@ -31,8 +31,15 @@ export async function GET(req: NextRequest) {
     );
 
     // ClaimAI's own second factor is not part of this login; the provider
-    // enforces its own. The session records that honestly.
-    const payload = await createSession({ userId, ip, userAgent: req.headers.get("user-agent"), mfaVerified: false });
+    // enforces its own. The session records that honestly — and its
+    // authMethod lets an MFA requirement count the provider's factor.
+    const payload = await createSession({
+      userId,
+      ip,
+      userAgent: req.headers.get("user-agent"),
+      mfaVerified: false,
+      authMethod: "sso",
+    });
     const res = NextResponse.redirect(new URL("/app/dashboard", config.APP_URL));
     setSessionCookie(res, payload);
     // Land in the tenant whose provider vouched for the user.

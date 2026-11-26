@@ -1,11 +1,15 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentSession } from "@/security/session";
+import { MFA_SETUP_PATH, mfaRequirement, sessionMeetsMfa } from "@/server/mfa-policy";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await getCurrentSession();
   if (!session) redirect("/login");
   if (session.user.globalRole !== "SUPER_ADMIN") redirect("/app/dashboard");
+  if (mfaRequirement({ globalRole: session.user.globalRole, memberships: [] }) && !sessionMeetsMfa(session)) {
+    redirect(session.user.mfaEnabled ? "/login?mfa=required" : MFA_SETUP_PATH);
+  }
 
   return (
     <div className="flex min-h-screen bg-slate-50">
