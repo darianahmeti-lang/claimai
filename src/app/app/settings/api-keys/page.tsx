@@ -19,7 +19,14 @@ export default function ApiKeysPage() {
   async function load() {
     const res = await fetch("/api/v1/tenant/api-keys");
     const j = await res.json();
-    setKeys(j.keys ?? []);
+    // Expiry state is computed once per load, not during render.
+    const now = Date.now();
+    setKeys(
+      (j.keys ?? []).map((k: any) => {
+        const left = k.expiresAt ? new Date(k.expiresAt).getTime() - now : null;
+        return { ...k, expired: left !== null && left <= 0, expiresSoon: left !== null && left > 0 && left < 14 * 86_400_000 };
+      }),
+    );
   }
   useEffect(() => { load(); }, []);
 
@@ -86,10 +93,10 @@ export default function ApiKeysPage() {
               <span className="text-xs text-slate-400">
                 {k.revokedAt
                   ? "Widerrufen"
-                  : k.expiresAt && new Date(k.expiresAt) < new Date()
+                  : k.expired
                     ? `Abgelaufen am ${formatDate(k.expiresAt)}`
                     : `${k.lastUsedAt ? `Zuletzt: ${formatDate(k.lastUsedAt)}` : "Nie verwendet"}${k.expiresAt ? ` · gültig bis ${formatDate(k.expiresAt)}` : " · ohne Ablaufdatum – bitte ersetzen"}`}
-                {!k.revokedAt && k.expiresAt && new Date(k.expiresAt) > new Date() && new Date(k.expiresAt).getTime() - Date.now() < 14 * 86_400_000 && (
+                {!k.revokedAt && k.expiresSoon && (
                   <Badge variant="warning" className="ml-2">läuft bald ab</Badge>
                 )}
               </span>

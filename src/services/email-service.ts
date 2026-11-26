@@ -65,10 +65,11 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
     await prisma.emailEvent.update({ where: { id: event.id }, data: { status: "SENT", sentAt: new Date() } });
     // The link token now exists only in the claimant's mailbox.
     const requestId = claimantRequestIdOf(event.idempotencyKey);
-    if (requestId) await prisma.claimantRequest.update({ where: { id: requestId }, data: { sealedToken: null } });
+    if (requestId && event.tenantId) await prisma.claimantRequest.updateMany({ where: { id: requestId, tenantId: event.tenantId }, data: { sealedToken: null } });
     // emailStatus on the claim tracks the insurer's new-claim notification only.
-    if (event.claimId && event.template === "claim-notification") {
-      await prisma.claim.update({ where: { id: event.claimId }, data: { emailStatus: "SENT" } });
+    if (event.claimId && event.tenantId && event.template === "claim-notification") {
+      // updateMany: tenant-scoped, and a claim deleted meanwhile is no error.
+      await prisma.claim.updateMany({ where: { id: event.claimId, tenantId: event.tenantId }, data: { emailStatus: "SENT" } });
     }
     await recordAuditLog({
       tenantId: event.tenantId,
@@ -99,8 +100,9 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
     // Claim is never lost because email failed (spec §185) — only the
     // notification status reflects the failure. The BullMQ job itself will
     // retry with exponential backoff; final exhaustion marks the claim.
-    if (event.claimId && event.template === "claim-notification") {
-      await prisma.claim.update({ where: { id: event.claimId }, data: { emailStatus: "FAILED" } });
+    if (event.claimId && event.tenantId && event.template === "claim-notification") {
+      // updateMany: tenant-scoped, and a claim deleted meanwhile is no error.
+      await prisma.claim.updateMany({ where: { id: event.claimId, tenantId: event.tenantId }, data: { emailStatus: "FAILED" } });
     }
     throw err; // let BullMQ retry
   }
