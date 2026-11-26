@@ -15,6 +15,8 @@ import {
   markClaimPaid,
 } from "@/services/claim-service";
 import { recordAuditLog } from "@/services/audit-service";
+import { recordClaimAccessDenied, type ClaimRequestContext } from "@/server/access-denied-audit";
+import { clientIpFromHeaders } from "@/security/rate-limit";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -50,12 +52,17 @@ const patchSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  // Set once the caller is known, so a refusal from here on can be written
+  // to the audit log with who tried what on which claim.
+  let attempt: ClaimRequestContext | null = null;
   try {
     const { id } = await params;
     const ctx = await requireTenantContext();
+    attempt = { tenantId: ctx.tenant.id, actorUserId: ctx.session.userId, claimId: id, ip: clientIpFromHeaders(req.headers) };
     requireRole(ctx, ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"]);
 
     const input = await parseJsonBody(req, patchSchema);
+    attempt.attemptedAction = input.action;
 
     if (input.action === "REOPEN") {
       // Role and reason are enforced inside the service, so any other
@@ -111,6 +118,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
     throw new ApiError(400, "UNKNOWN_ACTION", "Unbekannte Aktion.");
   } catch (err) {
+    if (attempt) await recordClaimAccessDenied(attempt, err);
     return toApiResponse(err);
   }
 }

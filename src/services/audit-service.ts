@@ -60,6 +60,10 @@ export const AUDIT_ACTIONS = [
   "RULE_UPDATED",
   "IMPERSONATION_STARTED",
   "IMPERSONATION_ENDED",
+  // A request refused for lack of permission, or because its target belongs
+  // to another tenant. Always recorded with result FAILURE; the attempted
+  // action is in `metadata.attemptedAction`.
+  "ACCESS_DENIED",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
