@@ -123,6 +123,7 @@ describe("Security hardening (integration)", () => {
       expect(view.assignedAgent).toBeNull();
       expect(json).not.toContain("reserveAmountCents");
       expect(json).not.toContain(`hard-b-admin-${suffix}`);
+      expect(view.documents.every((d) => typeof d.sanitizedFilename === "string")).toBe(true);
       expect(view.statusHistory.every((h) => !("reason" in h) && !("changedBy" in h))).toBe(true);
     });
   });
@@ -130,6 +131,13 @@ describe("Security hardening (integration)", () => {
   describe("S8: role changes", () => {
     it("refuses to demote the last active admin, including oneself", async () => {
       await expect(changeUserRole(a.tenantId, a.adminId, a.adminId, "MANAGER")).rejects.toBeInstanceOf(RoleChangeRefusedError);
+    });
+
+    it("still lets an invited admin be changed while one admin is active", async () => {
+      const invited = await prisma.user.create({ data: { email: `hard-invited-${suffix}@example.invalid`, passwordHash: "unused" } });
+      users.push(invited.id);
+      await prisma.membership.create({ data: { userId: invited.id, tenantId: a.tenantId, role: "TENANT_ADMIN", status: "INVITED" } });
+      await expect(changeUserRole(a.tenantId, a.adminId, invited.id, "MANAGER")).resolves.toMatchObject({ role: "MANAGER" });
     });
 
     it("refuses to turn a policyholder login into a staff account", async () => {
