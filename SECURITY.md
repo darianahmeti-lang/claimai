@@ -57,7 +57,7 @@ here rather than hidden:
 
 ## Dependency & supply chain
 
-- `npm audit` runs in CI (informational; see `.github/workflows/ci.yml`).
+- `npm audit --audit-level=high` is a blocking CI gate; high and critical dependency advisories fail the pipeline (see `.github/workflows/ci.yml`).
 - Gitleaks runs on every PR to catch committed secrets.
 - Dependencies are pinned via `package-lock.json`; review `npm audit`
   output before upgrading anything touching auth, crypto, or file

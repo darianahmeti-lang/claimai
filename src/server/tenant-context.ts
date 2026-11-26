@@ -14,7 +14,16 @@ export class UnauthorizedError extends Error {
 
 export class ForbiddenError extends Error {
   code = "FORBIDDEN" as const;
-  constructor(message = "You do not have permission to perform this action") {
+  /**
+   * `message` is internal: it is logged, never sent to the browser, so it
+   * may name roles or say a record belongs to another tenant.
+   * `publicMessage` is the German sentence the user is shown; without one
+   * the API answers with a generic refusal (src/lib/api-error.ts).
+   */
+  constructor(
+    message = "You do not have permission to perform this action",
+    public readonly publicMessage?: string,
+  ) {
     super(message);
   }
 }
@@ -46,13 +55,15 @@ export async function requireTenantContext(): Promise<TenantContext> {
     orderBy: { createdAt: "asc" },
   });
 
-  if (memberships.length === 0) throw new ForbiddenError("No active tenant membership.");
+  if (memberships.length === 0) {
+    throw new ForbiddenError("No active tenant membership.", "Ihr Konto ist keinem aktiven Mandanten zugeordnet.");
+  }
 
   const active =
     memberships.find((m) => Boolean(requestedTenantId) && m.tenantId === requestedTenantId) ?? memberships[0];
 
   if (active.tenant.status !== "ACTIVE") {
-    throw new ForbiddenError("This tenant account is suspended.");
+    throw new ForbiddenError("This tenant account is suspended.", "Dieser Mandant ist gesperrt. Bitte wenden Sie sich an den Support.");
   }
 
   const { tenant, ...membership } = active;

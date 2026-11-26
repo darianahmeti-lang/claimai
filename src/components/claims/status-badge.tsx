@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import type { ClaimStatus, ClaimPriority } from "@prisma/client";
+import { CLAIM_STATUS_LABEL } from "@/domain/claim-status-label";
 
 const STATUS_VARIANT: Record<ClaimStatus, "default" | "success" | "warning" | "destructive" | "info" | "outline"> = {
   DRAFT: "outline",
@@ -17,21 +18,8 @@ const STATUS_VARIANT: Record<ClaimStatus, "default" | "success" | "warning" | "d
   ARCHIVED: "outline",
 };
 
-const STATUS_LABEL: Record<ClaimStatus, string> = {
-  DRAFT: "Entwurf",
-  SUBMITTED: "Eingereicht",
-  RECEIVED: "Eingegangen",
-  PROCESSING: "In Bearbeitung",
-  AI_REVIEW: "AI-Prüfung",
-  NEEDS_INFORMATION: "Info benötigt",
-  MANUAL_REVIEW: "Manuelle Prüfung",
-  APPROVED: "Genehmigt",
-  SETTLEMENT: "In Regulierung",
-  PAID: "Bezahlt",
-  REJECTED: "Abgelehnt",
-  CLOSED: "Abgeschlossen",
-  ARCHIVED: "Archiviert",
-};
+// One source for the German status names, shared with API error messages.
+const STATUS_LABEL = CLAIM_STATUS_LABEL;
 
 export function ClaimStatusBadge({ status }: { status: ClaimStatus }) {
   return <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>;
