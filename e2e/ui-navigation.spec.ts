@@ -197,3 +197,49 @@ test("a skip link leads past the navigation", async ({ page, baseURL }) => {
   await skip.press("Enter");
   await expect(page.locator("main#inhalt")).toBeFocused();
 });
+
+test("a claim that does not exist is answered with a real 404", async ({ page, baseURL }) => {
+  await signIn(page, baseURL, manager);
+  const res = await page.goto(`/app/claims/${crypto.randomUUID()}`);
+  expect(res!.status()).toBe(404);
+});
+
+test("a page past the end says so, instead of 'no matches'", async ({ page, baseURL }) => {
+  await signIn(page, baseURL, manager);
+  await page.goto(`/app/claims?search=E2E-UI-${suffix}&page=5`);
+  await expect(page.getByText("Diese Seite gibt es nicht (insgesamt 2 Seiten).")).toBeVisible();
+  await expect(page.getByText("Keine Fälle für diese Filter.")).toHaveCount(0);
+});
+
+test("search finds a policyholder by first and last name", async ({ page, baseURL }) => {
+  await signIn(page, baseURL, manager);
+  await page.goto("/app/claims?search=Petra%20Paging");
+  await expect(page.getByText("27 Fälle · Seite 1 von 2")).toBeVisible();
+});
+
+test("'only open' hides done claims, and a type used only via the API can be filtered", async ({ page, baseURL }) => {
+  const extra = await prisma.claim.create({
+    data: {
+      tenantId,
+      customerId: (await prisma.customer.findFirstOrThrow({ where: { tenantId } })).id,
+      claimNumber: `E2E-UI-${suffix}-PAID`,
+      claimType: "Wasserschaden",
+      incidentDate: new Date("2026-08-01"),
+      description: "Synthetischer, bereits bezahlter Fall.",
+      status: "PAID",
+    },
+  });
+  try {
+    await signIn(page, baseURL, manager);
+    await page.goto("/app/claims?open=1");
+    await expect(page.getByText("27 Fälle · Seite 1 von 2")).toBeVisible();
+    await page.goto("/app/claims");
+    await expect(page.getByText("28 Fälle · Seite 1 von 2")).toBeVisible();
+    await page.getByLabel("Schadentyp").selectOption("Wasserschaden");
+    await page.getByRole("button", { name: "Filtern" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(page.getByText(`E2E-UI-${suffix}-PAID`)).toBeVisible();
+  } finally {
+    await prisma.claim.delete({ where: { id: extra.id } });
+  }
+});

@@ -1,4 +1,8 @@
-/** Shown inside the app layout while a page's server data loads. */
+/**
+ * Shown while the dashboard's figures load. Only here: a loading boundary
+ * starts streaming with status 200, and pages that answer "not found"
+ * (a claim of another tenant, an unknown id) must still send a real 404.
+ */
 export default function AppLoading() {
   return (
     <div role="status" aria-live="polite" className="space-y-4">

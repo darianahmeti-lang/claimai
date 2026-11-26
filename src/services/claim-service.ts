@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { TERMINAL_CLAIM_STATUSES } from "@/domain/claim-status-label";
 import { nextClaimNumber } from "@/domain/claim-number";
 import {
   assertValidTransition,
@@ -22,7 +23,7 @@ import { assertProductionDataAllowed } from "@/security/production-gate";
 import { checkPolicyCoverage } from "@/domain/policy-coverage";
 import { assertReserveAllowed, assertApprovedAmountAllowed, assertPayable, netPayableCents } from "@/domain/settlement";
 
-import type { CreateClaimInput } from "@/domain/claim-input";
+import { CLAIM_TYPES, type CreateClaimInput } from "@/domain/claim-input";
 export { createClaimSchema } from "@/domain/claim-input";
 export type { CreateClaimInput } from "@/domain/claim-input";
 
@@ -473,6 +474,8 @@ export interface ListClaimsFilters {
   claimType?: string;
   priority?: string;
   assignedUserId?: string;
+  /** Only claims that still need handling (not closed, archived, rejected or paid). */
+  openOnly?: boolean;
   search?: string;
   page?: number;
   pageSize?: number;
@@ -493,18 +496,31 @@ export async function listClaims(tenantId: string, filters: ListClaimsFilters) {
     tenantId,
     deletedAt: null,
     ...(filters.restrictToCustomerUserId ? { customer: { userId: filters.restrictToCustomerUserId } } : {}),
-    ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.status
+      ? { status: filters.status }
+      : filters.openOnly
+        ? { status: { notIn: [...TERMINAL_CLAIM_STATUSES] } }
+        : {}),
     ...(filters.claimType ? { claimType: filters.claimType } : {}),
     ...(filters.priority ? { priority: filters.priority as never } : {}),
     ...(filters.assignedUserId ? { assignedUserId: filters.assignedUserId } : {}),
-    ...(filters.search
+    // Every word must match one of the fields, so "Petra Muster" finds
+    // first name plus last name.
+    ...(filters.search?.trim()
       ? {
-          OR: [
-            { claimNumber: { contains: filters.search, mode: "insensitive" } },
-            { policyNumber: { contains: filters.search, mode: "insensitive" } },
-            { customer: { email: { contains: filters.search, mode: "insensitive" } } },
-            { customer: { lastName: { contains: filters.search, mode: "insensitive" } } },
-          ],
+          AND: filters.search
+            .trim()
+            .split(/\s+/)
+            .slice(0, 5)
+            .map((term) => ({
+              OR: [
+                { claimNumber: { contains: term, mode: "insensitive" as const } },
+                { policyNumber: { contains: term, mode: "insensitive" as const } },
+                { customer: { email: { contains: term, mode: "insensitive" as const } } },
+                { customer: { firstName: { contains: term, mode: "insensitive" as const } } },
+                { customer: { lastName: { contains: term, mode: "insensitive" as const } } },
+              ],
+            })),
         }
       : {}),
   };
@@ -521,6 +537,17 @@ export async function listClaims(tenantId: string, filters: ListClaimsFilters) {
   ]);
 
   return { items, total, page, pageSize };
+}
+
+/**
+ * Claim types for the list filter: the standard ones, then any other type
+ * this tenant's claims carry (claims from the API may use their own), so
+ * every type the dashboard counts can also be filtered.
+ */
+export async function listClaimTypes(tenantId: string): Promise<string[]> {
+  const rows = await prisma.claim.groupBy({ by: ["claimType"], where: { tenantId, deletedAt: null } });
+  const extra = rows.map((r) => r.claimType).filter((t) => !(CLAIM_TYPES as readonly string[]).includes(t)).sort((a, b) => a.localeCompare(b, "de-CH"));
+  return [...CLAIM_TYPES, ...extra];
 }
 
 export async function getClaimForTenant(tenantId: string, claimId: string) {

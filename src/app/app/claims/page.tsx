@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireTenantContext } from "@/server/tenant-context";
-import { listClaims } from "@/services/claim-service";
+import { listClaims, listClaimTypes } from "@/services/claim-service";
 import { ClaimStatusBadge, PriorityBadge, STATUS_LABEL } from "@/components/claims/status-badge";
 import { formatChf, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,8 +24,11 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
   const canCreate = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"].includes(ctx.membership.role);
   const status = pick(Object.values(ClaimStatus), params.status);
   const priority = isCustomer ? undefined : pick(Object.values(ClaimPriority), params.priority);
-  const claimType = pick(CLAIM_TYPES, params.claimType);
+  // Policyholders only get the standard types: the tenant's other types would describe other people's claims.
+  const claimTypes = isCustomer ? [...CLAIM_TYPES] : await listClaimTypes(ctx.tenant.id);
+  const claimType = pick(claimTypes, params.claimType);
   const mine = !isCustomer && params.mine === "1";
+  const openOnly = params.open === "1";
   const search = params.search?.trim() || undefined;
   const requestedPage = Math.max(Number.parseInt(params.page ?? "1", 10) || 1, 1);
 
@@ -37,6 +40,7 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
     priority,
     claimType,
     assignedUserId: mine ? ctx.session.userId : undefined,
+    openOnly,
     search,
     page: requestedPage,
     pageSize: PAGE_SIZE,
@@ -44,7 +48,8 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
 
   const claims = result.items;
   const pages = Math.max(Math.ceil(result.total / result.pageSize), 1);
-  const filtered = Boolean(status || priority || claimType || mine || search);
+  const filtered = Boolean(status || priority || claimType || mine || openOnly || search);
+  const outOfRange = result.total > 0 && claims.length === 0;
 
   const hrefFor = (page: number) => {
     const q = new URLSearchParams();
@@ -53,6 +58,7 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
     if (priority) q.set("priority", priority);
     if (claimType) q.set("claimType", claimType);
     if (mine) q.set("mine", "1");
+    if (openOnly) q.set("open", "1");
     if (page > 1) q.set("page", String(page));
     const s = q.toString();
     return s ? `/app/claims?${s}` : "/app/claims";
@@ -94,7 +100,7 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
           <label htmlFor="f-type" className="sr-only">Schadentyp</label>
           <select id="f-type" name="claimType" defaultValue={claimType ?? ""} className={control}>
             <option value="">Alle Schadentypen</option>
-            {CLAIM_TYPES.map((t) => (
+            {claimTypes.map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
           </select>
@@ -116,6 +122,10 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
             </label>
           </>
         )}
+        <label className={`${control} flex items-center gap-2 px-3`}>
+          <input type="checkbox" name="open" value="1" defaultChecked={openOnly} />
+          Nur offene
+        </label>
         <button className={`${control} px-3 font-medium hover:bg-slate-50`}>Filtern</button>
         {filtered && (
           <Link href="/app/claims" className="h-9 px-2 text-sm leading-9 text-slate-600 underline hover:text-slate-900">
@@ -126,18 +136,18 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
 
       {claims.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center text-slate-600">
-          {filtered ? (
+          {outOfRange ? (
+            <>
+              <p>Diese Seite gibt es nicht (insgesamt {pages} {pages === 1 ? "Seite" : "Seiten"}).</p>
+              <Link href={hrefFor(1)} className="mt-2 inline-block text-sm underline">Zur ersten Seite</Link>
+            </>
+          ) : filtered ? (
             <>
               <p>Keine Fälle für diese Filter.</p>
               <Link href="/app/claims" className="mt-2 inline-block text-sm underline">Alle Fälle anzeigen</Link>
             </>
-          ) : result.total === 0 ? (
-            <p>Noch keine Schadenfälle.</p>
           ) : (
-            <>
-              <p>Diese Seite gibt es nicht.</p>
-              <Link href={hrefFor(1)} className="mt-2 inline-block text-sm underline">Zur ersten Seite</Link>
-            </>
+            <p>Noch keine Schadenfälle.</p>
           )}
         </div>
       ) : (
@@ -185,12 +195,12 @@ export default async function ClaimsListPage({ searchParams }: { searchParams: P
       <nav aria-label="Seiten" className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
         <p>
           {result.total} {result.total === 1 ? "Fall" : "Fälle"}
-          {pages > 1 && ` · Seite ${Math.min(result.page, pages)} von ${pages}`}
+          {pages > 1 && !outOfRange && ` · Seite ${result.page} von ${pages}`}
         </p>
         {pages > 1 && (
           <div className="flex gap-2">
-            {result.page > 1 ? (
-              <Link href={hrefFor(Math.min(result.page - 1, pages))} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50" rel="prev">
+            {result.page > 1 && !outOfRange ? (
+              <Link href={hrefFor(result.page - 1)} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 hover:bg-slate-50" rel="prev">
                 Zurück
               </Link>
             ) : (

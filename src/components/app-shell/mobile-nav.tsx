@@ -23,6 +23,17 @@ export function MobileNav({ role, tenantName }: { role: Role; tenantName: string
     if (!open && d.open) d.close();
   }, [open]);
 
+  // Wider than md the sidebar is shown and this wrapper hidden; an open modal
+  // would stay invisible yet keep the page inert, so it closes instead.
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 768px)");
+    const onChange = () => {
+      if (wide.matches) dialog.current?.close();
+    };
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
+  }, []);
+
   return (
     <div className="md:hidden">
       <button
@@ -44,11 +55,12 @@ export function MobileNav({ role, tenantName }: { role: Role; tenantName: string
           button.current?.focus();
         }}
         onClick={(e) => {
-          // A click on the backdrop (the dialog element itself) closes it.
+          // The panel below fills the dialog, so only a click on the backdrop reaches the dialog element itself.
           if (e.target === e.currentTarget) setOpen(false);
         }}
         className="m-0 h-full max-h-none w-72 max-w-[85vw] bg-slate-950 p-0 text-slate-300 backdrop:bg-slate-900/50"
       >
+        <div className="flex h-full flex-col">
         <div className="flex h-16 items-center justify-between px-5">
           <span className="text-lg font-bold text-white">ClaimAI</span>
           <button type="button" onClick={() => setOpen(false)} aria-label="Menü schliessen" className="rounded-md p-2 hover:bg-slate-800 hover:text-white">
@@ -59,7 +71,8 @@ export function MobileNav({ role, tenantName }: { role: Role; tenantName: string
         <nav aria-label="Hauptnavigation" className="px-3">
           <NavLinks role={role} onNavigate={() => setOpen(false)} />
         </nav>
-        <div className="p-5 text-xs text-slate-400">Rolle: {ROLE_LABEL[role]}</div>
+        <div className="mt-auto p-5 text-xs text-slate-400">Rolle: {ROLE_LABEL[role]}</div>
+        </div>
       </dialog>
     </div>
   );

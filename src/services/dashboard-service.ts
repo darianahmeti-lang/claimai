@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { TERMINAL_CLAIM_STATUSES } from "@/domain/claim-status-label";
 
 /**
  * A claim sitting in a non-terminal status for longer than this is shown
@@ -8,14 +9,14 @@ import { prisma } from "@/lib/prisma";
  */
 export const OVERDUE_AFTER_DAYS = 14;
 
-const TERMINAL_STATUSES = ["CLOSED", "ARCHIVED", "REJECTED", "PAID"] as const;
+const TERMINAL_STATUSES = TERMINAL_CLAIM_STATUSES;
 
 /** Dashboard KPIs & chart data (spec §17), all scoped to the current tenant. */
 export async function getDashboardKpis(tenantId: string, forUserId?: string) {
   const overdueBefore = new Date(Date.now() - OVERDUE_AFTER_DAYS * 86_400_000);
 
   const [open, newLast7d, aiReview, manualReview, closed, byStatus, byType, total] = await Promise.all([
-    prisma.claim.count({ where: { tenantId, deletedAt: null, status: { notIn: ["CLOSED", "ARCHIVED", "REJECTED"] } } }),
+    prisma.claim.count({ where: { tenantId, deletedAt: null, status: { notIn: [...TERMINAL_STATUSES] } } }),
     prisma.claim.count({ where: { tenantId, deletedAt: null, createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) } } }),
     prisma.claim.count({ where: { tenantId, deletedAt: null, status: "AI_REVIEW" } }),
     prisma.claim.count({ where: { tenantId, deletedAt: null, status: "MANUAL_REVIEW" } }),
@@ -64,7 +65,7 @@ export async function getDashboardKpis(tenantId: string, forUserId?: string) {
   const last30Days = await prisma.$queryRaw<{ day: string; count: bigint }[]>`
     SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') as day, count(*)::bigint as count
     FROM "Claim"
-    WHERE "tenantId" = ${tenantId} AND "deletedAt" IS NULL AND "createdAt" >= now() - interval '30 days'
+    WHERE "tenantId" = ${tenantId} AND "deletedAt" IS NULL AND "createdAt" >= date_trunc('day', now()) - interval '30 days'
     GROUP BY 1 ORDER BY 1 ASC
   `;
 

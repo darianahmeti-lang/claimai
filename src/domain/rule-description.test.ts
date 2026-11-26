@@ -33,3 +33,11 @@ describe("describeRule", () => {
     );
   });
 });
+
+describe("describeRule with operators the engine does not evaluate", () => {
+  it("says a document-type condition with another operator never applies", () => {
+    expect(
+      describeRule({ condition: { field: "hasDocumentType", op: "contains", value: "Polizeirapport" }, actions: [{ type: "FLAG", value: "x" }] }),
+    ).toBe("Wenn nie erfüllt (Dokumenttyp mit «contains» wird nicht ausgewertet), dann Hinweis «x»");
+  });
+});

@@ -10,8 +10,8 @@ export default async function DashboardPage() {
   const data = await getDashboardKpis(ctx.tenant.id, ctx.session.userId);
 
   const kpiItems: { label: string; value: string | number; href?: string }[] = [
-    { label: "Meine Fälle", value: data.kpis.assignedToMe ?? 0, href: "/app/claims?mine=1" },
-    { label: "Offene Fälle", value: data.kpis.openClaims },
+    { label: "Meine Fälle", value: data.kpis.assignedToMe ?? 0, href: "/app/claims?mine=1&open=1" },
+    { label: "Offene Fälle", value: data.kpis.openClaims, href: "/app/claims?open=1" },
     { label: "Info benötigt", value: data.kpis.needsInformation, href: "/app/claims?status=NEEDS_INFORMATION" },
     { label: "AI-Prüfung", value: data.kpis.aiReview, href: "/app/claims?status=AI_REVIEW" },
     { label: "Manuelle Prüfung", value: data.kpis.manualReview, href: "/app/claims?status=MANUAL_REVIEW" },

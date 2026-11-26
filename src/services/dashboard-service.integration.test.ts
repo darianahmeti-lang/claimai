@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { createClaim, transitionClaimStatus, setClaimReserve, setClaimApprovedAmount } from "@/services/claim-service";
+import { createClaim, transitionClaimStatus, setClaimReserve, setClaimApprovedAmount, listClaims } from "@/services/claim-service";
 import { getDashboardKpis, OVERDUE_AFTER_DAYS } from "@/services/dashboard-service";
 import { closeAllQueues } from "@/jobs/queue";
 
@@ -148,5 +148,36 @@ describe("Dashboard KPIs (integration)", () => {
     // empty rather than counting their tenant-A work.
     const data = await getDashboardKpis(tenantB, agentA);
     expect(data.kpis.assignedToMe).toBe(0);
+  });
+  it("figures match the lists they link to, and the daily line covers its whole first day", async () => {
+    const c = await prisma.tenant.create({ data: { name: `KPI C ${suffix}`, slug: `kpi-c-${suffix}` } });
+    try {
+      // A paid claim is done: it counts neither as open nor in anyone's queue.
+      for (const status of ["MANUAL_REVIEW", "PAID", "CLOSED"] as const) {
+        const claim = await newClaim(c.id);
+        await prisma.claim.update({ where: { id: claim.id }, data: { status, assignedUserId: agentA } });
+      }
+      const data = await getDashboardKpis(c.id, agentA);
+      const open = await listClaims(c.id, { openOnly: true });
+      const mine = await listClaims(c.id, { openOnly: true, assignedUserId: agentA });
+      expect(data.kpis.openClaims).toBe(1);
+      expect(open.total).toBe(data.kpis.openClaims);
+      expect(mine.total).toBe(data.kpis.assignedToMe);
+
+      // A claim from early on the first day of the window is counted on that day.
+      const now = new Date();
+      const firstDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 30 * 86_400_000 + 60_000);
+      const early = await newClaim(c.id);
+      await prisma.claim.update({ where: { id: early.id }, data: { createdAt: firstDay } });
+      const series = (await getDashboardKpis(c.id)).claimsPerDay;
+      expect(series).toHaveLength(31);
+      expect(series[0]).toEqual({ day: firstDay.toISOString().slice(0, 10), count: 1 });
+    } finally {
+      await prisma.auditLog.deleteMany({ where: { tenantId: c.id } });
+      await prisma.emailEvent.deleteMany({ where: { tenantId: c.id } });
+      await prisma.claim.deleteMany({ where: { tenantId: c.id } });
+      await prisma.customer.deleteMany({ where: { tenantId: c.id } });
+      await prisma.tenant.delete({ where: { id: c.id } });
+    }
   });
 });

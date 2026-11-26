@@ -46,7 +46,10 @@ export function describeCondition(cond: Condition): string {
   if ("not" in cond) return `nicht (${describeCondition(cond.not)})`;
   const field = FIELD[cond.field] ?? cond.field;
   if (cond.field === "hasDocumentType") {
-    return cond.op === "neq" ? `kein Dokument vom Typ ${value("", cond.value)}` : `Dokument vom Typ ${value("", cond.value)} vorhanden`;
+    // The engine evaluates only eq and neq here; anything else never matches, and the text says so.
+    if (cond.op === "eq") return `Dokument vom Typ ${value("", cond.value)} vorhanden`;
+    if (cond.op === "neq") return `kein Dokument vom Typ ${value("", cond.value)}`;
+    return `nie erfüllt (Dokumenttyp mit «${cond.op}» wird nicht ausgewertet)`;
   }
   if (cond.op === "missing") return `${field} fehlt`;
   return `${field} ${OP[cond.op] ?? cond.op} ${value(cond.field, cond.value)}`;
