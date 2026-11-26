@@ -80,3 +80,6 @@ Der verbindliche Ablauf steht in `CLAUDE.md` und `.claude/skills/claimai-workflo
   - F3 API-Keys mit Ablaufdatum (30/90/180/365 Tage), Hinweis auf baldigen Ablauf, Berechtigung «nur lesen» angezeigt, Ziel-ID im Audit.
   - F4 Dokumentvorschau im Browser für PDF/JPEG/PNG mit eigener CSP.
   - F5 (Filter der Fallliste) gehört zu Phase 4 (Oberfläche).
+- Phase 4: Oberfläche überarbeitet (mobil, Tastatur, Screenreader, deutsche
+  Bezeichnungen, Fallliste mit Filtern und Blättern = F5), Konventionen in
+  `docs/UI_GUIDELINES.md`.

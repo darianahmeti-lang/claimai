@@ -22,12 +22,18 @@ ausgeführte Prüfungen werden eingetragen.
 
 Aktueller Arbeitsbranch: `claude/phase4-ui` (von `main` nach Phase 3).
 
-Phase 4 – Plan (aus Screenshots Desktop 1440 px und Mobil 390 px):
-- Mobil: keine Navigation (Seitenleiste ausgeblendet, kein Menü), Seiten laufen seitlich über
-- Interne Codes sichtbar: Rolle `CLAIMS_AGENT`, Priorität `MEDIUM`, KI-Status `NOT_STARTED`, E-Mail-Status `PENDING`
-- Fallliste: nur Seite 1 erreichbar (keine Seitennavigation), Filter nur Status/Text/«meine» (F5)
-- Dashboard: Statusdiagramm ohne Beschriftung/Legende
-- Kein Lade- und Fehlerzustand im App-Bereich; Reiter ohne Tab-Semantik
+Phase 4 – Befund (Screenshots Desktop 1440 px und Mobil 390 px) und Umsetzung:
+- Mobil keine Navigation, Seiten liefen seitlich über → Menü mit `<dialog>`, `min-w-0`; E2E prüft 0 px Überlauf
+- Interne Codes sichtbar (Rolle, Priorität, KI-/E-Mail-Status, Regeln als JSON) → `src/domain/labels.ts`, `describeRule`
+- Fallliste nur Seite 1 erreichbar, wenige Filter (F5) → Blättern, Filter Priorität/Typ/offen/meine, Leerzustände, Suche Vor- und Nachname
+- Dashboard: Statusdiagramm ohne Beschriftung, Tageslinie mit Lücken → beschriftete Balken, Tage mit 0 aufgefüllt, Kennzahlen = verlinkte Liste
+- Kein Lade-/Fehlerzustand, Reiter ohne Tab-Semantik → `error.tsx` (retry), `not-found.tsx`, Dashboard-Skelett, WAI-ARIA-Reiter, Sprunglink
+- Konventionen: `docs/UI_GUIDELINES.md`
+
+Phase 4 – Prüfung (DB `claimai_p3final`): Unit+Integration 433/433, E2E 113/113,
+E2E Produktions-Build (Rollen, Oberfläche, Sicherheit) 46/46, Typecheck ok,
+Lint 0 Fehler, Build ok; `/code-review` 10 Befunde behoben (5 mit Mutationsprobe
+bestätigt). Offen: Sicherheitsreview, PR, CI, Merge.
 
 Phase 3 – erledigt:
 - F1 Rückfragen per E-Mail mit befristetem Antwort-Link (`ClaimantRequest`, `/rueckfrage/[token]`)
