@@ -260,6 +260,64 @@ test.describe("Claim status changes by role", () => {
     expect(after.reserveAmountCents).toBeNull();
   });
 
+  test.describe("refused attempts are written to the audit log", () => {
+    async function denials(where: { tenantId: string; targetId: string; actorUserId: string }) {
+      return prisma.auditLog.findMany({ where: { ...where, action: "ACCESS_DENIED" }, orderBy: { createdAt: "asc" } });
+    }
+
+    test("an agent's refused approval records who tried which transition on which claim", async () => {
+      const claim = await claimAt("MANUAL_REVIEW");
+      expect((await patch(agent, claim.id, { action: "TRANSITION_STATUS", toStatus: "APPROVED" })).status).toBe(403);
+
+      const entries = await denials({ tenantId, targetId: claim.id, actorUserId: userIds.agent });
+      expect(entries).toHaveLength(1);
+      expect(entries[0].result).toBe("FAILURE");
+      expect(entries[0].targetType).toBe("Claim");
+      expect(entries[0].metadata).toMatchObject({ attemptedAction: "TRANSITION_STATUS", from: "MANUAL_REVIEW", to: "APPROVED" });
+    });
+
+    test("refused payout actions are recorded as well", async () => {
+      const approved = await claimAt("APPROVED");
+      expect((await patch(agent, approved.id, { action: "SET_APPROVED_AMOUNT", approvedAmountCents: 5_000_00 })).status).toBe(403);
+      const settling = await claimAt("SETTLEMENT", { approvedAmountCents: 1_000_00 });
+      expect((await patch(agent, settling.id, { action: "MARK_PAID" })).status).toBe(403);
+
+      const [amount] = await denials({ tenantId, targetId: approved.id, actorUserId: userIds.agent });
+      const [paid] = await denials({ tenantId, targetId: settling.id, actorUserId: userIds.agent });
+      expect(amount.metadata).toMatchObject({ attemptedAction: "SET_APPROVED_AMOUNT" });
+      expect(paid.metadata).toMatchObject({ attemptedAction: "MARK_PAID" });
+    });
+
+    test("the refusal shows in the claim's own audit trail", async () => {
+      const claim = await claimAt("MANUAL_REVIEW");
+      await patch(agent, claim.id, { action: "TRANSITION_STATUS", toStatus: "REJECTED", reason: "Kein Versicherungsschutz." });
+
+      const res = await manager.get(`/api/v1/claims/${claim.id}/audit`);
+      expect(res.status()).toBe(200);
+      const { items } = (await res.json()) as { items: { action: string; result: string }[] };
+      expect(items).toContainEqual(expect.objectContaining({ action: "ACCESS_DENIED", result: "FAILURE" }));
+    });
+
+    test("a probe at another tenant's claim is logged in the prober's tenant, never in the claim's", async () => {
+      const claim = await claimAt("MANUAL_REVIEW");
+      expect((await patch(foreignManager, claim.id, { action: "TRANSITION_STATUS", toStatus: "APPROVED" })).status).toBe(403);
+
+      expect(await denials({ tenantId: foreignTenantId, targetId: claim.id, actorUserId: userIds.foreignManager })).toHaveLength(1);
+      expect(await prisma.auditLog.count({ where: { tenantId, targetId: claim.id, action: "ACCESS_DENIED" } })).toBe(0);
+    });
+
+    test("business-rule refusals are not access denials", async () => {
+      const waiting = await claimAt("NEEDS_INFORMATION");
+      expect((await patch(manager, waiting.id, { action: "TRANSITION_STATUS", toStatus: "APPROVED" })).status).toBe(409);
+      const review = await claimAt("MANUAL_REVIEW");
+      expect((await patch(manager, review.id, { action: "TRANSITION_STATUS", toStatus: "REJECTED" })).status).toBe(400);
+
+      expect(
+        await prisma.auditLog.count({ where: { action: "ACCESS_DENIED", targetId: { in: [waiting.id, review.id] } } }),
+      ).toBe(0);
+    });
+  });
+
   test("an unauthenticated request is answered with 401", async ({ playwright, baseURL }) => {
     const claim = await claimAt("MANUAL_REVIEW");
     const anon = await playwright.request.newContext({ baseURL });
