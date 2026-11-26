@@ -240,6 +240,11 @@ export async function setMemberActive(tenantId: string, actorUserId: string, tar
     if (admins <= 1) throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");
   }
   if (active && current.status !== "DISABLED") return current;
+  // An invitation that was cancelled before it was accepted is not turned
+  // into access: the person has to be invited (and accept) again.
+  if (active && current.invitedAt && !current.acceptedAt) {
+    throw new RoleChangeRefusedError("Diese Einladung wurde nie angenommen. Bitte laden Sie die Person erneut ein.");
+  }
   if (!active && current.status === "DISABLED") return current;
 
   const updated = await prisma.membership.update({

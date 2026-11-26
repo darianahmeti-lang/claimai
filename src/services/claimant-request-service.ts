@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { config, isProduction } from "@/lib/config";
 import { generateSecureToken, hashToken } from "@/security/password";
-import { openSecret, sealSecret } from "@/security/secret-box";
+import { sealSecret } from "@/security/secret-box";
 import { recordAuditLog } from "@/services/audit-service";
 import { notifyClaimStaff } from "@/services/notification-service";
 import { changeClaimStatus } from "@/services/claim-service";
@@ -137,18 +137,6 @@ export async function revokeClaimantRequest(tenantId: string, claimId: string, r
   return res.count > 0;
 }
 
-/** Raw token for the e-mail job; null once sent or revoked. */
-export async function claimantTokenForEmail(requestId: string): Promise<string | null> {
-  const request = await prisma.claimantRequest.findUnique({ where: { id: requestId } });
-  if (!request?.sealedToken || request.revokedAt) return null;
-  return openSecret("claimant-link", request.sealedToken);
-}
-
-/** Called once the e-mail is out: the token then exists only in the claimant's mailbox. */
-export async function forgetClaimantToken(requestId: string) {
-  await prisma.claimantRequest.update({ where: { id: requestId }, data: { sealedToken: null } });
-}
-
 /**
  * Resolves a link token to its request, or null when the link is unknown,
  * expired, revoked, or its claim is closed or deleted. Every refusal looks
@@ -185,8 +173,6 @@ export async function claimantPageData(token: string) {
   };
 }
 
-export const claimantReplySchema = z.object({ answer: z.string().trim().max(5000) });
-
 /** Records the claimant's answer; documents are uploaded separately by the route. */
 export async function recordClaimantReply(token: string, answer: string, documentCount: number) {
   const request = await resolveClaimantToken(token);
@@ -200,7 +186,7 @@ export async function recordClaimantReply(token: string, answer: string, documen
       data: { tenantId: request.tenantId, claimId: request.claimId, authorType: "CUSTOMER", visibility: "CUSTOMER", body: answer },
     });
   }
-  await prisma.claimantRequest.update({ where: { id: request.id }, data: { respondedAt: request.respondedAt ?? new Date() } });
+  await prisma.claimantRequest.updateMany({ where: { id: request.id, tenantId: request.tenantId, respondedAt: null }, data: { respondedAt: new Date() } });
 
   await recordAuditLog({
     tenantId: request.tenantId,

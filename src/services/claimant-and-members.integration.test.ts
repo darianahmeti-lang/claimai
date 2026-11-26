@@ -16,6 +16,7 @@ import {
 import { processEmailSendJob } from "@/services/email-service";
 import { setMemberActive, RoleChangeRefusedError } from "@/services/tenant-service";
 import { hashToken } from "@/security/password";
+import { sealSecret } from "@/security/secret-box";
 import { ForbiddenError } from "@/server/tenant-context";
 import { closeAllQueues } from "@/jobs/queue";
 
@@ -171,12 +172,26 @@ describe("Claimant requests and member deactivation (integration)", () => {
     });
 
     it("does not send an e-mail for a request revoked before sending, and does not retry it", async () => {
-      // Revoked before any worker can pick the e-mail up: the request is
-      // created and revoked in one go, then the job runs.
-      const r = await createClaimantRequest(a.tenantId, a.claimId, { userId: a.agent, role: "CLAIMS_AGENT" }, { question: `Widerrufen [${suffix}-qr]`, markNeedsInformation: false });
-      await prisma.claimantRequest.update({ where: { id: r.id }, data: { revokedAt: new Date(), sealedToken: null } });
-      const event = await prisma.emailEvent.findUniqueOrThrow({ where: { idempotencyKey: `claimant-request:${r.id}` } });
-      if ((await prisma.emailEvent.findUniqueOrThrow({ where: { id: event.id } })).status === "SENT") return; // a parallel worker was faster
+      // Built directly and never queued, so no worker running alongside can
+      // send it first. The sealed token is still there: the revocation alone
+      // must stop the e-mail.
+      const message = await prisma.message.create({
+        data: { tenantId: a.tenantId, claimId: a.claimId, authorType: "AGENT", visibility: "CUSTOMER", authorUserId: a.agent, body: `Widerrufen [${suffix}-qr]` },
+      });
+      const r = await prisma.claimantRequest.create({
+        data: {
+          tenantId: a.tenantId,
+          claimId: a.claimId,
+          messageId: message.id,
+          tokenHash: hashToken(`revoked-${suffix}`),
+          sealedToken: sealSecret("claimant-link", `revoked-token-${suffix}-xxxxxxxxxxxx`),
+          expiresAt: new Date(Date.now() + 86_400_000),
+          revokedAt: new Date(),
+        },
+      });
+      const event = await prisma.emailEvent.create({
+        data: { tenantId: a.tenantId, claimId: a.claimId, to: "claimant@example.invalid", subject: "Rückfrage", template: "claimant-request", idempotencyKey: `claimant-request:${r.id}` },
+      });
       await expect(processEmailSendJob(event.id)).resolves.toBeUndefined();
       expect((await prisma.emailEvent.findUniqueOrThrow({ where: { id: event.id } })).status).toBe("CANCELLED");
       const dir = path.join(process.cwd(), ".local-outbox");
@@ -235,10 +250,13 @@ describe("Claimant requests and member deactivation (integration)", () => {
       const invited = await prisma.user.create({ data: { email: `rf-invited-${suffix}@example.invalid`, passwordHash: "unused" } });
       users.push(invited.id);
       await prisma.membership.create({
-        data: { userId: invited.id, tenantId: a.tenantId, role: "CLAIMS_AGENT", status: "INVITED", inviteTokenHash: `inv-${suffix}`, inviteExpiresAt: new Date(Date.now() + 86_400_000) },
+        data: { userId: invited.id, tenantId: a.tenantId, role: "CLAIMS_AGENT", status: "INVITED", invitedAt: new Date(), inviteTokenHash: `inv-${suffix}`, inviteExpiresAt: new Date(Date.now() + 86_400_000) },
       });
       await setMemberActive(a.tenantId, a.admin, invited.id, false);
       expect(await prisma.membership.findFirstOrThrow({ where: { userId: invited.id, tenantId: a.tenantId } })).toMatchObject({ status: "DISABLED", inviteTokenHash: null });
+      // A cancelled invitation is not turned into access by "reactivating": invite again instead.
+      await expect(setMemberActive(a.tenantId, a.admin, invited.id, true)).rejects.toBeInstanceOf(RoleChangeRefusedError);
+      expect((await prisma.membership.findFirstOrThrow({ where: { userId: invited.id, tenantId: a.tenantId } })).status).toBe("DISABLED");
     });
 
     it("cannot reach a member of another tenant", async () => {

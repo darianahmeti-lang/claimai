@@ -59,7 +59,7 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
   await prisma.emailEvent.update({ where: { id: event.id }, data: { status: "PROCESSING", attempts: { increment: 1 } } });
 
   try {
-    const message = await renderEmailForEvent(event.template, event.claimId, event.to, event.idempotencyKey);
+    const message = await renderEmailForEvent(event.template, event.claimId, event.to, event.idempotencyKey, event.tenantId);
     await getEmailProvider().send(message);
 
     await prisma.emailEvent.update({ where: { id: event.id }, data: { status: "SENT", sentAt: new Date() } });
@@ -115,14 +115,15 @@ function claimantRequestIdOf(idempotencyKey: string): string | null {
   return idempotencyKey.startsWith("claimant-request:") ? idempotencyKey.slice("claimant-request:".length) : null;
 }
 
-async function renderEmailForEvent(template: string, claimId: string | null, to: string, idempotencyKey: string) {
+async function renderEmailForEvent(template: string, claimId: string | null, to: string, idempotencyKey: string, tenantId: string | null) {
   if (template === "claimant-request") {
     const requestId = claimantRequestIdOf(idempotencyKey);
-    const request = requestId
-      ? await prisma.claimantRequest.findUnique({ where: { id: requestId }, include: { claim: { include: { tenant: true } } } })
-      : null;
+    const request =
+      requestId && tenantId
+        ? await prisma.claimantRequest.findFirst({ where: { id: requestId, tenantId }, include: { claim: { include: { tenant: true } } } })
+        : null;
     const token = request?.sealedToken && !request.revokedAt ? openSecret("claimant-link", request.sealedToken) : null;
-    const question = request?.messageId ? await prisma.message.findUnique({ where: { id: request.messageId } }) : null;
+    const question = request?.messageId ? await prisma.message.findFirst({ where: { id: request.messageId, tenantId: request.tenantId } }) : null;
     if (!request || !token || !question) throw new EmailNotSendableError("Claimant request was revoked before the e-mail was sent.");
     const message = buildClaimantRequestEmail({
       insurerName: request.claim.tenant.name,

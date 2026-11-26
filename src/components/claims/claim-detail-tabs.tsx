@@ -553,9 +553,10 @@ function LegacyAnalysis({ output }: { output: any }) {
 
 function CommunicationTab({ claim, isCustomer, canManage }: any) {
   const [body, setBody] = useState("");
-  // Staff choose between a note for colleagues and a question that is
-  // e-mailed to the person who reported the claim (with an answer link).
-  const [mode, setMode] = useState<"INTERNAL" | "REQUEST">("INTERNAL");
+  // Staff choose between a note for colleagues, a message the policyholder
+  // sees in the portal, and a question e-mailed to the person who reported
+  // the claim (with an answer link; they usually have no portal login).
+  const [mode, setMode] = useState<"INTERNAL" | "CUSTOMER" | "REQUEST">("INTERNAL");
   const [messages, setMessages] = useState(claim.messages ?? []);
   const [requests, setRequests] = useState<any[] | null>(null);
   const [sending, setSending] = useState(false);
@@ -590,7 +591,7 @@ function CommunicationTab({ claim, isCustomer, canManage }: any) {
       }
       const res = await apiFetch(`/api/v1/claims/${claim.id}/messages`, {
         method: "POST",
-        body: JSON.stringify({ body, visibility: isCustomer ? "CUSTOMER" : "INTERNAL" }),
+        body: JSON.stringify({ body, visibility: isCustomer || mode === "CUSTOMER" ? "CUSTOMER" : "INTERNAL" }),
       });
       if (res.ok) {
         const json = await res.json();
@@ -614,7 +615,7 @@ function CommunicationTab({ claim, isCustomer, canManage }: any) {
   }
 
   const label = (m: any) =>
-    m.visibility === "INTERNAL" ? "Interne Notiz" : m.authorType === "CUSTOMER" ? "Antwort meldende Person" : "Rückfrage / an Kunde";
+    m.visibility === "INTERNAL" ? "Interne Notiz" : m.authorType === "CUSTOMER" ? "Von meldender Person" : "An Kunde";
 
   return (
     <div className="space-y-4">
@@ -668,6 +669,9 @@ function CommunicationTab({ claim, isCustomer, canManage }: any) {
             <div role="radiogroup" aria-label="Art der Nachricht" className="flex gap-4 text-sm">
               <label className="flex items-center gap-1">
                 <input type="radio" name="mode" checked={mode === "INTERNAL"} onChange={() => setMode("INTERNAL")} /> Interne Notiz
+              </label>
+              <label className="flex items-center gap-1">
+                <input type="radio" name="mode" checked={mode === "CUSTOMER"} onChange={() => setMode("CUSTOMER")} /> Nachricht an Kunde (Portal)
               </label>
               <label className="flex items-center gap-1">
                 <input type="radio" name="mode" checked={mode === "REQUEST"} onChange={() => setMode("REQUEST")} /> Rückfrage per E-Mail an meldende Person

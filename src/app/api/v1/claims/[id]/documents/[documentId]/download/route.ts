@@ -27,7 +27,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // Same access rules as a download: tenant, claim, policyholder's own
     // claim, released by the scanner; the view is audited.
     const wantsPreview = req.nextUrl.searchParams.get("preview") === "1";
-    const document = await getDownloadableDocument(ctx.tenant.id, claim.id, documentId, ctx.session.userId, { preview: wantsPreview });
+    const document = await getDownloadableDocument(ctx.tenant.id, claim.id, documentId, ctx.session.userId, {
+      preview: (mimeType) => wantsPreview && PREVIEWABLE.has(mimeType),
+    });
     const inline = wantsPreview && PREVIEWABLE.has(document.mimeType);
     const signedUrl = await getStorageProvider().getSignedDownloadUrl(
       document.storageKey,

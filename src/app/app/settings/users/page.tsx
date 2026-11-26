@@ -57,7 +57,7 @@ export default function UsersPage() {
   }
 
   async function setActive(userId: string, active: boolean) {
-    if (!active && !confirm("Zugang deaktivieren? Die Person wird sofort abgemeldet und kann den Mandanten nicht mehr öffnen.")) return;
+    if (!active && !confirm("Zugang deaktivieren? Die Person verliert sofort den Zugang zu diesem Mandanten.")) return;
     const res = await apiFetch(`/api/v1/tenant/users/${userId}/status`, { method: "PATCH", body: JSON.stringify({ active }) });
     const j = await res.json().catch(() => null);
     if (res.ok) toast.success(active ? "Zugang reaktiviert." : "Zugang deaktiviert.");

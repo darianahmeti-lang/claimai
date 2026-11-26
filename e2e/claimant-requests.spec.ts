@@ -126,6 +126,25 @@ test("a handler asks, the claimant answers via the e-mailed link with a document
   await expect(page.getByText(/beantwortet/)).toBeVisible();
 });
 
+test("a handler can still write to the policyholder in the portal without an e-mail", async ({ page, baseURL }) => {
+  const api = await clientForUser(baseURL, prisma, agent);
+  const token = (await api.storageState()).cookies.find((c) => c.name === "claimai_session")!.value;
+  await page.context().addCookies([{ name: "claimai_session", value: token, domain: new URL(baseURL!).hostname, path: "/" }]);
+  const emailsBefore = await prisma.emailEvent.count({ where: { claimId } });
+
+  await page.goto(`/app/claims/${claimId}`);
+  await page.getByRole("button", { name: "Kommunikation" }).click();
+  await page.getByRole("radio", { name: "Nachricht an Kunde (Portal)" }).check();
+  await page.getByLabel("Nachricht", { exact: true }).fill(`Portal-Nachricht ${suffix}`);
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText(`Portal-Nachricht ${suffix}`)).toBeVisible();
+
+  await expect
+    .poll(() => prisma.message.findFirst({ where: { claimId, body: `Portal-Nachricht ${suffix}` }, select: { visibility: true } }))
+    .toEqual({ visibility: "CUSTOMER" });
+  expect(await prisma.emailEvent.count({ where: { claimId } })).toBe(emailsBefore);
+});
+
 test("only claims staff of the tenant can send questions", async ({ baseURL }) => {
   const body = { data: { question: "Unberechtigte Rückfrage", markNeedsInformation: false } };
   for (const user of [viewer, portal]) {
