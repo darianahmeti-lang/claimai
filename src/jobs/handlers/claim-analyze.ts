@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { getAIProvider } from "@/ai";
 import { PROMPT_VERSION } from "@/ai/schema";
+import { emitClaimEvent } from "@/services/webhook-service";
 import { recordAuditLog } from "@/services/audit-service";
 import { transitionClaimStatus, evaluateRulesForClaim } from "@/services/claim-service";
 import { notifyClaimStaff } from "@/services/notification-service";
@@ -122,6 +123,15 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       targetType: "Claim",
       targetId: claim.id,
       metadata: { aiRunId: aiRun.id },
+    });
+
+    // Only the run and its recommended next step: the analysis text itself
+    // is about the claimant and stays in ClaimAI. The recommendation is a
+    // proposal for a person to review, not a decision.
+    const current = await prisma.claim.findUniqueOrThrow({ where: { id: claim.id }, select: { id: true, claimNumber: true, status: true } });
+    await emitClaimEvent(claim.tenantId, "claim.ai_completed", current, {
+      aiRunId: aiRun.id,
+      recommendedNextAction: output.recommendedNextAction,
     });
 
     await notifyClaimStaff(claim.tenantId, claim.id, {

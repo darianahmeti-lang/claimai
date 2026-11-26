@@ -659,6 +659,11 @@ model WebhookDelivery {
   status        String   @default("PENDING") // PENDING | DELIVERED | FAILED
   attempts      Int      @default(0)
   lastAttemptAt DateTime?
+  /// HTTP status of the last attempt, null when no response arrived.
+  responseStatus Int?
+  /// Why the last attempt failed, for the delivery log. Never a response body.
+  lastError     String?
+  deliveredAt   DateTime?
   createdAt     DateTime @default(now())
 
   webhook       Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)

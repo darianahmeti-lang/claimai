@@ -16,6 +16,7 @@ import type { Claim, ClaimStatus, Prisma, Role } from "@prisma/client";
 import { documentScanQueue, claimAnalyzeQueue } from "@/jobs/queue";
 import { enqueueClaimNotificationEmail } from "@/services/email-service";
 import { notifyClaimStaff } from "@/services/notification-service";
+import { emitClaimEvent } from "@/services/webhook-service";
 import { evaluateRule, ruleDefinitionSchema, type RuleAction } from "@/domain/rule-engine";
 import { assertProductionDataAllowed } from "@/security/production-gate";
 import { checkPolicyCoverage } from "@/domain/policy-coverage";
@@ -123,6 +124,7 @@ export async function createClaim(
     targetId: claim.id,
     metadata: { claimNumber: claim.claimNumber, source: actor.source },
   });
+  await emitClaimEvent(tenantId, "claim.created", claim, { source: actor.source });
 
   // Fire-and-forget follow-up work: never let email/AI availability affect
   // claim creation success (spec §186-188). AI analysis is intentionally
@@ -223,8 +225,8 @@ export async function transitionClaimStatus(
       },
     });
 
-    return updated;
-  }).then(async (updated) => {
+    return { updated, fromStatus: claim.status };
+  }).then(async ({ updated, fromStatus }) => {
     await recordAuditLog({
       tenantId,
       actorUserId: opts.actorUserId,
@@ -233,6 +235,10 @@ export async function transitionClaimStatus(
       targetId: claimId,
       metadata: { toStatus, reason: opts.reason },
     });
+    // After the commit, so a receiver never hears of a change that was
+    // rolled back. The reason stays out: it is free text and may name people.
+    await emitClaimEvent(tenantId, "claim.status_changed", updated, { previousStatus: fromStatus });
+    if (toStatus === "CLOSED") await emitClaimEvent(tenantId, "claim.closed", updated, { previousStatus: fromStatus });
     return updated;
   });
 }
@@ -376,6 +382,7 @@ export async function setClaimReserve(
     targetId: claim.id,
     metadata: { reserveAmountCents, currency: claim.currency, previous: claim.reserveAmountCents },
   });
+  await emitClaimEvent(tenantId, "claim.updated", updated, { changed: ["reserve"] });
   return updated;
 }
 
@@ -418,6 +425,7 @@ export async function setClaimApprovedAmount(
       currency: claim.currency,
     },
   });
+  await emitClaimEvent(tenantId, "claim.updated", updated, { changed: ["approvedAmount"] });
   return updated;
 }
 
@@ -553,6 +561,7 @@ export async function assignClaim(tenantId: string, claimId: string, assigneeUse
     targetId: claim.id,
     metadata: { assigneeUserId },
   });
+  await emitClaimEvent(tenantId, "claim.updated", updated, { changed: ["assignee"] });
   return updated;
 }
 
