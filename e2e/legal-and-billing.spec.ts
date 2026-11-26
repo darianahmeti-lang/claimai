@@ -21,13 +21,27 @@ const provider = process.env.LEGAL_COMPANY_NAME
   : null;
 
 test.describe("Public legal pages", () => {
-  for (const path of ["/", "/pricing", "/impressum", "/privacy", "/terms"]) {
-    test(`${path} shows no template placeholders`, async ({ page }) => {
+  for (const path of ["/", "/pricing", "/product", "/security", "/impressum", "/privacy", "/terms"]) {
+    test(`${path} shows no template placeholders or source-code paths`, async ({ page }) => {
       const res = await page.goto(path);
       expect(res?.status()).toBe(200);
-      await expect(page.locator("body")).not.toContainText("{{");
+      const body = page.locator("body");
+      await expect(body).not.toContainText("{{");
+      // Customers cannot open files in the repository; the privacy and
+      // security pages used to point them at docs/*.md.
+      await expect(body).not.toContainText("docs/");
+      await expect(body).not.toContainText("Quellcode");
     });
   }
+
+  test("the privacy policy says where to ask for the list of subprocessors", async ({ page }) => {
+    await page.goto("/privacy");
+    const section = page.locator("article p", { hasText: "Subprozessoren" });
+    await expect(section).toContainText("auf Anfrage");
+    if (provider) {
+      await expect(section.getByRole("link", { name: provider.email })).toHaveAttribute("href", `mailto:${provider.email}`);
+    }
+  });
 
   test("the Impressum names the provider, or says plainly that the details are missing", async ({ page }) => {
     await page.goto("/impressum");

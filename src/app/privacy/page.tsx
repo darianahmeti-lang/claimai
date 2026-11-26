@@ -14,8 +14,7 @@ export default function PrivacyPage() {
           <h1 className="text-3xl font-bold text-slate-900">Datenschutzerklärung (Vorlage)</h1>
           <p className="mt-2 rounded-md bg-amber-50 p-4 text-sm text-amber-800">
             Dies ist eine Vorlage und keine rechtsverbindliche Datenschutzerklärung. Sie muss vor produktivem Einsatz
-            juristisch geprüft werden. Die vollständige Vorlage befindet sich zusätzlich unter{" "}
-            <code>docs/privacy/privacy-policy.md</code> im Quellcode-Repository.
+            juristisch geprüft werden.
           </p>
           <h2 className="mt-8 text-xl font-semibold">1. Verantwortliche Stelle</h2>
           {entity ? (
@@ -45,8 +44,18 @@ export default function PrivacyPage() {
           </p>
           <h2 className="mt-8 text-xl font-semibold">6. Auftragsbearbeiter &amp; Drittländer</h2>
           <p>
-            Eine Liste der Subprozessoren (Cloud-, AI- und E-Mail-Anbieter) inkl. Verarbeitungsort finden Sie unter{" "}
-            <code>docs/privacy/subprocessors.md</code>.
+            Eine Liste der Subprozessoren (Cloud-, AI- und E-Mail-Anbieter) inkl. Verarbeitungsort erhalten Sie auf
+            Anfrage
+            {entity ? (
+              <>
+                {" "}
+                unter{" "}
+                <a href={`mailto:${entity.email}`} className="underline">
+                  {entity.email}
+                </a>
+              </>
+            ) : null}
+            .
           </p>
           <p className="mt-8 text-sm text-slate-500">
             ClaimAI ist mit Datenschutz- und Security-Kontrollen konzipiert, die die Umsetzung der Anforderungen des
