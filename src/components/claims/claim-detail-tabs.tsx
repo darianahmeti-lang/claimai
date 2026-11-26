@@ -15,6 +15,8 @@ import { STATUS_LABEL } from "@/components/claims/status-badge";
 import { Bot, Download, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import type { ClaimStatus } from "@prisma/client";
+import { AiAnalysisPanel } from "@/components/claims/ai-analysis-panel";
+import { isClaimAnalysisV2 } from "@/ai/analysis/schema";
 
 const TABS = ["Übersicht", "Dokumente", "AI-Analyse", "Kommunikation", "Audit-Log"] as const;
 
@@ -393,16 +395,22 @@ function AiTab({ claim, canManage, onChanged }: any) {
     }
   }
 
+  const [overriding, setOverriding] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+
   async function decide(decision: "ACCEPTED" | "OVERRIDDEN") {
-    const overrideReason = decision === "OVERRIDDEN" ? prompt("Begründung für das Override:") : undefined;
-    if (decision === "OVERRIDDEN" && !overrideReason) return;
+    if (decision === "OVERRIDDEN" && !overrideReason.trim()) return;
     const res = await apiFetch(`/api/v1/claims/${claim.id}/ai-runs/${latestRun.id}/decision`, {
       method: "POST",
-      body: JSON.stringify({ decision, overrideReason }),
+      body: JSON.stringify({ decision, overrideReason: decision === "OVERRIDDEN" ? overrideReason.trim() : undefined }),
     });
     if (res.ok) {
       toast.success("Entscheidung gespeichert.");
+      setOverriding(false);
+      setOverrideReason("");
       onChanged();
+    } else {
+      toast.error("Entscheidung konnte nicht gespeichert werden.");
     }
   }
 
@@ -446,54 +454,35 @@ function AiTab({ claim, canManage, onChanged }: any) {
               Modell: {latestRun.provider}/{latestRun.model} · Prompt-Version: {latestRun.promptVersion} · {formatDate(latestRun.startedAt)}
             </div>
             {latestRun.error && <p className="text-red-600">Fehler: {latestRun.error}</p>}
-            {output && (
-              <>
-                <p className="rounded-md bg-slate-50 p-3">{output.summary}</p>
-                <div>
-                  <div className="font-medium">Fehlende Informationen</div>
-                  <ul className="ml-4 list-disc text-slate-600">
-                    {output.missingInformation.length === 0 ? <li>Keine</li> : output.missingInformation.map((m: string, i: number) => <li key={i}>{m}</li>)}
-                  </ul>
-                </div>
-                <div>
-                  <div className="font-medium">Unstimmigkeiten</div>
-                  <ul className="ml-4 list-disc text-slate-600">
-                    {output.inconsistencies.length === 0 ? <li>Keine</li> : output.inconsistencies.map((m: string, i: number) => <li key={i}>{m}</li>)}
-                  </ul>
-                </div>
-                <div>
-                  <div className="font-medium">Risikohinweise</div>
-                  <ul className="ml-4 list-disc text-slate-600">
-                    {output.flags.length === 0 ? <li>Keine</li> : output.flags.map((m: string, i: number) => <li key={i}>{m}</li>)}
-                  </ul>
-                </div>
-                <div>
-                  <div className="font-medium">Empfohlener nächster Schritt</div>
-                  <Badge>{output.recommendedNextAction}</Badge>
-                  <p className="mt-1 text-xs text-slate-500">Empfehlung zur Vorbereitung — keine automatische Freigabe.</p>
-                </div>
-                <div>
-                  <div className="font-medium">AI-Bewertungsscore (kein kalibriertes Wahrscheinlichkeitsmass)</div>
-                  <div>{Math.round(output.modelAssessmentScore * 100)}%</div>
-                </div>
-                <div>
-                  <div className="font-medium">Begründung</div>
-                  <p className="text-slate-600">{output.reasoningSummary}</p>
-                </div>
-                <div>
-                  <div className="font-medium">Antwortentwurf</div>
-                  <p className="whitespace-pre-wrap rounded-md bg-slate-50 p-3">{output.draftResponse}</p>
-                </div>
-              </>
+            {output && isClaimAnalysisV2(output) && (
+              <AiAnalysisPanel analysis={output} documents={claim.documents ?? []} usage={latestRun.usage ?? null} />
             )}
+            {output && !isClaimAnalysisV2(output) && <LegacyAnalysis output={output} />}
 
             {canManage && latestRun.status === "COMPLETED" && (
               <div className="flex gap-2 pt-2">
                 {latestRun.humanDecision === "PENDING" || !latestRun.humanDecision ? (
-                  <>
-                    <Button size="sm" onClick={() => decide("ACCEPTED")}>Vorschlag übernehmen</Button>
-                    <Button size="sm" variant="outline" onClick={() => decide("OVERRIDDEN")}>Override</Button>
-                  </>
+                  overriding ? (
+                    <div className="w-full space-y-2">
+                      <label className="block text-xs font-medium text-slate-700" htmlFor="override-reason">
+                        Begründung für die abweichende Einschätzung
+                      </label>
+                      <Textarea id="override-reason" rows={2} value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} />
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => decide("OVERRIDDEN")} disabled={!overrideReason.trim()}>
+                          Abweichung speichern
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setOverriding(false)}>
+                          Abbrechen
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <Button size="sm" onClick={() => decide("ACCEPTED")}>Vorschlag übernehmen</Button>
+                      <Button size="sm" variant="outline" onClick={() => setOverriding(true)}>Abweichend einschätzen</Button>
+                    </>
+                  )
                 ) : (
                   <Badge variant={latestRun.humanDecision === "ACCEPTED" ? "success" : "warning"}>
                     Entscheidung: {latestRun.humanDecision}
@@ -505,6 +494,45 @@ function AiTab({ claim, canManage, onChanged }: any) {
         </Card>
       )}
     </div>
+  );
+}
+
+/** Runs stored before analysis v2 keep their original format. */
+function LegacyAnalysis({ output }: { output: any }) {
+  const list = (items: string[] | undefined) => (
+    <ul className="ml-4 list-disc text-slate-600">
+      {!items?.length ? <li>Keine</li> : items.map((m, i) => <li key={i}>{m}</li>)}
+    </ul>
+  );
+  return (
+    <>
+      <p className="text-xs text-slate-500">Älteres Analyseformat (v1): ohne Fundstellen und ohne Belegprüfung.</p>
+      <p className="rounded-md bg-slate-50 p-3">{output.summary}</p>
+      <div>
+        <div className="font-medium">Fehlende Informationen</div>
+        {list(output.missingInformation)}
+      </div>
+      <div>
+        <div className="font-medium">Unstimmigkeiten</div>
+        {list(output.inconsistencies)}
+      </div>
+      <div>
+        <div className="font-medium">Risikohinweise</div>
+        {list(output.flags)}
+      </div>
+      <div>
+        <div className="font-medium">Empfohlener nächster Schritt</div>
+        <Badge>{output.recommendedNextAction}</Badge>
+      </div>
+      <div>
+        <div className="font-medium">Begründung</div>
+        <p className="text-slate-600">{output.reasoningSummary}</p>
+      </div>
+      <div>
+        <div className="font-medium">Antwortentwurf</div>
+        <p className="whitespace-pre-wrap rounded-md bg-slate-50 p-3">{output.draftResponse}</p>
+      </div>
+    </>
   );
 }
 

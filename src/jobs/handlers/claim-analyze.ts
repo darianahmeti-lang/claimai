@@ -1,7 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { getAIProvider } from "@/ai";
-import { PROMPT_VERSION } from "@/ai/schema";
+import { PROMPT_VERSION, type PolicyFacts } from "@/ai/analysis/schema";
+import { prepareDocuments } from "@/ai/analysis/inputs";
+import { runClaimAnalysis } from "@/ai/analysis/pipeline";
+import { checkPolicyCoverage } from "@/domain/policy-coverage";
+import { getStorageProvider } from "@/storage";
 import { emitClaimEvent } from "@/services/webhook-service";
 import { recordAuditLog } from "@/services/audit-service";
 import { transitionClaimStatus, evaluateRulesForClaim } from "@/services/claim-service";
@@ -51,7 +55,7 @@ async function transitionIfPossible(
 export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
   const claim = await prisma.claim.findFirst({
     where: { id: data.claimId, tenantId: data.tenantId, deletedAt: null },
-    include: { documents: { where: { deletedAt: null } } },
+    include: { documents: { where: { deletedAt: null }, orderBy: { uploadedAt: "asc" } }, policy: true },
   });
   if (!claim) return;
 
@@ -87,21 +91,82 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
   });
 
   try {
-    const output = await provider.analyzeClaim({
-      claim: {
-        claimType: claim.claimType,
-        description: claim.description,
-        amountCents: claim.amountCents,
-        currency: claim.currency,
-        incidentDate: claim.incidentDate.toISOString(),
-        location: claim.location,
+    const prepared = await prepareDocuments(usableDocuments, {
+      acceptsImages: provider.acceptsImages,
+      load: async (documentId) => {
+        const doc = usableDocuments.find((d) => d.id === documentId);
+        if (!doc) throw new Error("Document not part of this claim.");
+        return getStorageProvider().getObject(doc.storageKey);
       },
-      documents: usableDocuments.map((d) => ({ documentId: d.id, text: d.extractedText ?? "" })),
     });
+
+    // Same content uploaded to another claim of this tenant — never across tenants.
+    const checksums = [...new Set(usableDocuments.map((d) => d.checksumSha256))];
+    const elsewhere = checksums.length
+      ? await prisma.document.findMany({
+          where: { tenantId: claim.tenantId, checksumSha256: { in: checksums }, claimId: { not: claim.id }, deletedAt: null },
+          select: { checksumSha256: true, claim: { select: { claimNumber: true, deletedAt: true } } },
+        })
+      : [];
+    const duplicatesInOtherClaims = usableDocuments.flatMap((d) => {
+      const other = elsewhere.find((e) => e.checksumSha256 === d.checksumSha256 && !e.claim.deletedAt);
+      return other ? [{ documentId: d.id, filename: d.originalFilename, otherClaimNumber: other.claim.claimNumber }] : [];
+    });
+    const duplicatesWithinClaim = checksums
+      .map((c) => usableDocuments.filter((d) => d.checksumSha256 === c))
+      .filter((group) => group.length > 1)
+      .map((group) => ({ documentIds: group.map((d) => d.id), filenames: group.map((d) => d.originalFilename) }));
+
+    const coverage = claim.policy ? checkPolicyCoverage(claim.policy, claim.incidentDate) : null;
+    const policy: PolicyFacts | null = claim.policy
+      ? {
+          policyNumber: claim.policy.policyNumber,
+          productType: claim.policy.productType,
+          validFrom: claim.policy.validFrom?.toISOString().slice(0, 10) ?? null,
+          validUntil: claim.policy.validUntil?.toISOString().slice(0, 10) ?? null,
+          status: claim.policy.status,
+          incidentWithinPeriod:
+            coverage?.verdict === "COVERED" ? true : coverage?.verdict === "BEFORE_START" || coverage?.verdict === "AFTER_END" ? false : null,
+        }
+      : null;
+
+    const run = await runClaimAnalysis(provider, {
+      input: {
+        claim: {
+          claimType: claim.claimType,
+          description: claim.description,
+          amountCents: claim.amountCents,
+          currency: claim.currency,
+          incidentDate: claim.incidentDate.toISOString(),
+          location: claim.location,
+        },
+        policy: policy && { policyNumber: policy.policyNumber, productType: policy.productType, validFrom: policy.validFrom, validUntil: policy.validUntil, status: policy.status },
+        documents: prepared.documents,
+      },
+      reportedAt: claim.reportedAt,
+      now: new Date(),
+      policy,
+      duplicatesInOtherClaims,
+      duplicatesWithinClaim,
+      skippedDocuments: prepared.skipped,
+    });
+    const output = run.analysis;
 
     await prisma.aIRun.update({
       where: { id: aiRun.id },
-      data: { output: output as never, status: "COMPLETED", completedAt: new Date(), humanDecision: "PENDING" },
+      data: {
+        output: output as never,
+        usage: {
+          inputTokens: run.usage?.inputTokens ?? null,
+          outputTokens: run.usage?.outputTokens ?? null,
+          attempts: run.attempts,
+          latencyMs: run.latencyMs,
+          imagesAnalyzed: output.quality.imagesAnalyzed,
+        },
+        status: "COMPLETED",
+        completedAt: new Date(),
+        humanDecision: "PENDING",
+      },
     });
 
     await prisma.claim.update({ where: { id: claim.id }, data: { aiStatus: "COMPLETED" } });
@@ -110,8 +175,7 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       logger.error("Rule evaluation failed", { claimId: claim.id, error: String(err) }),
     );
 
-    const nextStatus =
-      output.recommendedNextAction === "REQUEST_MORE_INFORMATION" ? "NEEDS_INFORMATION" : "AI_REVIEW";
+    const nextStatus = output.recommendation.action === "REQUEST_MORE_INFORMATION" ? "NEEDS_INFORMATION" : "AI_REVIEW";
     await transitionIfPossible(claim.tenantId, claim.id, nextStatus, {
       reason: nextStatus === "NEEDS_INFORMATION" ? "AI-Analyse: fehlende Angaben." : null,
       actorUserId: null,
@@ -122,7 +186,24 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       action: "AI_ANALYSIS_COMPLETED",
       targetType: "Claim",
       targetId: claim.id,
-      metadata: { aiRunId: aiRun.id },
+      // Counts and codes only — the analysis text stays in the AIRun row.
+      metadata: {
+        aiRunId: aiRun.id,
+        provider: provider.name,
+        model: provider.model,
+        promptVersion: PROMPT_VERSION,
+        recommendation: output.recommendation.action,
+        modelRecommendation: output.recommendation.modelAction,
+        missingItems: output.missingInformation.length,
+        findings: output.findings.length,
+        ruleCodes: [...new Set(output.findings.map((f) => f.code).filter(Boolean))],
+        guardrailEvents: output.guardrail.events.length,
+        verifiedValues: output.quality.verifiedValues,
+        unverifiedValues: output.quality.unverifiedOrMismatched,
+        skippedDocuments: output.skippedDocuments.length,
+        inputTokens: run.usage?.inputTokens ?? null,
+        outputTokens: run.usage?.outputTokens ?? null,
+      },
     });
 
     // Only the run and its recommended next step: the analysis text itself
@@ -131,7 +212,7 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
     const current = await prisma.claim.findUniqueOrThrow({ where: { id: claim.id }, select: { id: true, claimNumber: true, status: true } });
     await emitClaimEvent(claim.tenantId, "claim.ai_completed", current, {
       aiRunId: aiRun.id,
-      recommendedNextAction: output.recommendedNextAction,
+      recommendedNextAction: output.recommendation.action,
     });
 
     await notifyClaimStaff(claim.tenantId, claim.id, {

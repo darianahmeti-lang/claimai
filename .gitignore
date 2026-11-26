@@ -71,3 +71,6 @@ infrastructure/**/.terraform.lock.hcl
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# AI benchmark output (scripts/ai-benchmark.ts)
+/benchmark-results/

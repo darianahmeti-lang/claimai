@@ -526,6 +526,8 @@ model AIRun {
   promptVersion    String
   inputDocumentIds String[]  @default([])
   output           Json?
+  // Tokens, attempts, latency and images of the provider call; no content.
+  usage            Json?
   error            String?
   status           String    @default("RUNNING") // RUNNING | COMPLETED | FAILED
   startedAt        DateTime  @default(now())

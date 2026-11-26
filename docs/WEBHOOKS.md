@@ -40,7 +40,12 @@ Extra fields in `data`, depending on the event:
 - `claim.status_changed` and `claim.closed`: `previousStatus`.
 - `claim.created`: `source`.
 - `claim.updated`: `changed`, for example `["reserve"]`.
-- `claim.ai_completed`: `aiRunId` and `recommendedNextAction`.
+- `claim.ai_completed`: `aiRunId` and `recommendedNextAction`, one of
+  `REVIEW_STANDARD`, `REVIEW_WITH_ATTENTION`, `REQUEST_MORE_INFORMATION`,
+  `REFER_TO_SPECIALIST` — a next step for a person, never a decision
+  (see `docs/AI.md`). Runs before analysis v2 sent `APPROVE_CANDIDATE`,
+  `ESCALATE_MANUAL_REVIEW` or `LIKELY_REJECT_CANDIDATE`; those values are
+  no longer produced.
 
 **No personal data is sent.** The body carries no names, addresses,
 descriptions, documents, justifications or amounts. A receiver that needs

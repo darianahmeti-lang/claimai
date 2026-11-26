@@ -71,3 +71,105 @@ describe("handleClaimAnalyze (integration): re-running analysis", () => {
     expect(afterSecondRun.aiStatus).toBe("COMPLETED");
   });
 });
+
+describe("handleClaimAnalyze (integration): v2 analysis", () => {
+  const tenants: string[] = [];
+
+  async function tenantWithClaim(label: string, checksum: string) {
+    const tenant = await prisma.tenant.create({ data: { name: `AI v2 ${label}`, slug: `ai-v2-${label}-${crypto.randomUUID()}` } });
+    tenants.push(tenant.id);
+    const { claim } = await createClaim(
+      tenant.id,
+      {
+        firstName: "Test",
+        lastName: "User",
+        email: `ai-v2-${crypto.randomUUID()}@example.invalid`,
+        claimType: "Haushalt",
+        incidentDate: "2026-03-12T00:00:00.000Z",
+        location: "Bahnhofstrasse 12, 8400 Winterthur",
+        amountCents: 140270,
+        description: "Wasserschaden in der Küche.",
+      },
+      { source: "API" },
+    );
+    await prisma.document.create({
+      data: {
+        tenantId: tenant.id,
+        claimId: claim.id,
+        storageKey: `test/${crypto.randomUUID()}`,
+        originalFilename: "rechnung.pdf",
+        sanitizedFilename: "rechnung.pdf",
+        mimeType: "application/pdf",
+        size: 100,
+        checksumSha256: checksum,
+        scanStatus: "CLEAN",
+        processingStatus: "COMPLETED",
+        extractedText: "Sanitär Muster AG\nRechnung vom 18.03.2026\nTotal CHF 1'402.70",
+      },
+    });
+    return { tenantId: tenant.id, claim };
+  }
+
+  afterAll(async () => {
+    for (const id of tenants) {
+      await prisma.aIRun.deleteMany({ where: { tenantId: id } });
+      await prisma.auditLog.deleteMany({ where: { tenantId: id } });
+      await prisma.document.deleteMany({ where: { tenantId: id } });
+      await prisma.claim.deleteMany({ where: { tenantId: id } });
+      await prisma.customer.deleteMany({ where: { tenantId: id } });
+      await prisma.policy.deleteMany({ where: { tenantId: id } });
+      await prisma.tenant.deleteMany({ where: { id } });
+    }
+  });
+
+  it("stores a verified v2 analysis, usage and a content-free audit entry", async () => {
+    const { tenantId, claim } = await tenantWithClaim("a", crypto.randomUUID());
+    await handleClaimAnalyze({ claimId: claim.id, tenantId });
+
+    const run = await prisma.aIRun.findFirstOrThrow({ where: { claimId: claim.id } });
+    expect(run.promptVersion).toBe("claim-analysis-v2");
+    const output = run.output as { schemaVersion: number; extraction: { claimedAmount: { verification: string } }; recommendation: { action: string } };
+    expect(output.schemaVersion).toBe(2);
+    expect(output.extraction.claimedAmount.verification).toBe("VERIFIED");
+    expect(run.usage).toMatchObject({ attempts: 1 });
+
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { tenantId, action: "AI_ANALYSIS_COMPLETED", targetId: claim.id } });
+    expect(audit.metadata).toMatchObject({ aiRunId: run.id, promptVersion: "claim-analysis-v2", recommendation: output.recommendation.action });
+    expect(JSON.stringify(audit.metadata)).not.toContain("Wasserschaden");
+  });
+
+  it("detects a document reused in another claim of the same tenant — but never across tenants", async () => {
+    const checksum = crypto.randomUUID();
+    const first = await tenantWithClaim("b", checksum);
+    // Same content in a different tenant: must not be visible.
+    const other = await tenantWithClaim("c", checksum);
+    await handleClaimAnalyze({ claimId: other.claim.id, tenantId: other.tenantId });
+    const isolated = await prisma.aIRun.findFirstOrThrow({ where: { claimId: other.claim.id } });
+    const codes = (o: unknown) => (o as { findings: { code: string | null }[] }).findings.map((f) => f.code);
+    expect(codes(isolated.output)).not.toContain("DUPLICATE_DOCUMENT_OTHER_CLAIM");
+
+    // Same content again in the first tenant: flagged and referred to a specialist.
+    const { claim: second } = await createClaim(
+      first.tenantId,
+      {
+        firstName: "Test",
+        lastName: "User",
+        email: `ai-v2-${crypto.randomUUID()}@example.invalid`,
+        claimType: "Haushalt",
+        incidentDate: "2026-03-12T00:00:00.000Z",
+        location: "8400 Winterthur",
+        amountCents: 140270,
+        description: "Wasserschaden.",
+      },
+      { source: "API" },
+    );
+    const original = await prisma.document.findFirstOrThrow({ where: { claimId: first.claim.id } });
+    await prisma.document.create({
+      data: { ...original, id: undefined, claimId: second.id, storageKey: `test/${crypto.randomUUID()}`, uploadedAt: undefined, updatedAt: undefined },
+    });
+    await handleClaimAnalyze({ claimId: second.id, tenantId: first.tenantId });
+    const flagged = await prisma.aIRun.findFirstOrThrow({ where: { claimId: second.id } });
+    expect(codes(flagged.output)).toContain("DUPLICATE_DOCUMENT_OTHER_CLAIM");
+    expect((flagged.output as { recommendation: { action: string } }).recommendation.action).toBe("REFER_TO_SPECIALIST");
+  });
+});
