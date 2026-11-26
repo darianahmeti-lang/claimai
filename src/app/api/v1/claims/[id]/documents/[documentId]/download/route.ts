@@ -22,11 +22,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const claim = await getClaimForTenant(ctx.tenant.id, id);
     assertClaimAccessible(ctx, claim);
 
-    const document = await getDownloadableDocument(ctx.tenant.id, claim.id, documentId, ctx.session.userId);
-
     // ?preview=1 opens PDFs and photos in the browser; the bytes were
     // type-checked from their content and malware-scanned before release.
-    const inline = req.nextUrl.searchParams.get("preview") === "1" && PREVIEWABLE.has(document.mimeType);
+    // Same access rules as a download: tenant, claim, policyholder's own
+    // claim, released by the scanner; the view is audited.
+    const wantsPreview = req.nextUrl.searchParams.get("preview") === "1";
+    const document = await getDownloadableDocument(ctx.tenant.id, claim.id, documentId, ctx.session.userId, { preview: wantsPreview });
+    const inline = wantsPreview && PREVIEWABLE.has(document.mimeType);
     const signedUrl = await getStorageProvider().getSignedDownloadUrl(
       document.storageKey,
       config.STORAGE_SIGNED_URL_TTL_SECONDS,
@@ -46,8 +48,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${document.sanitizedFilename}"`,
         "Cache-Control": "private, max-age=0, no-store",
         "X-Content-Type-Options": "nosniff",
-        // Photos render without any script or plugin; PDFs need the browser's viewer.
-        ...(document.mimeType.startsWith("image/") ? { "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } : {}),
+        // The uploaded bytes never run as part of ClaimAI: no script, no
+        // framing; photos are additionally sandboxed. PDFs keep the browser's
+        // own viewer, which a sandbox would block.
+        "Content-Security-Policy": document.mimeType.startsWith("image/")
+          ? "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
+          : "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'; frame-ancestors 'none'",
       },
     });
   } catch (err) {

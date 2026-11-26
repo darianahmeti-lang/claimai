@@ -94,6 +94,7 @@ export async function getDownloadableDocument(
   claimId: string,
   documentId: string,
   actorUserId?: string | null,
+  opts: { preview?: boolean } = {},
 ) {
   const document = await prisma.document.findFirst({ where: { id: documentId, tenantId, claimId, deletedAt: null } });
   if (!document) throw new ForbiddenError("Document not found for this claim.");
@@ -107,7 +108,7 @@ export async function getDownloadableDocument(
     action: "DOCUMENT_DOWNLOADED",
     targetType: "Document",
     targetId: document.id,
-    metadata: { claimId: document.claimId },
+    metadata: { claimId: document.claimId, ...(opts.preview ? { preview: true } : {}) },
   });
 
   return document;

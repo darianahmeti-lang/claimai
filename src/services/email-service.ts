@@ -79,6 +79,11 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    if (err instanceof EmailNotSendableError) {
+      // Deliberately stopped (e.g. the link was revoked): record once, no retry.
+      await prisma.emailEvent.update({ where: { id: event.id }, data: { status: "CANCELLED", lastError: message } });
+      return;
+    }
     await prisma.emailEvent.update({
       where: { id: event.id },
       data: { status: "RETRYING", lastError: message },
@@ -101,6 +106,9 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
   }
 }
 
+/** The e-mail must not go out any more (its link was revoked). Not retried. */
+class EmailNotSendableError extends Error {}
+
 function claimantRequestIdOf(idempotencyKey: string): string | null {
   return idempotencyKey.startsWith("claimant-request:") ? idempotencyKey.slice("claimant-request:".length) : null;
 }
@@ -113,7 +121,7 @@ async function renderEmailForEvent(template: string, claimId: string | null, to:
       : null;
     const token = request?.sealedToken && !request.revokedAt ? openSecret("claimant-link", request.sealedToken) : null;
     const question = request?.messageId ? await prisma.message.findUnique({ where: { id: request.messageId } }) : null;
-    if (!request || !token || !question) throw new Error("Claimant request is no longer sendable (revoked or already sent).");
+    if (!request || !token || !question) throw new EmailNotSendableError("Claimant request was revoked before the e-mail was sent.");
     const message = buildClaimantRequestEmail({
       insurerName: request.claim.tenant.name,
       claimNumber: request.claim.claimNumber,

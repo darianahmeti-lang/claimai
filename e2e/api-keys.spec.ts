@@ -183,4 +183,13 @@ test.describe("Tenant API keys", () => {
     expect((await prisma.apiKey.findUniqueOrThrow({ where: { id: foreign.id } })).revokedAt).toBeNull();
     await prisma.apiKey.delete({ where: { id: foreign.id } });
   });
+
+  test("only tenant admins can list, create or revoke keys", async ({ baseURL }) => {
+    const manager = await clientForUser(baseURL, prisma, userIds.manager);
+    expect((await manager.get("/api/v1/tenant/api-keys")).status()).toBe(403);
+    expect((await manager.post("/api/v1/tenant/api-keys", { data: { name: "Nicht erlaubt" } })).status()).toBe(403);
+    const keyId = (await prisma.apiKey.findFirstOrThrow({ where: { tenantId, revokedAt: null } })).id;
+    expect((await manager.delete(`/api/v1/tenant/api-keys/${keyId}`)).status()).toBe(403);
+    expect((await prisma.apiKey.findUniqueOrThrow({ where: { id: keyId } })).revokedAt).toBeNull();
+  });
 });

@@ -849,7 +849,7 @@ model EmailEvent {
   to             String
   subject        String
   template       String
-  status         String   @default("PENDING") // PENDING | PROCESSING | SENT | FAILED | RETRYING
+  status         String   @default("PENDING") // PENDING | PROCESSING | SENT | FAILED | RETRYING | CANCELLED
   attempts       Int      @default(0)
   idempotencyKey String   @unique
   lastError      String?
