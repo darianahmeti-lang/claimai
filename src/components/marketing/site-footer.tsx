@@ -22,6 +22,7 @@ export function SiteFooter() {
             <ul className="space-y-1">
               <li><Link href="/privacy" className="hover:text-slate-900">Datenschutz</Link></li>
               <li><Link href="/terms" className="hover:text-slate-900">AGB</Link></li>
+              <li><Link href="/impressum" className="hover:text-slate-900">Impressum</Link></li>
             </ul>
           </div>
           <div>

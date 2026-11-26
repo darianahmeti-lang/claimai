@@ -1,7 +1,11 @@
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
+import { LegalEntityMissingNotice } from "@/components/marketing/legal-entity";
+import { getLegalEntity } from "@/lib/legal-entity";
 
 export default function TermsPage() {
+  const entity = getLegalEntity();
+
   return (
     <>
       <SiteHeader />
@@ -11,10 +15,11 @@ export default function TermsPage() {
           <p className="mt-2 rounded-md bg-amber-50 p-4 text-sm text-amber-800">
             Vorlage — juristische Prüfung erforderlich, bevor diese AGB rechtsverbindlich verwendet werden.
           </p>
+          {!entity && <LegalEntityMissingNotice />}
           <h2 className="mt-8 text-xl font-semibold">1. Vertragsgegenstand</h2>
           <p>
-            {"{{COMPANY_NAME}}"} stellt dem Kunden die Software-as-a-Service-Lösung „ClaimAI&rdquo; gemäss der jeweils
-            gebuchten Abonnementstufe zur Verfügung.
+            {entity?.name ?? "Der Anbieter"} stellt dem Kunden die Software-as-a-Service-Lösung „ClaimAI&rdquo;
+            gemäss der jeweils gebuchten Abonnementstufe zur Verfügung.
           </p>
           <h2 className="mt-8 text-xl font-semibold">2. Laufzeit &amp; Kündigung</h2>
           <p>Monatliche Abrechnung, jederzeit kündbar zum Ende der laufenden Abrechnungsperiode.</p>

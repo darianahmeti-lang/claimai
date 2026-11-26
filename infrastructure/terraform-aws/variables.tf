@@ -74,6 +74,47 @@ variable "support_email" {
   type = string
 }
 
+# --- Provider identity (Impressum, privacy policy, terms) -----------------------
+# The application refuses to start in production without name, address and
+# contact email, so these have no default.
+
+variable "legal_company_name" {
+  description = "Legal name of the company operating ClaimAI, as registered."
+  type        = string
+}
+
+variable "legal_company_address" {
+  description = "Postal address of the operating company."
+  type        = string
+}
+
+variable "legal_contact_email" {
+  description = "Contact email shown in the Impressum and named in the privacy policy."
+  type        = string
+}
+
+variable "legal_phone" {
+  type    = string
+  default = ""
+}
+
+variable "legal_representatives" {
+  description = "Persons authorised to represent the company."
+  type        = string
+  default     = ""
+}
+
+variable "legal_register_entry" {
+  description = "Commercial register entry and UID, e.g. CHE-123.456.789."
+  type        = string
+  default     = ""
+}
+
+variable "legal_vat_id" {
+  type    = string
+  default = ""
+}
+
 variable "smtp_host" {
   description = "SMTP endpoint. For SES in this region: email-smtp.eu-central-1.amazonaws.com"
   type        = string

@@ -26,6 +26,9 @@ const VALID_PRODUCTION_ENV: Record<string, string> = {
   AI_PROVIDER: "mock",
   TURNSTILE_SITE_KEY: "site-key",
   TURNSTILE_SECRET_KEY: "secret-key",
+  LEGAL_COMPANY_NAME: "Beispiel AG",
+  LEGAL_COMPANY_ADDRESS: "Musterstrasse 1, 0000 Testhausen",
+  LEGAL_CONTACT_EMAIL: "kontakt@example.com",
   PRODUCTION_DATA_ALLOWED: "false",
 };
 
@@ -79,6 +82,23 @@ describe("production configuration gate", () => {
     );
   });
 
+  it.each(["LEGAL_COMPANY_NAME", "LEGAL_COMPANY_ADDRESS", "LEGAL_CONTACT_EMAIL"])(
+    "refuses to start without %s — the Impressum and privacy policy would name nobody",
+    async (key) => {
+      await expect(loadConfig({ [key]: undefined })).rejects.toThrow(/insecure\/incomplete configuration/);
+    },
+  );
+
+  it("treats a blank provider name as missing rather than as a name", async () => {
+    await expect(loadConfig({ LEGAL_COMPANY_NAME: "   " })).rejects.toThrow(/insecure\/incomplete configuration/);
+  });
+
+  it("rejects a provider contact address that is not an email address", async () => {
+    await expect(loadConfig({ LEGAL_CONTACT_EMAIL: "kontakt at example" })).rejects.toThrow(
+      /Invalid environment configuration/,
+    );
+  });
+
   it("still starts with PRODUCTION_DATA_ALLOWED=false — that gate is enforced at write time", async () => {
     const { config } = await loadConfig({ PRODUCTION_DATA_ALLOWED: "false" });
     expect(config.PRODUCTION_DATA_ALLOWED).toBe(false);
@@ -93,8 +113,12 @@ describe("production configuration gate", () => {
       EMAIL_PROVIDER: "mock",
       TURNSTILE_SITE_KEY: undefined,
       TURNSTILE_SECRET_KEY: undefined,
+      LEGAL_COMPANY_NAME: undefined,
+      LEGAL_COMPANY_ADDRESS: undefined,
+      LEGAL_CONTACT_EMAIL: undefined,
     });
     expect(config.MALWARE_SCAN_PROVIDER).toBe("mock");
+    expect(config.LEGAL_COMPANY_NAME).toBeUndefined();
   });
 });
 

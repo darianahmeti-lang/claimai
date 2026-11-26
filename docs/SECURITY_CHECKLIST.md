@@ -54,6 +54,9 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
       receiving events
 
 ## Privacy & legal
+- [ ] Provider identity set (`LEGAL_COMPANY_NAME`, `LEGAL_COMPANY_ADDRESS`,
+      `LEGAL_CONTACT_EMAIL`, plus register entry/UID and VAT number where
+      applicable) and checked on `/impressum`, `/privacy` and `/terms`
 - [ ] Privacy Policy, Terms, DPA, Subprocessor list reviewed by legal
       counsel and published (see `docs/privacy/`)
 - [ ] Data retention periods configured per tenant contract

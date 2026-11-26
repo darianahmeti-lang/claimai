@@ -97,12 +97,16 @@ locals {
   # `app_secrets` below instead and is injected by the ECS agent, so no
   # secret value ever appears in a task definition, a Terraform state diff,
   # or a `describe-task-definition` output.
-  app_environment = [
+  app_environment = concat([
     { name = "NODE_ENV", value = "production" },
     { name = "APP_ENV", value = "production" },
     { name = "APP_URL", value = var.app_url },
     { name = "APP_NAME", value = var.app_name },
     { name = "PRODUCTION_DATA_ALLOWED", value = tostring(var.production_data_allowed) },
+
+    { name = "LEGAL_COMPANY_NAME", value = var.legal_company_name },
+    { name = "LEGAL_COMPANY_ADDRESS", value = var.legal_company_address },
+    { name = "LEGAL_CONTACT_EMAIL", value = var.legal_contact_email },
 
     { name = "STORAGE_PROVIDER", value = "s3" },
     { name = "STORAGE_REGION", value = var.region },
@@ -140,6 +144,17 @@ locals {
     { name = "FEATURE_STRIPE", value = "false" },
     { name = "FEATURE_SSO", value = "false" },
     { name = "FEATURE_WEBHOOKS", value = "false" },
+  ], local.legal_optional_environment)
+
+  # Optional provider details are passed only when set, so an unset one is
+  # absent from the task definition rather than an empty entry.
+  legal_optional_environment = [
+    for name, value in {
+      LEGAL_PHONE           = var.legal_phone
+      LEGAL_REPRESENTATIVES = var.legal_representatives
+      LEGAL_REGISTER_ENTRY  = var.legal_register_entry
+      LEGAL_VAT_ID          = var.legal_vat_id
+    } : { name = name, value = value } if value != ""
   ]
 
   # Pulled from individual JSON keys of the single app secret. These keys

@@ -30,6 +30,10 @@ env:
   BILLING_PROVIDER: mock
   TEST_RECIPIENT: ci-test@example.invalid
   PRODUCTION_DATA_ALLOWED: "false"
+  # Synthetic provider identity, so the legal pages render their configured state.
+  LEGAL_COMPANY_NAME: ClaimAI Test AG
+  LEGAL_COMPANY_ADDRESS: Musterstrasse 1, 0000 Testhausen
+  LEGAL_CONTACT_EMAIL: kontakt@example.invalid
 
 jobs:
   lint-typecheck-test:

@@ -1,7 +1,11 @@
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteFooter } from "@/components/marketing/site-footer";
+import { LegalEntityLine, LegalEntityMissingNotice } from "@/components/marketing/legal-entity";
+import { getLegalEntity } from "@/lib/legal-entity";
 
 export default function PrivacyPage() {
+  const entity = getLegalEntity();
+
   return (
     <>
       <SiteHeader />
@@ -10,12 +14,17 @@ export default function PrivacyPage() {
           <h1 className="text-3xl font-bold text-slate-900">Datenschutzerklärung (Vorlage)</h1>
           <p className="mt-2 rounded-md bg-amber-50 p-4 text-sm text-amber-800">
             Dies ist eine Vorlage und keine rechtsverbindliche Datenschutzerklärung. Sie muss vor produktivem Einsatz
-            juristisch geprüft und an {"{{COMPANY_NAME}}"}, {"{{COMPANY_ADDRESS}}"} und {"{{CONTACT_EMAIL}}"} angepasst
-            werden. Die vollständige Vorlage befindet sich zusätzlich unter{" "}
+            juristisch geprüft werden. Die vollständige Vorlage befindet sich zusätzlich unter{" "}
             <code>docs/privacy/privacy-policy.md</code> im Quellcode-Repository.
           </p>
           <h2 className="mt-8 text-xl font-semibold">1. Verantwortliche Stelle</h2>
-          <p>{"{{COMPANY_NAME}}"}, {"{{COMPANY_ADDRESS}}"}, {"{{CONTACT_EMAIL}}"}.</p>
+          {entity ? (
+            <p>
+              <LegalEntityLine entity={entity} />.
+            </p>
+          ) : (
+            <LegalEntityMissingNotice />
+          )}
           <h2 className="mt-8 text-xl font-semibold">2. Zweck der Bearbeitung</h2>
           <p>
             ClaimAI verarbeitet Personendaten zur Erfassung, Strukturierung und Vorprüfung von Schadenmeldungen im
