@@ -16,7 +16,11 @@ describe("secret box", () => {
 
   it("refuses a tampered or truncated value instead of throwing", () => {
     const sealed = sealSecret("sso-state", '{"a":1}');
-    const flipped = sealed.slice(0, -2) + (sealed.endsWith("A") ? "BB" : "AA");
+    // Flip one byte in the middle of the decoded value; editing the last
+    // base64 characters can hit padding bits and leave the bytes unchanged.
+    const bytes = Buffer.from(sealed, "base64url");
+    bytes[Math.floor(bytes.length / 2)] ^= 0xff;
+    const flipped = bytes.toString("base64url");
     expect(openSecret("sso-state", flipped)).toBeNull();
     expect(openSecret("sso-state", sealed.slice(0, 10))).toBeNull();
     expect(openSecret("sso-state", "not base64 at all ***")).toBeNull();

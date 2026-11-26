@@ -19,6 +19,8 @@ import { AiAnalysisPanel } from "@/components/claims/ai-analysis-panel";
 import { isClaimAnalysisV2 } from "@/ai/analysis/schema";
 
 const TABS = ["Übersicht", "Dokumente", "AI-Analyse", "Kommunikation", "Audit-Log"] as const;
+/** Internal working tools; the server does not send their data to policyholders either. */
+const STAFF_ONLY_TABS = new Set<(typeof TABS)[number]>(["AI-Analyse", "Audit-Log"]);
 
 // The claim object comes from a server component via JSON.parse(JSON.stringify(...)),
 // so Dates are ISO strings here — this loose shape reflects that.
@@ -47,7 +49,7 @@ export function ClaimDetailTabs({
   return (
     <div>
       <div className="mb-4 flex gap-1 border-b border-slate-200">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !isCustomer || !STAFF_ONLY_TABS.has(t)).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -70,9 +72,9 @@ export function ClaimDetailTabs({
         />
       )}
       {tab === "Dokumente" && <DocumentsTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
-      {tab === "AI-Analyse" && <AiTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
+      {tab === "AI-Analyse" && !isCustomer && <AiTab claim={claim} canManage={canManage} onChanged={() => router.refresh()} />}
       {tab === "Kommunikation" && <CommunicationTab claim={claim} isCustomer={isCustomer} />}
-      {tab === "Audit-Log" && <AuditTab claimId={claim.id} />}
+      {tab === "Audit-Log" && !isCustomer && <AuditTab claimId={claim.id} />}
     </div>
   );
 }
@@ -148,8 +150,8 @@ function OverviewTab({ claim, agents, canManage, canApprove, statusChanges, deci
               <span className="font-semibold">Deckungshinweis:</span> {claim.coverage.message} Bitte vor der Entscheidung prüfen.
             </p>
           )}
-          <div className="flex justify-between"><span className="text-slate-500">AI-Status</span><span>{claim.aiStatus}</span></div>
-          <div className="flex justify-between items-center">
+          {claim.aiStatus && <div className="flex justify-between"><span className="text-slate-500">AI-Status</span><span>{claim.aiStatus}</span></div>}
+          {claim.emailStatus && <div className="flex justify-between items-center">
             <span className="text-slate-500">E-Mail-Status</span>
             <span className="flex items-center gap-2">
               {claim.emailStatus}
@@ -157,7 +159,7 @@ function OverviewTab({ claim, agents, canManage, canApprove, statusChanges, deci
                 <Button size="sm" variant="outline" onClick={retryEmail}>Erneut senden</Button>
               )}
             </span>
-          </div>
+          </div>}
         </CardContent>
       </Card>
 

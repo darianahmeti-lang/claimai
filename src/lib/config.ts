@@ -121,6 +121,11 @@ const baseSchema = z.object({
   RATE_LIMIT_UPLOAD_MAX: z.coerce.number().int().positive().default(100),
   RATE_LIMIT_UPLOAD_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
   CORS_ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
+  // Proxies in front of the app that append to X-Forwarded-For (1 = load
+  // balancer, 2 = CDN + load balancer, 0 = none: ignore the header).
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  // Sessions end after this many minutes without a request (in addition to SESSION_TTL_HOURS).
+  SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(24 * 60).default(60),
 
   // Cloudflare Turnstile protects the public, unauthenticated claim form.
   // The site key is public (it is rendered into the page); the secret key

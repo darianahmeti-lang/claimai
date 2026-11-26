@@ -102,8 +102,16 @@ export async function getCurrentSession(): Promise<AuthenticatedSession | null> 
 
   if (!session) return null;
   if (session.revokedAt) return null;
-  if (session.expiresAt.getTime() < Date.now()) return null;
+  const now = Date.now();
+  if (session.expiresAt.getTime() < now) return null;
   if (session.user.deletedAt) return null;
+  // Idle timeout: a session left alone (an unlocked office PC) ends on its
+  // own. Refreshed at most once a minute, not on every request.
+  const idleMs = now - session.lastSeenAt.getTime();
+  if (idleMs > config.SESSION_IDLE_MINUTES * 60_000) return null;
+  if (idleMs > 60_000) {
+    await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date(now) } }).catch(() => undefined);
+  }
 
   return {
     sessionId: session.id,

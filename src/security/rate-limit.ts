@@ -1,6 +1,7 @@
 import { RateLimiterRedis, RateLimiterMemory } from "rate-limiter-flexible";
 import Redis from "ioredis";
 import { config, isTest } from "@/lib/config";
+import { logger } from "@/lib/logger";
 
 /**
  * Distributed rate limiting (spec §24, §25). Backed by Redis in every real
@@ -27,7 +28,8 @@ export type LimiterName =
   | "ai-analysis"
   | "api-default"
   | "admin-api"
-  | "contact-form";
+  | "contact-form"
+  | "mfa-user";
 
 const LIMITER_SPECS: Record<LimiterName, { points: number; durationSeconds: number }> = {
   login: { points: config.RATE_LIMIT_LOGIN_MAX, durationSeconds: config.RATE_LIMIT_LOGIN_WINDOW_SECONDS },
@@ -38,6 +40,9 @@ const LIMITER_SPECS: Record<LimiterName, { points: number; durationSeconds: numb
   "api-default": { points: 300, durationSeconds: 60 },
   "admin-api": { points: 60, durationSeconds: 60 },
   "contact-form": { points: 5, durationSeconds: 3600 },
+  // Per account, whatever the IP: bounds guessing a second-factor code even
+  // for an attacker who already has the password and rotates addresses.
+  "mfa-user": { points: 10, durationSeconds: 900 },
 };
 
 const limiters = new Map<LimiterName, RateLimiterRedis | RateLimiterMemory>();
@@ -75,6 +80,7 @@ export async function checkRateLimit(name: LimiterName, key: string): Promise<Ra
     if (rejection instanceof Error) {
       // Redis unreachable: fail open but log — never take down the whole app
       // because the rate limiter backend is down, but this is alertable.
+      logger.error("rate-limit.backend_unavailable", { limiter: name, error: rejection.name });
       return { allowed: true };
     }
     const rej = rejection as { msBeforeNext: number };
@@ -82,8 +88,46 @@ export async function checkRateLimit(name: LimiterName, key: string): Promise<Ra
   }
 }
 
-export function clientIpFromHeaders(headers: Headers): string {
+/**
+ * The client's IP as seen by the closest trusted proxy.
+ *
+ * `X-Forwarded-For` is a list each proxy appends to; everything left of the
+ * entries added by our own proxies is whatever the client chose to send.
+ * Taking the first entry, as before, let anyone pick a new "IP" per request
+ * and slip past every IP-based limit. With TRUSTED_PROXY_HOPS proxies in
+ * front of the app (1 = load balancer only, 2 = CDN + load balancer), the
+ * client is the entry that many places from the right.
+ */
+export function clientIpFromHeaders(headers: Headers, trustedHops = config.TRUSTED_PROXY_HOPS): string {
   const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
+  if (forwarded && trustedHops > 0) {
+    const hops = forwarded.split(",").map((h) => h.trim()).filter(Boolean);
+    const ip = hops[Math.max(0, hops.length - trustedHops)];
+    if (ip) return ip;
+  }
   return headers.get("x-real-ip") ?? "unknown";
+}
+
+const usedOnce = new Map<string, number>();
+
+/**
+ * True the first time `key` is seen within `ttlSeconds`, false after.
+ * Used to make one-time codes (TOTP) single-use. Redis in real environments
+ * so it holds across instances; memory in unit tests. If Redis is down the
+ * code is accepted (fail open, logged) — the per-account rate limit still applies.
+ */
+export async function consumeOnce(key: string, ttlSeconds: number): Promise<boolean> {
+  if (isTest) {
+    const now = Date.now();
+    const until = usedOnce.get(key);
+    if (until && until > now) return false;
+    usedOnce.set(key, now + ttlSeconds * 1000);
+    return true;
+  }
+  try {
+    return (await getRedis().set(`once:${key}`, "1", "EX", ttlSeconds, "NX")) === "OK";
+  } catch (err) {
+    logger.error("rate-limit.backend_unavailable", { limiter: "consume-once", error: err instanceof Error ? err.name : "unknown" });
+    return true;
+  }
 }

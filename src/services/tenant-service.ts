@@ -190,7 +190,24 @@ export async function acceptInvitation(input: z.infer<typeof acceptInvitationSch
   return { userId: membership.userId, tenantId: membership.tenantId };
 }
 
+export class RoleChangeRefusedError extends Error {
+  readonly code = "ROLE_CHANGE_REFUSED";
+}
+
 export async function changeUserRole(tenantId: string, actorUserId: string, targetUserId: string, role: string) {
+  const current = await prisma.membership.findUnique({ where: { userId_tenantId: { userId: targetUserId, tenantId } } });
+  if (!current) throw new RoleChangeRefusedError("Diese Person ist nicht Mitglied dieses Mandanten.");
+  // A policyholder's portal access is not a staff account.
+  if (current.role === "CUSTOMER") {
+    throw new RoleChangeRefusedError("Die Rolle eines Kundenzugangs kann nicht geändert werden.");
+  }
+  // Never leave a tenant without an administrator — including by demoting oneself.
+  if (current.role === "TENANT_ADMIN" && role !== "TENANT_ADMIN") {
+    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
+    if (admins <= 1) {
+      throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin. Ernennen Sie zuerst eine weitere Person zum Admin.");
+    }
+  }
   const updated = await prisma.membership.update({
     where: { userId_tenantId: { userId: targetUserId, tenantId } },
     data: { role: role as never },

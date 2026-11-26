@@ -7,6 +7,7 @@ import { requireTenantContext, requireRole } from "@/server/tenant-context";
 import { assertClaimAccessible } from "@/server/claim-authz";
 import {
   getClaimForTenant,
+  customerClaimView,
   changeClaimStatus,
   assignClaim,
   reopenClaim,
@@ -44,9 +45,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     await recordAuditLog({ tenantId: ctx.tenant.id, actorUserId: ctx.session.userId, action: "CLAIM_VIEWED", targetType: "Claim", targetId: claim.id });
 
-    // Customers never see internal notes.
+    // Customers get an allow-listed view: no internal notes, AI analyses,
+    // reserves or staff details.
     if (ctx.membership.role === "CUSTOMER") {
-      claim.messages = claim.messages.filter((m) => m.visibility === "CUSTOMER");
+      return NextResponse.json({ claim: customerClaimView(claim) });
     }
 
     return NextResponse.json({ claim });
@@ -64,7 +66,7 @@ const patchSchema = z.object({
   // unknown status used to reach the state machine and fail there with a
   // generic error instead of a clean 400.
   toStatus: z.nativeEnum(ClaimStatus).optional(),
-  reason: z.string().optional(),
+  reason: z.string().max(2000).optional(),
   assigneeUserId: z.string().uuid().nullable().optional(),
 });
 

@@ -15,3 +15,6 @@ export function assertClaimAccessible(ctx: TenantContext, claim: Claim & { custo
 
 export const STAFF_ROLES = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"] as const;
 export const READ_ONLY_ROLES = ["AUDITOR", "VIEWER"] as const;
+
+/** Roles that may add documents and messages to a claim (a CUSTOMER only to their own). */
+export const UPLOAD_ROLES = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT", "CUSTOMER"] as const;

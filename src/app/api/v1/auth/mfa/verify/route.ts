@@ -27,7 +27,8 @@ export async function POST(req: NextRequest) {
     }
 
     const rl = await checkRateLimit("login", `mfa:${ip}:${userId}`);
-    if (!rl.allowed) {
+    const perUser = await checkRateLimit("mfa-user", userId);
+    if (!rl.allowed || !perUser.allowed) {
       return NextResponse.json({ error: { code: "RATE_LIMITED", message: "Zu viele Versuche." } }, { status: 429 });
     }
 

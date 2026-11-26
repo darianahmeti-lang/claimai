@@ -97,7 +97,10 @@ export function middleware(req: NextRequest) {
     if (UNSAFE_METHODS.has(req.method) && !req.headers.get("authorization")) {
       const cookieToken = req.cookies.get("claimai_csrf")?.value;
       const headerToken = req.headers.get("x-csrf-token");
-      const isWebhook = pathname.includes("/webhooks/");
+      // Only inbound provider callbacks (Stripe) authenticate by their own
+      // signature. The tenant's webhook settings under /api/v1/tenant/webhooks
+      // are cookie-authenticated and keep the CSRF check.
+      const isWebhook = pathname.startsWith("/api/webhooks/");
       if (!isWebhook && (!cookieToken || !headerToken || cookieToken !== headerToken)) {
         return applySecurityHeaders(
           NextResponse.json(

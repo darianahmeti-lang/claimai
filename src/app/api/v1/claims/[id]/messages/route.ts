@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
-import { requireTenantContext } from "@/server/tenant-context";
-import { assertClaimAccessible } from "@/server/claim-authz";
+import { requireTenantContext, requireRole } from "@/server/tenant-context";
+import { assertClaimAccessible, UPLOAD_ROLES } from "@/server/claim-authz";
 import { getClaimForTenant } from "@/services/claim-service";
 import { createMessageSchema, createMessage } from "@/services/message-service";
 
@@ -24,6 +24,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const ctx = await requireTenantContext();
+    // Auditors and viewers read; they do not write to the claimant or the file.
+    requireRole(ctx, [...UPLOAD_ROLES]);
     const claim = await getClaimForTenant(ctx.tenant.id, id);
     assertClaimAccessible(ctx, claim);
 

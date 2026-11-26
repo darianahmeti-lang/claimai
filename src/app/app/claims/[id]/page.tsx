@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireTenantContext, ForbiddenError } from "@/server/tenant-context";
 import { assertClaimAccessible } from "@/server/claim-authz";
-import { getClaimForTenant } from "@/services/claim-service";
+import { getClaimForTenant, customerClaimView } from "@/services/claim-service";
 import { statusChangesAvailableTo } from "@/domain/claim-workflow";
 import { ClaimStatusBadge, PriorityBadge } from "@/components/claims/status-badge";
 import { ClaimDetailTabs } from "@/components/claims/claim-detail-tabs";
@@ -21,12 +21,15 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
     throw err;
   }
 
-  const agents = await prisma.membership.findMany({
-    where: { tenantId: ctx.tenant.id, role: { in: ["CLAIMS_AGENT", "MANAGER", "TENANT_ADMIN"] }, status: "ACTIVE" },
-    include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } },
-  });
-
   const isCustomer = ctx.membership.role === "CUSTOMER";
+  // Everything passed to the client component ends up in the page payload,
+  // so a policyholder only ever receives the allow-listed view.
+  const agents = isCustomer
+    ? []
+    : await prisma.membership.findMany({
+        where: { tenantId: ctx.tenant.id, role: { in: ["CLAIMS_AGENT", "MANAGER", "TENANT_ADMIN"] }, status: "ACTIVE" },
+        include: { user: { select: { id: true, firstName: true, lastName: true, email: true } } },
+      });
   const canManage = ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"].includes(ctx.membership.role);
   // Committing the insurer to a payout, and reopening a settled claim, are
   // management decisions.
@@ -46,7 +49,7 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
         </div>
         <div className="flex items-center gap-2">
           <ClaimStatusBadge status={claim.status} />
-          <PriorityBadge priority={claim.priority} />
+          {!isCustomer && <PriorityBadge priority={claim.priority} />}
         </div>
       </div>
 
@@ -54,11 +57,11 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
         <div><dt className="text-slate-500">Schadentyp</dt><dd className="font-medium">{claim.claimType}</dd></div>
         <div><dt className="text-slate-500">Betrag</dt><dd className="font-medium">{formatChf(claim.amountCents)}</dd></div>
         <div><dt className="text-slate-500">Eingegangen</dt><dd className="font-medium">{formatDate(claim.createdAt)}</dd></div>
-        <div><dt className="text-slate-500">Zugewiesen an</dt><dd className="font-medium">{claim.assignedAgent ? `${claim.assignedAgent.firstName ?? ""} ${claim.assignedAgent.lastName ?? ""}`.trim() || claim.assignedAgent.email : "—"}</dd></div>
+        {!isCustomer && <div><dt className="text-slate-500">Zugewiesen an</dt><dd className="font-medium">{claim.assignedAgent ? `${claim.assignedAgent.firstName ?? ""} ${claim.assignedAgent.lastName ?? ""}`.trim() || claim.assignedAgent.email : "—"}</dd></div>}
       </dl>
 
       <ClaimDetailTabs
-        claim={JSON.parse(JSON.stringify(claim))}
+        claim={JSON.parse(JSON.stringify(isCustomer ? customerClaimView(claim) : claim))}
         agents={agents.map((a) => ({ id: a.user.id, name: `${a.user.firstName ?? ""} ${a.user.lastName ?? ""}`.trim() || a.user.email }))}
         canManage={canManage}
         canApprove={canApprove}

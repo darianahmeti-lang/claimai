@@ -17,13 +17,40 @@ export async function createExportRequest(tenantId: string, requestedById: strin
   return request;
 }
 
+export class PrivacyTargetNotFoundError extends Error {
+  readonly code = "TARGET_NOT_FOUND";
+  constructor() {
+    super("Der Datensatz wurde in diesem Mandanten nicht gefunden.");
+  }
+}
+
+/**
+ * Every target is looked up inside the caller's tenant before anything is
+ * changed. The id comes from the request, so without this check an admin of
+ * one insurer could delete another insurer's claims, customers or documents
+ * by id. ACCOUNT is the caller's own user (set by the route).
+ */
+async function assertTargetInTenant(tenantId: string, targetType: "ACCOUNT" | "CUSTOMER" | "CLAIM" | "DOCUMENT", targetId: string) {
+  const found =
+    targetType === "CLAIM"
+      ? await prisma.claim.findFirst({ where: { id: targetId, tenantId, deletedAt: null }, select: { id: true } })
+      : targetType === "CUSTOMER"
+        ? await prisma.customer.findFirst({ where: { id: targetId, tenantId, deletedAt: null }, select: { id: true } })
+        : targetType === "DOCUMENT"
+          ? await prisma.document.findFirst({ where: { id: targetId, tenantId, deletedAt: null }, select: { id: true } })
+          : await prisma.membership.findFirst({ where: { userId: targetId, tenantId }, select: { id: true } });
+  if (!found) throw new PrivacyTargetNotFoundError();
+}
+
 export async function createDeletionRequest(tenantId: string, requestedById: string, targetType: "ACCOUNT" | "CUSTOMER" | "CLAIM" | "DOCUMENT", targetId: string) {
+  await assertTargetInTenant(tenantId, targetType, targetId);
+
   // Claims tied to an active, unresolved insurance case cannot be deleted
   // outright (legal/contractual retention, spec §31) — they are marked
   // blocked with a reason rather than silently ignored.
   if (targetType === "CLAIM") {
-    const claim = await prisma.claim.findFirst({ where: { id: targetId, tenantId } });
-    if (claim && !["CLOSED", "ARCHIVED", "REJECTED"].includes(claim.status)) {
+    const claim = await prisma.claim.findFirstOrThrow({ where: { id: targetId, tenantId } });
+    if (!["CLOSED", "ARCHIVED", "REJECTED"].includes(claim.status)) {
       const blocked = await prisma.dataDeletionRequest.create({
         data: { tenantId, targetType, targetId, status: "BLOCKED", blockedReason: "Fall ist noch nicht abgeschlossen." },
       });
@@ -33,15 +60,17 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
 
   const request = await prisma.dataDeletionRequest.create({ data: { tenantId, targetType, targetId, status: "PENDING" } });
 
+  // updateMany with the tenant in the filter: even a bug above could not
+  // reach a record of another tenant.
   await prisma.$transaction(async (tx) => {
     if (targetType === "CLAIM") {
-      await tx.claim.update({ where: { id: targetId }, data: { deletedAt: new Date() } });
+      await tx.claim.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
     } else if (targetType === "CUSTOMER") {
-      await tx.customer.update({ where: { id: targetId }, data: { deletedAt: new Date() } });
+      await tx.customer.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
     } else if (targetType === "ACCOUNT") {
       await tx.user.update({ where: { id: targetId }, data: { deletedAt: new Date() } });
     } else if (targetType === "DOCUMENT") {
-      await tx.document.update({ where: { id: targetId }, data: { deletedAt: new Date() } });
+      await tx.document.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
     }
   });
 

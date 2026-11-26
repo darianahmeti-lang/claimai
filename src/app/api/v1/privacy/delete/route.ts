@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { toApiResponse } from "@/lib/api-error";
+import { toApiResponse, ApiError } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
-import { createDeletionRequest } from "@/services/privacy-service";
+import { createDeletionRequest, PrivacyTargetNotFoundError } from "@/services/privacy-service";
 
 const schema = z.object({
   targetType: z.enum(["ACCOUNT", "CUSTOMER", "CLAIM", "DOCUMENT"]),
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     const input = await parseJsonBody(req, schema);
 
     const targetId = input.targetType === "ACCOUNT" ? ctx.session.userId : input.targetId;
-    if (!targetId) throw new Error("targetId is required for this targetType.");
+    if (!targetId) throw new ApiError(400, "TARGET_ID_REQUIRED", "targetId ist für diesen Typ erforderlich.");
 
     // Only self-account deletion is available to every role; anything
     // broader requires staff privileges.
@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
     const request = await createDeletionRequest(ctx.tenant.id, ctx.session.userId, input.targetType, targetId);
     return NextResponse.json({ request });
   } catch (err) {
+    if (err instanceof PrivacyTargetNotFoundError) return toApiResponse(new ApiError(404, err.code, err.message));
     return toApiResponse(err);
   }
 }
