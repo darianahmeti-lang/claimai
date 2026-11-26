@@ -17,10 +17,27 @@ import {
 import { recordAuditLog } from "@/services/audit-service";
 import { recordClaimAccessDenied, type ClaimRequestContext } from "@/server/access-denied-audit";
 import { clientIpFromHeaders } from "@/security/rate-limit";
+import { apiKeyContext } from "@/server/api-key-auth";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
+
+    // Read access for the tenant's own systems, e.g. after a webhook named
+    // this claim. A claim of another tenant is refused like any other.
+    const api = await apiKeyContext(req);
+    if (api) {
+      const claim = await getClaimForTenant(api.tenant.id, id);
+      await recordAuditLog({
+        tenantId: api.tenant.id,
+        action: "CLAIM_VIEWED",
+        targetType: "Claim",
+        targetId: claim.id,
+        metadata: { via: "api-key", apiKeyId: api.apiKey.id, apiKeyName: api.apiKey.name },
+      });
+      return NextResponse.json({ claim });
+    }
+
     const ctx = await requireTenantContext();
     const claim = await getClaimForTenant(ctx.tenant.id, id);
     assertClaimAccessible(ctx, claim);

@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { config, isProduction } from "@/lib/config";
 import { generateSecureToken, hashToken } from "@/security/password";
@@ -78,6 +78,14 @@ export interface AuthenticatedSession {
 
 /** Reads and validates the current session from cookies (Server Components / Route Handlers). */
 export async function getCurrentSession(): Promise<AuthenticatedSession | null> {
+  // A request carrying an Authorization header is a programmatic client and
+  // skips the CSRF check in the middleware. It must therefore never be
+  // authenticated by the session cookie as well — otherwise adding any
+  // Authorization header to a browser request would turn the CSRF check off
+  // for a cookie-authenticated call. Such requests authenticate with an API
+  // key, on the endpoints that accept one (src/server/api-key-auth.ts).
+  if ((await headers()).get("authorization")) return null;
+
   const jar = await cookies();
   const token = jar.get(config.SESSION_COOKIE_NAME)?.value;
   if (!token) return null;

@@ -197,6 +197,9 @@ Versioned REST API under `/api/v1/`. See
 the core endpoints, or view it interactively at
 https://editor.swagger.io by pasting the file contents.
 
+A customer's own systems read claims with a tenant API key (read-only,
+`Authorization: Bearer clm_…`); see [`docs/API.md`](docs/API.md).
+
 ## Security & privacy documentation
 
 - [`SECURITY.md`](SECURITY.md) — security policy, controls by layer, known trade-offs

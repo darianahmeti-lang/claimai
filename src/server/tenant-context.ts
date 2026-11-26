@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession, type AuthenticatedSession } from "@/security/session";
 import type { Membership, Role, Tenant } from "@prisma/client";
@@ -44,7 +44,17 @@ export interface TenantContext {
  */
 export async function requireTenantContext(): Promise<TenantContext> {
   const session = await getCurrentSession();
-  if (!session) throw new UnauthorizedError();
+  if (!session) {
+    // An API key only opens the endpoints that accept one; everywhere else
+    // say so rather than answer "please sign in".
+    if ((await headers()).get("authorization")) {
+      throw new ForbiddenError(
+        "Authorization header on an endpoint that requires a user session.",
+        "Dieser Endpunkt ist mit einem API-Key nicht zugänglich.",
+      );
+    }
+    throw new UnauthorizedError();
+  }
 
   const jar = await cookies();
   const requestedTenantId = jar.get(ACTIVE_TENANT_COOKIE)?.value;

@@ -14,9 +14,11 @@ servers:
   - url: http://localhost:3000/api/v1
     description: Local development
 
+# Session cookie everywhere. A tenant API key is accepted only where an
+# operation lists apiKeyAuth itself (reading claims); elsewhere a request
+# with an Authorization header is refused with 403.
 security:
   - cookieAuth: []
-  - apiKeyAuth: []
 
 components:
   securitySchemes:
@@ -27,7 +29,10 @@ components:
     apiKeyAuth:
       type: http
       scheme: bearer
-      description: Tenant API key, prefixed `clm_live_` or `clm_test_`.
+      description: >-
+        Tenant API key, prefixed `clm_live_` or `clm_test_`. Read-only: accepted
+        by GET /claims and GET /claims/{id} only, limited to 300 requests per
+        minute per key. See docs/API.md.
   schemas:
     Error:
       type: object
@@ -134,6 +139,9 @@ paths:
   /claims:
     get:
       summary: List claims for the current tenant (paginated, filterable)
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
       parameters:
         - in: query
           name: status
@@ -183,6 +191,9 @@ paths:
   /claims/{id}:
     get:
       summary: Get a single claim (tenant- and role-scoped)
+      security:
+        - cookieAuth: []
+        - apiKeyAuth: []
       parameters:
         - in: path
           name: id
