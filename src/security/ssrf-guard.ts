@@ -34,6 +34,11 @@ function isPrivateIp(ip: string): boolean {
   return false;
 }
 
+/** True for an address no outbound request may connect to. */
+export function isBlockedAddress(ip: string): boolean {
+  return isPrivateIp(ip) || METADATA_IPS.has(ip);
+}
+
 export class SsrfBlockedError extends Error {
   constructor(message: string) {
     super(message);

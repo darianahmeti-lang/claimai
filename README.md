@@ -197,6 +197,12 @@ Versioned REST API under `/api/v1/`. See
 the core endpoints, or view it interactively at
 https://editor.swagger.io by pasting the file contents.
 
+Outgoing webhooks notify a customer's systems of claim events
+(created, status changed, closed, AI analysis done, updated), signed with
+HMAC-SHA256 and without personal data. See
+[`docs/WEBHOOKS.md`](docs/WEBHOOKS.md) for events, payloads, signature
+verification and retries.
+
 ## Security & privacy documentation
 
 - [`SECURITY.md`](SECURITY.md) — security policy, controls by layer, known trade-offs

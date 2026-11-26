@@ -25,7 +25,11 @@ export function startWorkers() {
     new Worker(QUEUE_NAMES.emailSend, (job) => processEmailSendJob(job.data.emailEventId), { connection, concurrency: 5 }),
     new Worker(QUEUE_NAMES.retentionCleanup, () => runRetentionCleanup(), { connection, concurrency: 1 }),
     new Worker(QUEUE_NAMES.exportGenerate, (job) => handleExportGenerate(job.data), { connection, concurrency: 2 }),
-    new Worker(QUEUE_NAMES.webhookDeliver, (job) => handleWebhookDeliver(job.data), { connection, concurrency: 5 }),
+    new Worker(
+      QUEUE_NAMES.webhookDeliver,
+      (job) => handleWebhookDeliver(job.data, { number: job.attemptsMade + 1, max: job.opts.attempts ?? 1 }),
+      { connection, concurrency: 5 },
+    ),
   ];
 
   for (const worker of workers) {
