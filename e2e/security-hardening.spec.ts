@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, request } from "@playwright/test";
+import { hash } from "@node-rs/argon2";
 import { PrismaClient } from "@prisma/client";
 import crypto from "node:crypto";
 import { clientForUser } from "./helpers";
@@ -7,7 +8,8 @@ import { clientForUser } from "./helpers";
  * Route-level checks for the Phase 2 security fixes, against the running
  * server (docs/ASSESSMENT.md): read-only roles cannot write to a claim, a
  * policyholder receives only the allow-listed claim view (API and page),
- * and privacy deletion cannot reach another tenant. Synthetic data only.
+ * privacy deletion cannot reach another tenant, and the remaining route-level
+ * fixes (S4, S6, S8, S12) hold. Synthetic data only.
  */
 const prisma = new PrismaClient();
 const suffix = crypto.randomUUID().slice(0, 8);
@@ -106,4 +108,67 @@ test("tenant webhook management requires the CSRF token", async ({ baseURL }) =>
   const res = await api.delete(`/api/v1/tenant/webhooks/${crypto.randomUUID()}`, { headers: { "x-csrf-token": "" } });
   expect(res.status()).toBe(403);
   expect((await res.json()).error.code).toBe("CSRF_VALIDATION_FAILED");
+});
+
+test("S4: second-factor codes are limited per account, whatever the client claims its IP is", async ({ baseURL }) => {
+  const password = "correct-horse-battery-staple-9";
+  const user = await prisma.user.create({
+    data: { email: `e2e-hard-mfa-${suffix}@example.invalid`, passwordHash: await hash(password), emailVerifiedAt: new Date(), mfaEnabled: true },
+  });
+  const ctx = await request.newContext({ baseURL });
+  await ctx.get("/login");
+  const csrf = (await ctx.storageState()).cookies.find((c) => c.name === "claimai_csrf")!.value;
+  const login = await ctx.post("/api/v1/auth/login", { headers: { "x-csrf-token": csrf }, data: { email: user.email, password } });
+  expect((await login.json()).mfaRequired).toBe(true);
+
+  const statuses: number[] = [];
+  for (let i = 1; i <= 11; i++) {
+    const res = await ctx.post("/api/v1/auth/mfa/verify", {
+      headers: { "x-csrf-token": csrf, "x-forwarded-for": `198.51.100.${i}` },
+      data: { code: "000000" },
+    });
+    statuses.push(res.status());
+  }
+  expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
+  expect(statuses[10]).toBe(429);
+});
+
+test("S8: the last admin cannot be demoted", async ({ baseURL }) => {
+  const api = await clientForUser(baseURL, prisma, a.admin.id);
+  const res = await api.patch(`/api/v1/tenant/users/${a.admin.id}/role`, { data: { role: "MANAGER" } });
+  expect(res.status()).toBe(409);
+  expect((await prisma.membership.findFirstOrThrow({ where: { userId: a.admin.id, tenantId: a.tenant.id } })).role).toBe("TENANT_ADMIN");
+});
+
+test("S12: claims are assigned to staff only, and a reason has a length limit", async ({ baseURL }) => {
+  const api = await clientForUser(baseURL, prisma, a.admin.id);
+  const toViewer = await api.patch(`/api/v1/claims/${a.claim.id}`, { data: { action: "ASSIGN", assigneeUserId: a.viewer.id } });
+  expect(toViewer.status()).toBe(403);
+  const long = await api.patch(`/api/v1/claims/${a.claim.id}`, {
+    data: { action: "TRANSITION_STATUS", toStatus: "NEEDS_INFORMATION", reason: "x".repeat(2001) },
+  });
+  expect(long.status()).toBe(400);
+});
+
+test("S12: a human decision on an AI run is recorded once and only for a completed run", async ({ baseURL }) => {
+  const api = await clientForUser(baseURL, prisma, a.admin.id);
+  const run = await prisma.aIRun.findFirstOrThrow({ where: { claimId: a.claim.id } });
+  const first = await api.post(`/api/v1/claims/${a.claim.id}/ai-runs/${run.id}/decision`, { data: { decision: "ACCEPTED" } });
+  expect(first.status()).toBe(200);
+  const second = await api.post(`/api/v1/claims/${a.claim.id}/ai-runs/${run.id}/decision`, {
+    data: { decision: "OVERRIDDEN", overrideReason: "Nachträglich anders" },
+  });
+  expect(second.status()).toBe(409);
+  expect((await prisma.aIRun.findUniqueOrThrow({ where: { id: run.id } })).humanDecision).toBe("ACCEPTED");
+
+  const running = await prisma.aIRun.create({
+    data: { tenantId: a.tenant.id, claimId: a.claim.id, provider: "mock", model: "m", promptVersion: "v", status: "RUNNING" },
+  });
+  const early = await api.post(`/api/v1/claims/${a.claim.id}/ai-runs/${running.id}/decision`, { data: { decision: "ACCEPTED" } });
+  expect(early.status()).toBe(409);
+});
+
+test("S12: responses carry no framework fingerprint", async ({ baseURL }) => {
+  const res = await (await request.newContext({ baseURL })).get("/login");
+  expect(res.headers()["x-powered-by"]).toBeUndefined();
 });
