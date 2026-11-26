@@ -73,6 +73,7 @@ model Tenant {
   messages              Message[]
   aiRuns                AIRun[]
   dataDeletionRequests  DataDeletionRequest[]
+  ssoConnection         TenantSsoConnection?
 
   @@index([status])
 }
@@ -183,6 +184,41 @@ model Session {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Single sign-on (OpenID Connect)
+// ---------------------------------------------------------------------------
+
+/// A tenant's connection to its own identity provider. Configured by a super
+/// admin only: whoever sets `emailDomains` decides which addresses this
+/// provider may sign in, so a tenant must not be able to claim a domain on
+/// its own.
+model TenantSsoConnection {
+  id                    String   @id @default(uuid())
+  tenantId              String   @unique
+  enabled               Boolean  @default(false)
+
+  issuerUrl             String
+  clientId              String
+  /// AES-256-GCM, see src/security/secret-box.ts. Never returned by the API.
+  clientSecretEncrypted String
+
+  /// Lower-case email domains this provider signs in. A domain belongs to at
+  /// most one connection (checked in the service); only addresses in these
+  /// domains are accepted from the provider.
+  emailDomains          String[]
+  /// Refuse password login for these domains (super admins excepted).
+  enforceSso            Boolean  @default(false)
+  /// Create the account and membership on first sign-in; otherwise only
+  /// existing members of the tenant can use SSO.
+  autoProvision         Boolean  @default(false)
+  defaultRole           Role     @default(VIEWER)
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  tenant                Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
 
 model EmailVerificationToken {

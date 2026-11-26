@@ -213,7 +213,9 @@ https://editor.swagger.io by pasting the file contents.
 Everything described above is implemented and tested. A few things
 explicitly required by a full enterprise rollout are deliberately scoped
 as **documented, not implemented**, and are called out rather than faked:
-- SSO/SAML, SCIM (behind `FEATURE_SSO`, off — never shown as available in the UI while off)
+- SAML and SCIM. Single sign-on itself is implemented over OpenID Connect
+  (behind `FEATURE_SSO`, see [`docs/SSO.md`](docs/SSO.md)); providers that
+  only speak SAML, and automatic deprovisioning via SCIM, are not supported
 - A dedicated legal-hold feature for retention (see `docs/privacy/retention-policy.md`)
 - SOC 2/ISO 27001 certification (not claimed anywhere in the app or docs)
 
