@@ -203,6 +203,9 @@ HMAC-SHA256 and without personal data. See
 [`docs/WEBHOOKS.md`](docs/WEBHOOKS.md) for events, payloads, signature
 verification and retries.
 
+A customer's own systems read claims with a tenant API key (read-only,
+`Authorization: Bearer clm_…`); see [`docs/API.md`](docs/API.md).
+
 ## Security & privacy documentation
 
 - [`SECURITY.md`](SECURITY.md) — security policy, controls by layer, known trade-offs

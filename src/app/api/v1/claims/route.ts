@@ -2,18 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
+import { apiKeyContext } from "@/server/api-key-auth";
 import { createClaimSchema, createClaim, listClaims, maybeTriggerClaimAnalysis } from "@/services/claim-service";
 import { recordUsage } from "@/services/billing-service";
 import type { ClaimStatus } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
   try {
-    const ctx = await requireTenantContext();
+    // A tenant API key reads the tenant's claims like staff do; without
+    // one, the signed-in user's session and role decide.
+    const api = await apiKeyContext(req);
+    const ctx = api ? null : await requireTenantContext();
+    const tenantId = api ? api.tenant.id : ctx!.tenant.id;
     const { searchParams } = new URL(req.url);
 
-    const result = await listClaims(ctx.tenant.id, {
+    const result = await listClaims(tenantId, {
       // Same rule the single-claim route enforces via assertClaimAccessible.
-      restrictToCustomerUserId: ctx.membership.role === "CUSTOMER" ? ctx.session.userId : undefined,
+      restrictToCustomerUserId: ctx?.membership.role === "CUSTOMER" ? ctx.session.userId : undefined,
       status: (searchParams.get("status") as ClaimStatus) || undefined,
       claimType: searchParams.get("claimType") || undefined,
       priority: searchParams.get("priority") || undefined,

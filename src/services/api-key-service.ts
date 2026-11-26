@@ -19,15 +19,23 @@ export async function createApiKey(tenantId: string, actorUserId: string, name: 
 }
 
 export async function revokeApiKey(tenantId: string, actorUserId: string, apiKeyId: string) {
-  await prisma.apiKey.updateMany({ where: { id: apiKeyId, tenantId }, data: { revokedAt: new Date() } });
-  await recordAuditLog({ tenantId, actorUserId, action: "API_KEY_REVOKED", targetType: "ApiKey", targetId: apiKeyId });
+  const revoked = await prisma.apiKey.updateMany({ where: { id: apiKeyId, tenantId, revokedAt: null }, data: { revokedAt: new Date() } });
+  // No audit entry for a key that is not this tenant's or already revoked.
+  if (revoked.count > 0) {
+    await recordAuditLog({ tenantId, actorUserId, action: "API_KEY_REVOKED", targetType: "ApiKey", targetId: apiKeyId });
+  }
+  return revoked.count > 0;
 }
 
+/** The key's record if it is valid, not revoked, and its tenant is active; otherwise null. */
 export async function verifyApiKey(rawKey: string) {
   const hashed = hashToken(rawKey);
   const key = await prisma.apiKey.findUnique({ where: { hashedKey: hashed }, include: { tenant: true } });
-  if (!key || key.revokedAt) return null;
-  await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
+  if (!key || key.revokedAt || key.tenant.status !== "ACTIVE") return null;
+  // At most one write a minute per key, not one per request.
+  if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > 60_000) {
+    await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } });
+  }
   return key;
 }
 
