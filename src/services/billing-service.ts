@@ -18,22 +18,16 @@ export function billingIsLive(): boolean {
 }
 
 /**
- * Creates a Stripe Checkout session, or — when Stripe is not configured
- * (the default for a pilot/demo) — activates the plan directly in mock
- * mode so the pricing/upgrade flow is always demonstrable end-to-end
- * (spec §38, §192: never claim real pricing without configured Stripe).
+ * Creates a real Stripe Checkout session. A missing billing configuration
+ * must never create or activate a local subscription: paid access is only
+ * granted after a verified Stripe webhook confirms the subscription state.
  */
 export async function startCheckout(tenantId: string, planId: string, successUrl: string, cancelUrl: string) {
   const plan = getPlan(planId);
-  if (!plan) throw new Error("Unknown plan.");
+  if (!plan || plan.id === "enterprise") throw new Error("Unknown or unsupported plan.");
 
   if (!billingIsLive()) {
-    await prisma.subscription.upsert({
-      where: { tenantId },
-      create: { tenantId, plan: planId, status: "ACTIVE" },
-      update: { plan: planId, status: "ACTIVE" },
-    });
-    return { mode: "mock" as const, redirectUrl: successUrl };
+    throw new Error("Online-Abrechnung ist noch nicht eingerichtet. Es wurde kein Abonnement aktiviert.");
   }
 
   const priceId = plan.priceEnvKey ? config[plan.priceEnvKey] : undefined;
@@ -53,15 +47,17 @@ export async function startCheckout(tenantId: string, planId: string, successUrl
     success_url: successUrl,
     cancel_url: cancelUrl,
     client_reference_id: tenantId,
+    subscription_data: { metadata: { tenantId } },
   });
 
   await prisma.subscription.upsert({
     where: { tenantId },
     create: { tenantId, plan: planId, status: "INCOMPLETE", stripeCustomerId: customerId },
-    update: { stripeCustomerId: customerId },
+    update: { plan: planId, status: "INCOMPLETE", stripeCustomerId: customerId },
   });
 
-  return { mode: "stripe" as const, redirectUrl: session.url! };
+  if (!session.url) throw new Error("Stripe did not return a Checkout URL.");
+  return { mode: "stripe" as const, redirectUrl: session.url };
 }
 
 export async function createBillingPortalSession(tenantId: string, returnUrl: string): Promise<string> {
@@ -79,7 +75,6 @@ export async function handleStripeWebhook(rawBody: string, signature: string): P
   const stripe = getStripe();
   const event = stripe.webhooks.constructEvent(rawBody, signature, config.STRIPE_WEBHOOK_SECRET);
 
-  // Idempotency: Stripe event IDs are unique; skip if we've already recorded this invoice/event.
   switch (event.type) {
     case "customer.subscription.updated":
     case "customer.subscription.created": {
@@ -147,7 +142,7 @@ function mapStripeStatus(status: Stripe.Subscription.Status): "TRIALING" | "ACTI
 }
 
 export async function recordUsage(tenantId: string, field: "claimsCreated" | "documentsUploaded" | "aiTokensUsed" | "apiCalls", delta = 1) {
-  const period = new Date().toISOString().slice(0, 7); // YYYY-MM
+  const period = new Date().toISOString().slice(0, 7);
   await prisma.usageRecord.upsert({
     where: { tenantId_period: { tenantId, period } },
     create: { tenantId, period, [field]: delta },
