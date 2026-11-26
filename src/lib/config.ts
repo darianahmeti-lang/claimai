@@ -13,12 +13,32 @@ const boolFromString = z
   .optional()
   .transform((v) => v === "true" || v === "1");
 
+/**
+ * A blank line in a .env file (`LEGAL_PHONE=`) arrives as an empty string,
+ * not as an absent variable. Treat it as unset, so an example file copied as
+ * is reads as "not configured" rather than as a configured empty value.
+ */
+const blankAsUnset = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+const optionalText = z.preprocess(blankAsUnset, z.string().trim().optional());
+
 const baseSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_ENV: z.enum(["development", "staging", "production"]).default("development"),
   APP_URL: z.string().url().default("http://localhost:3000"),
   APP_NAME: z.string().default("ClaimAI"),
   PRODUCTION_DATA_ALLOWED: boolFromString,
+
+  // The legal entity operating this installation, shown in the Impressum and
+  // named in the privacy policy and terms. Required in production (see
+  // validateProductionConfig); never filled with a default, so a page can
+  // never present an invented company as the provider.
+  LEGAL_COMPANY_NAME: optionalText,
+  LEGAL_COMPANY_ADDRESS: optionalText,
+  LEGAL_CONTACT_EMAIL: z.preprocess(blankAsUnset, z.string().trim().email().optional()),
+  LEGAL_PHONE: optionalText,
+  LEGAL_REPRESENTATIVES: optionalText,
+  LEGAL_REGISTER_ENTRY: optionalText,
+  LEGAL_VAT_ID: optionalText,
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   REDIS_URL: z.string().min(1, "REDIS_URL is required"),
@@ -195,6 +215,14 @@ function validateProductionConfig(e: AppEnv) {
   // field and a per-IP rate limit are not a bot defence on their own.
   if (!e.TURNSTILE_SITE_KEY || !e.TURNSTILE_SECRET_KEY) {
     problems.push("TURNSTILE_SITE_KEY/TURNSTILE_SECRET_KEY required in production to protect the public claim form");
+  }
+  // A public site without the operator's identity has no valid Impressum,
+  // and its privacy policy and terms would name nobody as the responsible
+  // party.
+  if (!e.LEGAL_COMPANY_NAME || !e.LEGAL_COMPANY_ADDRESS || !e.LEGAL_CONTACT_EMAIL) {
+    problems.push(
+      "LEGAL_COMPANY_NAME/LEGAL_COMPANY_ADDRESS/LEGAL_CONTACT_EMAIL required in production for the Impressum, privacy policy and terms",
+    );
   }
   if (!e.PRODUCTION_DATA_ALLOWED) {
     problems.push(

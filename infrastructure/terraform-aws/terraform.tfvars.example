@@ -25,6 +25,17 @@ support_email = "support@your-domain.example"
 smtp_host     = "email-smtp.eu-central-1.amazonaws.com"
 smtp_port     = 587
 
+# --- Provider identity (Impressum, privacy policy, terms) ---------------------
+# Required: the application does not start in production without the first
+# three. Use the company's registered details, not a placeholder.
+legal_company_name    = "<registered company name>"
+legal_company_address = "<street, postcode, town, country>"
+legal_contact_email   = "contact@your-domain.example"
+# legal_phone           = ""
+# legal_representatives = ""
+# legal_register_entry  = "CHE-123.456.789"
+# legal_vat_id          = ""
+
 # --- AI ----------------------------------------------------------------------
 # The model must belong to the selected provider's family; the application
 # refuses to start on a mismatch (src/lib/config.ts).
