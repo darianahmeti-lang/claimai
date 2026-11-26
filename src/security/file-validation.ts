@@ -20,6 +20,8 @@ export const ALLOWED_MIME_TYPES = new Set([
 
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
 export const MAX_DOCUMENTS_PER_CLAIM = 20;
+/** Upper bound for one multipart upload request, checked before the body is read. */
+export const MAX_UPLOAD_REQUEST_BYTES = 100 * 1024 * 1024;
 
 export interface FileValidationResult {
   valid: boolean;
@@ -40,10 +42,10 @@ export async function validateUploadedFile(buffer: Buffer, originalFilename: str
   const checksumSha256 = crypto.createHash("sha256").update(buffer).digest("hex");
 
   if (buffer.length === 0) {
-    return { valid: false, reason: "File is empty.", sanitizedFilename, checksumSha256 };
+    return { valid: false, reason: "Die Datei ist leer.", sanitizedFilename, checksumSha256 };
   }
   if (buffer.length > MAX_FILE_SIZE_BYTES) {
-    return { valid: false, reason: "File exceeds the maximum allowed size (25 MB).", sanitizedFilename, checksumSha256 };
+    return { valid: false, reason: "Die Datei ist grösser als 25 MB.", sanitizedFilename, checksumSha256 };
   }
 
   const detected = await fileTypeFromBuffer(buffer);
@@ -61,7 +63,7 @@ export async function validateUploadedFile(buffer: Buffer, originalFilename: str
   if (!finalMime || !ALLOWED_MIME_TYPES.has(finalMime)) {
     return {
       valid: false,
-      reason: "Unsupported file type. Allowed: PDF, JPG, PNG, HEIC.",
+      reason: "Dateityp nicht unterstützt. Erlaubt sind PDF, JPG, PNG und HEIC.",
       detectedMimeType: finalMime,
       sanitizedFilename,
       checksumSha256,

@@ -8,7 +8,7 @@ import { recordAuditLog } from "@/services/audit-service";
 
 const schema = z.object({
   decision: z.enum(["ACCEPTED", "OVERRIDDEN"]),
-  overrideReason: z.string().max(1000).optional(),
+  overrideReason: z.string().trim().max(1000).optional(),
 });
 
 /**
@@ -29,6 +29,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const run = await prisma.aIRun.findFirst({ where: { id: runId, claimId: id, tenantId: ctx.tenant.id } });
     if (!run) throw new ApiError(404, "AI_RUN_NOT_FOUND", "AI-Analyse nicht gefunden.");
+    if (run.status !== "COMPLETED") throw new ApiError(409, "AI_RUN_NOT_COMPLETED", "Diese Analyse ist nicht abgeschlossen.");
+    // A recorded human decision is part of the file; it is not overwritten.
+    // A new analysis run gets its own decision.
+    if (run.humanDecision && run.humanDecision !== "PENDING") {
+      throw new ApiError(409, "AI_DECISION_EXISTS", "Zu dieser Analyse wurde bereits entschieden.");
+    }
 
     const updated = await prisma.aIRun.update({
       where: { id: run.id },

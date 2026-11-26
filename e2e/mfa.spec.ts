@@ -63,7 +63,8 @@ test.describe("MFA requirement", () => {
     };
   }
 
-  const totp = (secret: string) => new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate();
+  const totp = (secret: string, timestamp = Date.now()) =>
+    new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(secret) }).generate({ timestamp });
 
   test.beforeAll(async ({ baseURL }) => {
     tenantId = (await prisma.tenant.create({ data: { name: `E2E MFA ${suffix}`, slug: `e2e-mfa-${suffix}` } })).id;
@@ -149,7 +150,9 @@ test.describe("MFA requirement", () => {
     expect(wrong.status()).toBe(400);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: users.agent.id } })).mfaEnabled).toBe(true);
 
-    const right = await api.delete("/api/v1/auth/mfa/setup", { data: { code: totp(agentSecret) } });
+    // The current code was already used to log in, and codes are single use;
+    // the next period's code is within the accepted window.
+    const right = await api.delete("/api/v1/auth/mfa/setup", { data: { code: totp(agentSecret, Date.now() + 30_000) } });
     expect(right.status()).toBe(200);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: users.agent.id } })).mfaEnabled).toBe(false);
   });

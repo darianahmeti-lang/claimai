@@ -68,7 +68,8 @@ export function findInjectionAttempts(input: PromptInput): Finding[] {
   const out: Finding[] = [];
   const sources: { source: "CLAIM_FORM" | "DOCUMENT"; documentId: string | null; text: string }[] = [
     { source: "CLAIM_FORM", documentId: null, text: `${input.claim.description}\n${input.claim.location ?? ""}` },
-    ...input.documents.map((d) => ({ source: "DOCUMENT" as const, documentId: d.documentId, text: d.text })),
+    // The filename is claimant-chosen and reaches the prompt too.
+    ...input.documents.map((d) => ({ source: "DOCUMENT" as const, documentId: d.documentId, text: `${d.filename}\n${d.text}` })),
   ];
   for (const s of sources) {
     for (const re of INJECTION) {

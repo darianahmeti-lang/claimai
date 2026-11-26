@@ -181,6 +181,8 @@ model Session {
   createdAt    DateTime  @default(now())
   expiresAt    DateTime
   revokedAt    DateTime?
+  /// Last request seen with this session; idle sessions end after SESSION_IDLE_MINUTES.
+  lastSeenAt   DateTime  @default(now())
   mfaVerified  Boolean   @default(false)
   /// "password" or "sso". An SSO session meets an MFA requirement: the
   /// customer's identity provider enforces its own second factor.

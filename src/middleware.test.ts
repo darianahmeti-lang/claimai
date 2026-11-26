@@ -116,3 +116,19 @@ describe("Content-Security-Policy: what development must not loosen", () => {
     expect(run().headers.get("Strict-Transport-Security")).toContain("max-age=");
   });
 });
+
+describe("CSRF exemption is limited to inbound provider callbacks", () => {
+  it.each([
+    ["DELETE", "/api/v1/tenant/webhooks/00000000-0000-0000-0000-000000000000"],
+    ["POST", "/api/v1/tenant/webhooks/00000000-0000-0000-0000-000000000000/test"],
+    ["POST", "/api/v1/tenant/webhooks/a/deliveries/b/redeliver"],
+  ])("requires the CSRF token for %s %s", (method, path) => {
+    const res = run(path, { method });
+    expect(res.status).toBe(403);
+  });
+
+  it("lets the Stripe callback through without a CSRF token (it is signature-checked)", () => {
+    const res = run("/api/webhooks/stripe", { method: "POST" });
+    expect(res.status).not.toBe(403);
+  });
+});

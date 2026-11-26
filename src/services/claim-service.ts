@@ -548,8 +548,16 @@ export async function assignClaim(tenantId: string, claimId: string, assigneeUse
   if (!claim) throw new ForbiddenError("Claim not found in this tenant.");
 
   if (assigneeUserId) {
-    const membership = await prisma.membership.findFirst({ where: { tenantId, userId: assigneeUserId, status: "ACTIVE" } });
-    if (!membership) throw new ForbiddenError("Assignee is not an active member of this tenant.");
+    // Only people who can work on a claim can be responsible for it.
+    const membership = await prisma.membership.findFirst({
+      where: { tenantId, userId: assigneeUserId, status: "ACTIVE", role: { in: ["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT"] } },
+    });
+    if (!membership) {
+      throw new ForbiddenError(
+        "Assignee is not an active staff member of this tenant.",
+        "Fälle können nur aktiven Sachbearbeitenden, Managern oder Admins zugewiesen werden.",
+      );
+    }
   }
 
   const updated = await prisma.claim.update({ where: { id: claim.id }, data: { assignedUserId: assigneeUserId } });
@@ -601,4 +609,59 @@ export async function evaluateRulesForClaim(tenantId: string, claimId: string): 
   }
 
   return appliedActions;
+}
+
+type ClaimDetail = Awaited<ReturnType<typeof getClaimForTenant>>;
+
+/** Statuses after which the insurer's financial decision is the claimant's business. */
+const DECIDED_STATUSES = new Set(["APPROVED", "SETTLEMENT", "PAID", "CLOSED"]);
+
+/**
+ * What a policyholder (role CUSTOMER) may see of their own claim. Built as
+ * an allow-list, so a field added to the claim later stays internal until
+ * someone decides otherwise: no internal notes, AI analyses, rule results,
+ * reserves, coverage hints, status reasons or staff names.
+ */
+export function customerClaimView(claim: ClaimDetail) {
+  const decided = DECIDED_STATUSES.has(claim.status);
+  return {
+    id: claim.id,
+    claimNumber: claim.claimNumber,
+    status: claim.status,
+    claimType: claim.claimType,
+    incidentDate: claim.incidentDate,
+    incidentTime: claim.incidentTime,
+    location: claim.location,
+    description: claim.description,
+    policyNumber: claim.policyNumber,
+    amountCents: claim.amountCents,
+    currency: claim.currency,
+    approvedAmountCents: decided ? claim.approvedAmountCents : null,
+    deductibleCents: decided ? claim.deductibleCents : null,
+    createdAt: claim.createdAt,
+    reportedAt: claim.reportedAt,
+    customer: {
+      id: claim.customer.id,
+      firstName: claim.customer.firstName,
+      lastName: claim.customer.lastName,
+      email: claim.customer.email,
+    },
+    documents: claim.documents.map((d) => ({
+      id: d.id,
+      originalFilename: d.originalFilename,
+      sanitizedFilename: d.sanitizedFilename,
+      mimeType: d.mimeType,
+      size: d.size,
+      scanStatus: d.scanStatus,
+      uploadedAt: d.uploadedAt,
+    })),
+    statusHistory: claim.statusHistory.map((h) => ({ id: h.id, toStatus: h.toStatus, createdAt: h.createdAt })),
+    messages: claim.messages
+      .filter((m) => m.visibility === "CUSTOMER")
+      .map((m) => ({ id: m.id, authorType: m.authorType, visibility: m.visibility, body: m.body, createdAt: m.createdAt })),
+    aiRuns: [] as never[],
+    ruleResults: [] as never[],
+    assignedAgent: null,
+    coverage: null,
+  };
 }

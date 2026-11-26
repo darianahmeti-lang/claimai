@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword, validatePasswordStrength, generateSecureToken, hashToken } from "@/security/password";
+import { consumeOnce } from "@/security/rate-limit";
 import { recordAuditLog } from "@/services/audit-service";
 import { revokeAllSessionsForUser } from "@/security/session";
 import { getEmailProvider } from "@/emails";
@@ -147,7 +148,9 @@ export async function verifyMfaCode(userId: string, code: string): Promise<boole
     secret: OTPAuth.Secret.fromBase32(decryptMfaSecret(user.mfaSecretEncrypted)),
   });
   const delta = totp.validate({ token: code, window: 1 });
-  if (delta !== null) return true;
+  // A code is good once: someone who sees it (over a shoulder, in a proxy
+  // log) cannot replay it within its 90-second window.
+  if (delta !== null) return consumeOnce(`totp:${user.id}:${code.trim()}`, 120);
 
   // Recovery code fallback.
   const hashedInput = hashToken(code.trim());
@@ -243,7 +246,8 @@ export async function completePasswordReset(token: string, newPassword: string):
 
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction([
-    prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+    // Every open reset link of this user dies with the one that was used.
+    prisma.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: new Date() } }),
     prisma.user.update({ where: { id: record.userId }, data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null } }),
   ]);
   await revokeAllSessionsForUser(record.userId);
