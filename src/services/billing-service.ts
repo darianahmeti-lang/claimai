@@ -90,6 +90,7 @@ export async function handleStripeWebhook(rawBody: string, signature: string): P
     case "customer.subscription.deleted": {
       const sub = event.data.object as Stripe.Subscription;
       const tenantId = sub.metadata?.tenantId ?? (await findTenantByCustomer(sub.customer as string));
+      const currentPeriodEnd = (sub as unknown as { current_period_end?: number }).current_period_end;
       if (tenantId) {
         await prisma.subscription.updateMany({
           where: { tenantId },
@@ -99,9 +100,7 @@ export async function handleStripeWebhook(rawBody: string, signature: string): P
               ? { plan: sub.metadata.planId }
               : {}),
             stripeSubscriptionId: sub.id,
-            currentPeriodEnd: sub.current_period_end
-              ? new Date(sub.current_period_end * 1000)
-              : null,
+            currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd * 1000) : null,
           },
         });
       }
