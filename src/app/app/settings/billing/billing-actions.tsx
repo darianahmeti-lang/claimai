@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/csrf-client";
+import { PLANS } from "@/lib/plans";
 import { toast } from "sonner";
+
+const purchasablePlans = PLANS.filter((plan) => plan.priceChf !== null);
 
 export function BillingActions({ enabled }: { enabled: boolean }) {
   const [loading, setLoading] = useState<string | null>(null);
@@ -30,20 +33,21 @@ export function BillingActions({ enabled }: { enabled: boolean }) {
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold text-slate-900">Starter — CHF 499/Monat</h2>
-        <p className="mt-2 text-sm text-slate-600">Für kleinere Schadenabteilungen mit bis zu 100 Schadenfällen pro Monat.</p>
-        <Button className="mt-5 w-full" onClick={() => subscribe("starter")} disabled={!enabled || loading !== null}>
-          {loading === "starter" ? "Checkout wird geöffnet…" : "Starter abonnieren"}
-        </Button>
-      </div>
-      <div className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="font-semibold text-slate-900">Professional — CHF 1&apos;499/Monat</h2>
-        <p className="mt-2 text-sm text-slate-600">Für wachsende Teams mit erweiterten Integrationen und bis zu 1&apos;000 Schadenfällen pro Monat.</p>
-        <Button className="mt-5 w-full" onClick={() => subscribe("professional")} disabled={!enabled || loading !== null}>
-          {loading === "professional" ? "Checkout wird geöffnet…" : "Professional abonnieren"}
-        </Button>
-      </div>
+      {purchasablePlans.map((plan) => (
+        <div key={plan.id} className="rounded-lg border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold text-slate-900">
+            {plan.name} — CHF {plan.priceChf?.toLocaleString("de-CH")}/Monat
+          </h2>
+          <ul className="mt-3 space-y-1 text-sm text-slate-600">
+            {plan.features.map((feature) => <li key={feature}>• {feature}</li>)}
+            <li>Bis zu {plan.limits.claimsPerMonth?.toLocaleString("de-CH")} Schadenfälle pro Monat</li>
+            <li>Bis zu {plan.limits.users?.toLocaleString("de-CH")} Benutzer</li>
+          </ul>
+          <Button className="mt-5 w-full" onClick={() => subscribe(plan.id)} disabled={!enabled || loading !== null}>
+            {loading === plan.id ? "Checkout wird geöffnet…" : `${plan.name} abonnieren`}
+          </Button>
+        </div>
+      ))}
     </div>
   );
 }
