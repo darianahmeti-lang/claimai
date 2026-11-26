@@ -35,4 +35,4 @@ export function getAIProvider(): AIProvider {
 }
 
 export * from "@/ai/provider";
-export * from "@/ai/schema";
+export * from "@/ai/analysis/schema";

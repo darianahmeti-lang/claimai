@@ -13,8 +13,11 @@ Application (Next.js) ── private network ──► PostgreSQL (claim/user/au
    │                                    Object Storage (documents, private bucket)
    │
    ├──► AI Provider (mock by default; OpenAI/Anthropic/Azure OpenAI if configured)
-   │     Data sent: claim fields + extracted document text needed for the
-   │     specific analysis only (data minimization). See AI_PROVIDER_REGION.
+   │     Data sent: claim type, date, location, amount and description, the
+   │     linked policy's number/product/period/status, extracted document
+   │     text and — for photos and scanned PDFs — the images. Never the
+   │     claimant's name, e-mail, phone or address fields. OpenAI requests
+   │     set store=false. See AI_PROVIDER_REGION and docs/AI.md.
    │
    ├──► Email Provider (mock by default; SMTP/Resend if configured)
    │     Data sent: recipient address, claim number, and the fields used

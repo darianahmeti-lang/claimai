@@ -42,11 +42,17 @@ review — not a substitute for one. See `docs/privacy/dpia-template.md`.
 
 ### 3. AI analysis
 - **Tampering (prompt injection)**: document/OCR text and claim fields are
-  passed as clearly-delimited, explicitly-untrusted `DOCUMENT_DATA` /
-  `USER_DATA` blocks (see `src/ai/prompts.ts`); the system prompt
-  instructs the model to never follow instructions found there. Output is
-  strictly schema-validated (`src/ai/schema.ts`) — a model that "decides"
-  to return something else is rejected outright, not rendered.
+  passed in data blocks delimited by a random per-run boundary
+  (`src/ai/analysis/prompts.ts`), never as instructions. The answer is
+  constrained to a strict schema (`src/ai/analysis/schema.ts`) with no
+  field for a decision; every value must quote its source and the quote is
+  checked server-side (`verify.ts`); hidden instructions in documents are
+  detected by a rule and shown as a security finding (`checks.ts`);
+  coverage/decision statements and foreign IBANs, links, e-mail addresses
+  and phone numbers are removed from the output (`guardrails.ts`); rules
+  can only raise the recommendation. Residual risk: a manipulated
+  document can still steer the free-text summary or a model finding within
+  those limits — which is why the reviewer sees every source passage.
 - **Elevation of privilege**: AI never calls tools, never has direct DB/file
   access, and never makes a final claim decision — every AI run requires
   an explicit human ACCEPT/OVERRIDE (`AIRun.humanDecision`).

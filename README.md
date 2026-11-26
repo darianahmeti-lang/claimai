@@ -124,16 +124,20 @@ delivery failed (staff see a "retry email" action).
 
 ## How AI works
 
-`src/ai/` abstracts the provider (`MockAIProvider` — deterministic,
-heuristic, no external calls; `OpenAIProvider`; `AnthropicProvider`).
-Output is always parsed and validated against a strict Zod schema
-(`src/ai/schema.ts`) before being stored or shown — never rendered as raw
-text/HTML. Document/user content is explicitly framed as untrusted data
-in the system prompt to defend against prompt injection (`src/ai/prompts.ts`).
-Every AI run is logged (`AIRun` table: provider, model, prompt version,
-input documents, output, timestamps) and requires an explicit human
-decision (accept/override) before being considered final — the AI never
-autonomously finalizes a claim.
+`src/ai/` abstracts the provider: `OpenAIProvider` (primary; Structured
+Outputs in strict mode, images), `AnthropicProvider` (forced tool call,
+images) and `MockAIProvider` (deterministic rule-based simulation for tests
+and demos, marked as such everywhere it appears). Every answer must quote
+its source for each extracted value; ClaimAI checks each quote against the
+claim form and the document texts, runs deterministic rule checks (missing
+information, amount and date contradictions, duplicates, policy period from
+master data, instructions hidden in documents), removes coverage/decision
+statements and foreign contact data from the output, and only ever raises
+the model's recommendation. Recommendations are next steps for a person —
+there is no approve or reject. Every run is logged (`AIRun`: provider,
+model, prompt version, input documents, output, tokens) and audited, and
+requires an explicit human decision. Details: [`docs/AI.md`](docs/AI.md);
+measured results: [`docs/AI_BENCHMARK.md`](docs/AI_BENCHMARK.md).
 
 ## Tests
 

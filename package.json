@@ -19,12 +19,14 @@
     "test": "dotenv -e .env.test -- vitest run",
     "test:watch": "dotenv -e .env.test -- vitest",
     "test:e2e": "playwright test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "ai:benchmark": "dotenv -e .env.test -- tsx scripts/ai-benchmark.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1130.0",
     "@aws-sdk/s3-request-presigner": "^3.1130.0",
     "@hookform/resolvers": "^5.9.1",
+    "@napi-rs/canvas": "^0.1.80",
     "@node-rs/argon2": "^2.2.1",
     "@prisma/client": "^6.19.3",
     "@tanstack/react-query": "^5.102.8",

@@ -93,6 +93,18 @@ const baseSchema = z.object({
   AI_API_KEY: z.string().optional(),
   AI_MAX_INPUT_CHARS: z.coerce.number().int().positive().default(20000),
   AI_MAX_DOCUMENTS_PER_CLAIM: z.coerce.number().int().positive().default(10),
+  // Limits for one analysis request (src/ai/analysis/inputs.ts, src/ai/provider.ts).
+  // Total text across all documents; each document is also capped by AI_MAX_INPUT_CHARS.
+  AI_MAX_TOTAL_INPUT_CHARS: z.coerce.number().int().positive().default(60000),
+  // Photos and rendered pages of scanned PDFs sent to the model, per claim.
+  AI_MAX_IMAGES: z.coerce.number().int().min(0).max(20).default(8),
+  // Pages rendered from a PDF that has (almost) no text layer.
+  AI_PDF_RENDER_PAGES: z.coerce.number().int().min(0).max(10).default(3),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1000).max(32000).default(8000),
+  // Per attempt. A claim with several documents and images takes a while.
+  AI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(600000).default(90000),
+  // Retries after the first attempt, for rate limits, provider errors and timeouts only.
+  AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   AI_DATA_RETENTION_MODE: z.enum(["no_training", "provider_default"]).default("no_training"),
   AI_PROVIDER_REGION: z.string().default("unknown"),
 
@@ -132,7 +144,7 @@ const baseSchema = z.object({
  * error long after startup, rather than here.
  */
 const DEFAULT_AI_MODEL = {
-  mock: "mock-heuristic-v1",
+  mock: "mock-heuristic-v2",
   openai: "gpt-4o-mini",
   anthropic: "claude-sonnet-5",
 } as const satisfies Record<z.infer<typeof baseSchema>["AI_PROVIDER"], string>;
