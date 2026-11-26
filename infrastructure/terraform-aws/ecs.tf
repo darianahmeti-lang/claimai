@@ -142,7 +142,7 @@ locals {
     { name = "FEATURE_AI_ANALYSIS", value = tostring(var.ai_provider != "mock") },
     { name = "FEATURE_CUSTOMER_PORTAL", value = "false" },
     { name = "FEATURE_STRIPE", value = "false" },
-    { name = "FEATURE_SSO", value = "false" },
+    { name = "FEATURE_SSO", value = tostring(var.feature_sso) },
     { name = "FEATURE_WEBHOOKS", value = "false" },
   ], local.legal_optional_environment)
 

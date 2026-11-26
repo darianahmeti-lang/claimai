@@ -52,8 +52,10 @@ here rather than hidden:
   in CloudWatch (`infrastructure/terraform-aws/cloudwatch.tf`). There is
   deliberately no half-wired `SENTRY_DSN` setting that looks like
   monitoring without being any.
-- **No SSO/SAML/SCIM yet** — `FEATURE_SSO` exists as a flag for future work;
-  never presented as available in the UI while disabled.
+- **Single sign-on is OpenID Connect only** (`FEATURE_SSO`, `docs/SSO.md`):
+  no SAML, no SCIM, no single logout. Disabling a user at the identity
+  provider stops new logins, but a ClaimAI session already open stays
+  valid until it expires (`SESSION_TTL_HOURS`).
 
 ## Dependency & supply chain
 

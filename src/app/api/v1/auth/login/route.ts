@@ -6,6 +6,7 @@ import { verifyCredentials } from "@/services/auth-service";
 import { createSession, setSessionCookie } from "@/security/session";
 import { issueMfaChallenge, setMfaChallengeCookie } from "@/security/mfa-challenge";
 import { checkRateLimit, clientIpFromHeaders } from "@/security/rate-limit";
+import { passwordLoginBlockedBySso } from "@/services/sso-service";
 
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
@@ -19,6 +20,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: { code: "RATE_LIMITED", message: `Zu viele Anmeldeversuche. Bitte in ${rl.retryAfterSeconds}s erneut versuchen.` } },
         { status: 429 },
+      );
+    }
+
+    // Where the company has made its identity provider mandatory, a password
+    // must not be a second way in — whoever leaves the company loses access
+    // when their provider account is disabled.
+    if (await passwordLoginBlockedBySso(input.email)) {
+      return NextResponse.json(
+        { error: { code: "SSO_REQUIRED", message: "Für Ihre Firma ist die Anmeldung über das Firmenkonto vorgeschrieben. Bitte nutzen Sie «Mit Firmenkonto anmelden»." } },
+        { status: 403 },
       );
     }
 

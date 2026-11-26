@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,10 @@ export default function AdminTenantsPage() {
               <div className="font-medium">{t.name}</div>
               <div className="text-xs text-slate-500">{t.slug} · {t._count.memberships} Benutzer · {t._count.claims} Fälle</div>
             </div>
-            <Badge variant={t.status === "ACTIVE" ? "success" : "warning"}>{t.status}</Badge>
+            <div className="flex items-center gap-3">
+              <Link href={`/admin/tenants/${t.id}/sso`} className="text-xs underline">SSO</Link>
+              <Badge variant={t.status === "ACTIVE" ? "success" : "warning"}>{t.status}</Badge>
+            </div>
           </div>
         ))}
       </div>

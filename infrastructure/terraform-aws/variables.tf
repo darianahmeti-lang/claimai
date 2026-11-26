@@ -154,6 +154,12 @@ variable "turnstile_site_key" {
   type        = string
 }
 
+variable "feature_sso" {
+  description = "Offer login through a tenant's own identity provider (OpenID Connect). Connections are configured per tenant by a super admin; see docs/SSO.md."
+  type        = bool
+  default     = false
+}
+
 variable "production_data_allowed" {
   description = "Gate on storing real (non-synthetic) customer data. Keep false until docs/SECURITY_CHECKLIST.md is signed off."
   type        = bool

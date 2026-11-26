@@ -53,7 +53,7 @@ test.describe("Full claim workflow", () => {
     await page.goto("/login");
     await page.getByLabel("E-Mail").fill(adminEmail);
     await page.getByLabel("Passwort").fill(password);
-    await page.getByRole("button", { name: "Anmelden" }).click();
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
     await page.waitForURL(/\/app\/dashboard/);
     // Submit a claim publicly as an anonymous customer would, targeting
     // this freshly-created tenant.

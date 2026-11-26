@@ -22,7 +22,7 @@ export const PLANS = [
     priceChf: null, // "custom" — never presented as a fixed number without a configured contract
     priceEnvKey: null,
     limits: { claimsPerMonth: null, users: null, aiAnalysesPerMonth: null },
-    features: ["Alles aus Professional", "SSO/SAML (Feature-Flag)", "Dedizierte Region", "Individuelle Aufbewahrungsfristen", "Priorisierter Support"],
+    features: ["Alles aus Professional", "Single Sign-on (OpenID Connect)", "Dedizierte Region", "Individuelle Aufbewahrungsfristen", "Priorisierter Support"],
   },
 ] as const;
 

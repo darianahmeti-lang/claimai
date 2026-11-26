@@ -48,6 +48,15 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
 - [ ] Rate limits reviewed for expected production traffic
       (`RATE_LIMIT_*` env vars)
 
+## Single sign-on (if offered)
+- [ ] `FEATURE_SSO=true` only once a customer's connection is set up (`docs/SSO.md`)
+- [ ] Each email domain assigned to a connection verified as owned by that
+      customer before it is saved
+- [ ] A real login through the customer's provider tested, and a login with
+      an address outside the domains refused
+- [ ] Customer told that disabling a person at their provider stops new
+      logins, while an open ClaimAI session lasts until `SESSION_TTL_HOURS`
+
 ## Billing (if applicable)
 - [ ] `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` configured (live mode)
 - [ ] Webhook endpoint registered in the Stripe dashboard and verified
