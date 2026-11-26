@@ -47,13 +47,13 @@ export async function startCheckout(tenantId: string, planId: string, successUrl
     success_url: successUrl,
     cancel_url: cancelUrl,
     client_reference_id: tenantId,
-    subscription_data: { metadata: { tenantId } },
+    subscription_data: { metadata: { tenantId, planId } },
   });
 
   await prisma.subscription.upsert({
     where: { tenantId },
     create: { tenantId, plan: planId, status: "INCOMPLETE", stripeCustomerId: customerId },
-    update: { plan: planId, status: "INCOMPLETE", stripeCustomerId: customerId },
+    update: { stripeCustomerId: customerId },
   });
 
   if (!session.url) throw new Error("Stripe did not return a Checkout URL.");
@@ -85,6 +85,7 @@ export async function handleStripeWebhook(rawBody: string, signature: string): P
           where: { tenantId },
           data: {
             status: mapStripeStatus(sub.status),
+            ...(getPlan(sub.metadata?.planId ?? "") ? { plan: sub.metadata.planId } : {}),
             stripeSubscriptionId: sub.id,
             currentPeriodEnd: new Date((sub as unknown as { current_period_end: number }).current_period_end * 1000),
           },
