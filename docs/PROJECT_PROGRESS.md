@@ -26,8 +26,11 @@ Phase 8 – Stand: Demo-Szenario `npm run demo:scenario` (eigener Mandant, 5 syn
 Fälle durch die echte Verarbeitung mit Mock-KI, menschliche Schritte: übernehmen,
 widersprechen, Rückfrage, Genehmigung durch Managerin); Entscheid zur KI-Analyse als
 Service (`ai-decision-service.ts`, Route unverändert im Verhalten); `docs/sales/`
-(Produkt, Demo mit echten Mock-Ausgaben, Architektur/Sicherheit, Geschäft/Pilot).
-Offen: volle Prüfung, Reviews, PR, CI, Merge.
+(Produkt, Demo mit echten Mock-Ausgaben, Architektur/Sicherheit, Geschäft/Pilot);
+`QUEUE_PREFIX` für getrennte Warteschlangen. `/code-review` 8 Befunde behoben, `/security-review`
+ohne Befund ≥ 8 (ein Kandidat gehärtet, `DEMO2`). Lokal: Unit+Integration 566/566 (59 Dateien),
+Mutationen 54/54, E2E 118/118, Produktions-Build-E2E 45/45, Typecheck ok, Lint 0 Fehler.
+Offen: PR, CI, Merge.
 
 Phase 6/7 – Stand: Löschkonzept technisch vervollständigt (S16), Maskierung (S17),
 Produktions-Gate erweitert (S18); `docs/privacy/DATENSCHUTZ.md` (umgesetzt vs. extern),
