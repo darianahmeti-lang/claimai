@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 /**
  * Data-minimisation helpers for what ClaimAI writes about people into logs
  * and the audit trail.
@@ -16,15 +18,32 @@ export function maskEmailsInText(text: string): string {
   return text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (m) => maskEmail(m));
 }
 
-/** A file's type for logs, without the name (names of uploads often contain people's names). */
+const KNOWN_FILE_KINDS = new Set(["pdf", "jpg", "jpeg", "png", "heic", "heif"]);
+
+/**
+ * A file's type for logs, without the name (names of uploads often contain
+ * people's names). Only known types are named; anything after the last dot
+ * could itself be part of a name ("Bericht.Meier").
+ */
 export function fileKind(filename: string): string {
   const dot = filename.lastIndexOf(".");
-  return dot > 0 && dot < filename.length - 1 ? filename.slice(dot + 1).toLowerCase().slice(0, 10) : "unknown";
-}
-
-/** Placeholder address for an anonymised record; unique per record, never deliverable (.invalid). */
-export function anonymisedEmail(id: string): string {
-  return `geloescht-${id}@deleted.invalid`;
+  if (dot <= 0 || dot === filename.length - 1) return "unknown";
+  const ext = filename.slice(dot + 1).toLowerCase();
+  return KNOWN_FILE_KINDS.has(ext) ? ext : "other";
 }
 
 export const ANONYMISED_EMAIL_SUFFIX = "@deleted.invalid";
+
+/**
+ * Placeholder address for an anonymised record: never deliverable (.invalid)
+ * and with a random part, so nobody can take it in advance by registering
+ * it (User.email is unique; a taken placeholder would stop the anonymisation).
+ */
+export function anonymisedEmail(id: string): string {
+  return `geloescht-${id}-${randomBytes(6).toString("hex")}${ANONYMISED_EMAIL_SUFFIX}`;
+}
+
+/** Addresses reserved for anonymised records; refused for registration and invitations. */
+export function isReservedEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(ANONYMISED_EMAIL_SUFFIX);
+}

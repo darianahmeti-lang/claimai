@@ -136,6 +136,16 @@ variable "trusted_proxy_hops" {
   }
 }
 
+variable "deleted_file_version_days" {
+  description = "Days a deleted or overwritten file stays recoverable as an old version in the versioned documents bucket. After that S3 removes it for good, so a deletion by the app becomes final. Align with the backup period and the deletion concept (docs/privacy/DATENSCHUTZ.md)."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.deleted_file_version_days >= 1 && var.deleted_file_version_days <= 365
+    error_message = "deleted_file_version_days must be between 1 and 365."
+  }
+}
+
 variable "cors_allowed_origins" {
   description = "Comma-separated list of origins allowed to call the API. Normally just app_url."
   type        = string

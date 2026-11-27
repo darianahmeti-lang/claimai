@@ -11,7 +11,7 @@ der Erinnerung.
 |---|---|---|
 | `npm test` | Unit + Integration (Vitest, echte Postgres/Redis) | ~1 min |
 | `npm run test:coverage` | dasselbe mit Abdeckung (`coverage/`) | ~1 min |
-| `npm run test:mutation` | Sicherheits-Mutationstests (40 Mutationen) | ~50 s |
+| `npm run test:mutation` | Sicherheits-Mutationstests (50 Mutationen) | ~50 s |
 | `npx playwright test` | E2E gegen laufenden Server und Worker | ~1,5 min |
 | CI | alles oben + E2E gegen Produktions-Build, Gitleaks, `npm audit`, Docker | ~10 min |
 
@@ -91,7 +91,10 @@ nie aus Request-Daten.
 | Rollen/Mandant allgemein | `tenant-context`, `claim-authz.test` | `T1`–`T4` |
 | Webhooks, Nachrichten, Regeln | `tenant-admin-services` | `W1`, `W2`, `M1`, `M2`, `R1` |
 | S16 Löschung vollständig (Karenzfrist, Anonymisierung, E-Mail-Einträge) | `retention-cleanup.integration` | `D1`–`D7` |
-| S17 Maskierung in Audit und Logs | `privacy.test` | – |
+| S17/S23 Maskierung in Audit, Logs und Warteschlange | `privacy.test`, `email-masking.integration` | `D16`, `D17` |
+| S20 Untergrenze der Aufbewahrung | `retention-settings.test`, `retention-cleanup.integration` | `D8` |
+| S21 Platzhalter-Adressen nicht vorab registrierbar | `privacy.test`, `retention-settings.test` | `D15` |
+| S22, S24, S25 Policen, Audit-Begründungen und -Fristen, Wettlauf bei Löschanträgen, Rollen | `retention-cleanup.integration` | `D9`–`D14` |
 | S18 Produktions-Gate (https, CORS, Proxy-Hops) | `config.test` | `P7-https-app-url`, `P7-trusted-proxy-hops` |
 
 ## Abdeckung (Unit + Integration)

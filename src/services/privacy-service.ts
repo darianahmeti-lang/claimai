@@ -90,6 +90,11 @@ async function assertNotLastAdmin(tx: Prisma.TransactionClient, userId: string) 
   }
 }
 
+async function assertNoOpenClaims(tx: Prisma.TransactionClient, tenantId: string, customerId: string): Promise<void> {
+  const open = await tx.claim.count({ where: { tenantId, customerId, deletedAt: null, status: { notIn: [...DELETABLE_CLAIM_STATUSES] } } });
+  if (open > 0) throw new PrivacyRequestRefusedError("Zu dieser Person gibt es inzwischen einen nicht abgeschlossenen Fall.");
+}
+
 export async function createDeletionRequest(tenantId: string, requestedById: string, targetType: "ACCOUNT" | "CUSTOMER" | "CLAIM" | "DOCUMENT", targetId: string) {
   await assertTargetInTenant(tenantId, targetType, targetId);
 
@@ -124,25 +129,38 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
     // or anonymises the records for good after the grace period.
     const now = new Date();
     if (targetType === "CLAIM") {
-      await tx.claim.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: now } });
+      // The status again, inside the transaction: a claim reopened since the
+      // check above is not deleted (the UPDATE re-reads a row changed meanwhile).
+      const { count } = await tx.claim.updateMany({
+        where: { id: targetId, tenantId, deletedAt: null, status: { in: [...DELETABLE_CLAIM_STATUSES] } },
+        data: { deletedAt: now },
+      });
+      if (count === 0) throw new PrivacyRequestRefusedError("Der Fall ist nicht mehr abgeschlossen und wird nicht gelöscht.");
       await tx.document.updateMany({ where: { claimId: targetId, tenantId, deletedAt: null }, data: { deletedAt: now } });
     } else if (targetType === "CUSTOMER") {
+      // Lock the person: a claim being filed for them at this moment (its
+      // insert locks the same row) waits, and one already filed is counted.
+      await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${targetId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+      await assertNoOpenClaims(tx, tenantId, targetId);
       await tx.customer.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: now } });
-      // Their closed claims go with them. Re-checked here, inside the
-      // transaction: a claim opened since the check above stays untouched.
+      // Their closed claims go with them.
       const claims = await tx.claim.findMany({
         where: { tenantId, customerId: targetId, deletedAt: null, status: { in: [...DELETABLE_CLAIM_STATUSES] } },
         select: { id: true },
       });
-      await tx.claim.updateMany({ where: { tenantId, id: { in: claims.map((c) => c.id) } }, data: { deletedAt: now } });
+      await tx.claim.updateMany({ where: { tenantId, id: { in: claims.map((c) => c.id) }, status: { in: [...DELETABLE_CLAIM_STATUSES] } }, data: { deletedAt: now } });
       await tx.document.updateMany({ where: { tenantId, claimId: { in: claims.map((c) => c.id) }, deletedAt: null }, data: { deletedAt: now } });
-      // A portal login of this person ends in this tenant; the account itself is
-      // deleted only if it is not used for another insurer.
+      // Once more after the update: a claim reopened meanwhile was skipped by it.
+      await assertNoOpenClaims(tx, tenantId, targetId);
+      // A portal login of this person ends in this tenant (only the customer
+      // membership: a staff role of the same account is not touched). The
+      // account itself is deleted only if it has no other active or invited
+      // membership anywhere and is no platform administrator.
       const customer = await tx.customer.findFirst({ where: { id: targetId, tenantId }, select: { userId: true } });
       if (customer?.userId) {
-        await tx.membership.updateMany({ where: { tenantId, userId: customer.userId }, data: { status: "DISABLED" } });
-        const elsewhere = await tx.membership.count({ where: { userId: customer.userId, status: "ACTIVE", tenantId: { not: tenantId } } });
-        if (elsewhere === 0) await tx.user.updateMany({ where: { id: customer.userId, deletedAt: null }, data: { deletedAt: now } });
+        await tx.membership.updateMany({ where: { tenantId, userId: customer.userId, role: "CUSTOMER" }, data: { status: "DISABLED" } });
+        const inUse = await tx.membership.count({ where: { userId: customer.userId, status: { in: ["ACTIVE", "INVITED"] } } });
+        if (inUse === 0) await tx.user.updateMany({ where: { id: customer.userId, deletedAt: null, globalRole: "USER" }, data: { deletedAt: now } });
       }
     } else if (targetType === "ACCOUNT") {
       await tx.user.update({ where: { id: targetId }, data: { deletedAt: new Date() } });

@@ -4,6 +4,7 @@ import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
 import { listTenantMembers, inviteUserToTenant, AlreadyMemberError } from "@/services/tenant-service";
+import { isReservedEmail } from "@/lib/privacy";
 
 export async function GET() {
   try {
@@ -17,7 +18,8 @@ export async function GET() {
 }
 
 const inviteSchema = z.object({
-  email: z.string().email(),
+  // Addresses of anonymised records are reserved (src/lib/privacy.ts).
+  email: z.string().email().refine((e) => !isReservedEmail(e), "Diese E-Mail-Adresse kann nicht verwendet werden."),
   role: z.enum(["TENANT_ADMIN", "MANAGER", "CLAIMS_AGENT", "AUDITOR", "VIEWER"]),
 });
 

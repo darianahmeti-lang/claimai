@@ -53,13 +53,14 @@ Manager, CloudWatch-Alarme → SNS.
 | Region | Vorlage auf AWS eu-central-1 (Frankfurt); ob das den Anforderungen der Versicherer genügt (z. B. Schweiz), ist **extern** zu entscheiden – keine Aussage zu Schweizer Hosting |
 | Hintergrundjobs | Worker-Prozess getrennt; Aufbewahrung/Löschung läuft täglich 03:00 UTC (`scripts/worker.ts`) |
 | Malware-Scan | ClamAV als eigener Dienst; die Software weist Dateien ab, wenn der Scanner nicht klar «OK» meldet |
+| Dateiablage | S3 versioniert; eine Lifecycle-Regel entfernt alte Versionen gelöschter Dateien nach `deleted_file_version_days` (Standard 30), sonst wäre eine Löschung durch die App nie endgültig. Nicht mit `terraform validate` geprüft |
 
 ## 4. Betrieb
 
 | Thema | Stand | Offen |
 |---|---|---|
 | Health/Readiness | `/api/health` (ohne Abhängigkeiten), `/api/ready` (Postgres, Redis) | externes Uptime-Monitoring einrichten |
-| Logs | JSON auf stdout, ohne Passwörter, Tokens, Beschreibungen; E-Mails maskiert | zentrale Ablage, Aufbewahrung festlegen |
+| Logs | JSON auf stdout, ohne Passwörter, Tokens, Beschreibungen; E-Mail-Adressen maskiert, auch in Job-Fehlern | zentrale Ablage, Aufbewahrung festlegen |
 | Alarme | CloudWatch-Vorlagen (Fehler, 5xx, Ziele, Worker, ClamAV, Speicher, Redis) | SNS-Abo bestätigen; zusätzlich Alarm auf `rate-limit.backend_unavailable` (bei Redis-Ausfall lassen Limits durch) |
 | Fehler-Tracker | keiner integriert | optional; dann Datenminimierung beachten |
 | Backups | RDS 14 Tage | **Restore einmal real proben** (`BACKUP_AND_DR.md`); Backup-Frist mit Löschkonzept abstimmen |
@@ -98,6 +99,7 @@ Manager, CloudWatch-Alarme → SNS.
 | B | Auftragsbearbeitungsvertrag, Unterauftragsbearbeiter, Datenschutzerklärung, Aufbewahrungsfristen je Versicherer | `privacy/DATENSCHUTZ.md` §11 |
 | B | Entscheid zum KI-Anbieter (oder Mock belassen) inkl. Vertrag und Region | `privacy/DATENSCHUTZ.md` §8 |
 | B | `SECURITY_CHECKLIST.md` vollständig abgezeichnet, dann `PRODUCTION_DATA_ALLOWED=true` | `SECURITY_CHECKLIST.md` |
+| E | `deleted_file_version_days` mit Backup-Frist und Löschkonzept abstimmen | Abschnitt 3, `privacy/DATENSCHUTZ.md` §5 |
 | E | Zugriffslogs maskieren `/rueckfrage/` | Abschnitt 4 |
 | E | Alarm auf Rate-Limit-Backend-Ausfall | Abschnitt 4 |
 | E | KMS-Schlüssel für MFA-Geheimnisse | Abschnitt 5 |

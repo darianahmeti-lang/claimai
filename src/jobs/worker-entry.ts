@@ -8,6 +8,7 @@ import { processEmailSendJob } from "@/services/email-service";
 import { runRetentionCleanup } from "@/jobs/handlers/retention-cleanup";
 import { handleExportGenerate } from "@/jobs/handlers/export-generate";
 import { handleWebhookDeliver } from "@/jobs/handlers/webhook-deliver";
+import { maskEmailsInText } from "@/lib/privacy";
 
 /**
  * Standalone background worker process (spec §48, §124). Run separately
@@ -34,7 +35,8 @@ export function startWorkers() {
 
   for (const worker of workers) {
     worker.on("failed", (job, err) => {
-      logger.error("Job failed", { queue: worker.name, jobId: job?.id, error: err.message });
+      // Masked: error texts (SMTP replies, provider errors) can name people.
+      logger.error("Job failed", { queue: worker.name, jobId: job?.id, error: maskEmailsInText(err.message) });
     });
     worker.on("completed", (job) => {
       logger.debug("Job completed", { queue: worker.name, jobId: job.id });

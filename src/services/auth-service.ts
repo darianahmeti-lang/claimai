@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { maskEmail } from "@/lib/privacy";
+import { maskEmail, isReservedEmail } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword, validatePasswordStrength, generateSecureToken, hashToken } from "@/security/password";
 import { consumeOnce } from "@/security/rate-limit";
@@ -11,7 +11,8 @@ import * as OTPAuth from "otpauth";
 import crypto from "node:crypto";
 
 export const registerSchema = z.object({
-  email: z.string().email(),
+  // Addresses of anonymised records are reserved (src/lib/privacy.ts).
+  email: z.string().email().refine((e) => !isReservedEmail(e), "Diese E-Mail-Adresse kann nicht verwendet werden."),
   password: z.string().min(1),
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),

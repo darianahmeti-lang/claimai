@@ -6,6 +6,7 @@ import { requireSuperAdmin } from "@/server/tenant-context";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/services/audit-service";
 import { inviteUserToTenant } from "@/services/tenant-service";
+import { isReservedEmail } from "@/lib/privacy";
 
 export async function GET() {
   try {
@@ -27,7 +28,7 @@ const schema = z.object({
   // Optional, but the normal case: creating an insurer's tenant and giving
   // its first administrator a way in are one step. Without this the tenant
   // would exist with nobody able to reach it.
-  adminEmail: z.string().email().optional(),
+  adminEmail: z.string().email().refine((e) => !isReservedEmail(e), "Diese E-Mail-Adresse kann nicht verwendet werden.").optional(),
 });
 
 export async function POST(req: NextRequest) {

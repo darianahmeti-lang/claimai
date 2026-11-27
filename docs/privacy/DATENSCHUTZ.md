@@ -44,7 +44,7 @@ und KI-Einsatz voraussichtlich angezeigt, rechtlich zu beurteilen.
 | Webhooks enthalten keine Personendaten (nur Fall-ID, Nummer, Status) | umgesetzt | `claimEventData`; `tenant-admin-services` |
 | An die KI gehen keine Namen, E-Mails, Telefonnummern oder Adressen aus den Stammdaten | umgesetzt | `src/ai/analysis/prompts.ts` (nur Schadenart, Datum, Ort, Betrag, Beschreibung, Policendaten, Dokumenttext/-bilder) |
 | Freitext und Dokumente an die KI können trotzdem Namen und Gesundheitsdaten enthalten (keine automatische Pseudonymisierung) | **extern** | Entscheid, ob das zulässig ist, oder Pseudonymisierung als Anforderung |
-| E-Mail-Adressen in Audit-Einträgen und Logs maskiert (`r***@example.ch`), auch in Fehlertexten von Mailservern und SSO; Dateinamen nicht geloggt | umgesetzt | `src/lib/privacy.ts`; `privacy.test.ts` |
+| E-Mail-Adressen in Audit-Einträgen und Logs maskiert (`r***@example.ch`), auch in Fehlertexten von Mailservern und SSO, im Worker-Log und im Fehlergrund, den die Job-Warteschlange (Redis) speichert; Dateinamen nicht geloggt, nur bekannte Dateitypen (`pdf`, `jpg` …, sonst `other`). Die Domain bleibt sichtbar; bei privaten Domains kann sie eine Person erkennbar machen | umgesetzt | `src/lib/privacy.ts`; `privacy.test`, `email-masking.integration`; Mutationen `D16`, `D17` |
 | Logs ohne Passwörter, Tokens, Schlüssel, Beschreibungen, Dokumenttext | umgesetzt | `src/lib/logger.ts` (Schlüsselliste) |
 
 ## 4. Zugriffskontrolle
@@ -67,24 +67,39 @@ Löschkonzept der Software (`src/jobs/handlers/retention-cleanup.ts`,
 
 | Was | Auslöser | Sofort | Nach 30 Tagen Karenzfrist |
 |---|---|---|---|
-| Fall | Löschantrag (nur abgeschlossene, archivierte oder abgelehnte Fälle) oder Ablauf der Aufbewahrung | aus allen Ansichten entfernt, Dokumente ebenso | endgültig gelöscht mit Dateien, Dokumenten, Nachrichten, KI-Analysen, Statusverlauf, Regelergebnissen, Rückfragen, Benachrichtigungen, E-Mail-Einträgen |
-| Person (Kunde) | Löschantrag (abgelehnt, solange ein Fall der Person offen ist) | ausgeblendet, ihre abgeschlossenen Fälle ebenso; ein Portal-Zugang endet in diesem Mandanten, das Konto wird gelöscht, sofern es nicht für einen anderen Versicherer genutzt wird | gelöscht; solange noch Fälle darauf verweisen: anonymisiert (Name, E-Mail, Telefon, Adresse, Ort, PLZ, Land) und Policen gelöscht; gelöscht, sobald keine Fälle mehr verweisen |
+| Fall | Löschantrag (nur abgeschlossene, archivierte oder abgelehnte Fälle; der Status wird in der Transaktion erneut geprüft) oder Ablauf der Aufbewahrung | aus allen Ansichten entfernt, Dokumente ebenso | endgültig gelöscht mit Dateien, Dokumenten, Nachrichten, KI-Analysen, Statusverlauf, Regelergebnissen, Rückfragen, Benachrichtigungen, E-Mail-Einträgen; in den Audit-Einträgen zum Fall wird die frei formulierte Begründung von Statuswechseln entfernt |
+| Person (Kunde) | Löschantrag (abgelehnt, solange ein Fall der Person offen ist; in der Transaktion mit Sperre auf den Datensatz erneut geprüft) | ausgeblendet, ihre abgeschlossenen Fälle ebenso; ein Portal-Zugang (Rolle Kunde) endet in diesem Mandanten, das Konto wird gelöscht, sofern es keine andere aktive oder offene Mitgliedschaft hat und kein Plattform-Admin ist | gelöscht; solange noch Fälle darauf verweisen: anonymisiert (Name, E-Mail, Telefon, Adresse, Ort, PLZ, Land) und Policen gelöscht – aber erst, wenn kein Fall der Person mehr in Bearbeitung ist; gelöscht, sobald keine Fälle mehr verweisen. Eine Police, auf die der Fall einer anderen Person verweist (gleiche Policennummer), geht an diese Person über |
 | Dokument | Löschantrag oder Ablauf der Dokument-Aufbewahrung | ausgeblendet | Datei und Eintrag gelöscht |
 | Konto | eigener Löschantrag (nicht als letzter aktiver Admin) | keine Anmeldung mehr | anonymisiert, Sitzungen und Einmal-Links gelöscht, Mitgliedschaften deaktiviert; die Verknüpfung zu einem Kundendatensatz wird gelöst (dieser gehört dem Versicherer und folgt dessen Löschung) |
 | E-Mail-Einträge (Empfängeradresse) | 90 Tage nach Erstellung, unabhängig vom Status | – | gelöscht |
 | Datenexporte (Datei mit allen Daten einer Person) | Ablauf des Download-Links (24 h) | – | Datei im Speicher gelöscht |
-| Audit-Einträge | Ablauf der Audit-Aufbewahrung | – | gelöscht |
+| Audit-Einträge eines Mandanten | Ablauf der Audit-Aufbewahrung des Mandanten | – | gelöscht |
+| Audit-Einträge ohne Mandant (z. B. Fehlanmeldungen mit IP-Adresse) | 365 Tage | – | gelöscht |
+| Dateien in der Ablage | mit dem Fall, Dokument oder Export (oben) | – | gelöscht. In der versionierten Ablage der Vorlage (AWS S3) bleibt die Datei als alte Version wiederherstellbar und wird nach `deleted_file_version_days` (Standard 30 Tage) endgültig entfernt (Lifecycle-Regel in `infrastructure/terraform-aws/main.tf`, nicht mit `terraform validate` geprüft) |
 
-Jede Löschung wird im Audit-Log festgehalten. Tests:
-`retention-cleanup.integration`, `privacy-service.integration`; Mutationen
-`D1`–`D7`, `S1`, `S15`.
+**Untergrenze der Fristen:** Die Aufbewahrung von Fällen, Dokumenten und
+Audit-Einträgen beträgt je Mandant mindestens 365 Tage. Die API lehnt kürzere
+Werte ab, der Aufbewahrungs-Job wendet nie kürzere an – auch nicht auf früher
+gespeicherte. So kann ein einzelnes (übernommenes) Admin-Konto nicht alle
+abgeschlossenen Fälle und das Audit-Log in einem Tag löschen lassen. Die
+Untergrenze ist eine technische Schutzmassnahme, keine rechtliche Aussage.
+
+Das Löschen von Fällen, Dokumenten, Personen und Konten wird im Audit-Log
+festgehalten; das Ablaufen von E-Mail-Einträgen, Exportdateien und
+Audit-Einträgen nicht. Ein Fehler bei einem Datensatz hält den Job nicht an,
+er wird geloggt und beim nächsten Lauf erneut versucht. Platzhalter-Adressen
+anonymisierter Datensätze enthalten einen Zufallsteil und sind für
+Registrierung und Einladungen gesperrt. Tests: `retention-cleanup.integration`,
+`privacy-service.integration`, `retention-settings.test`; Mutationen
+`D1`–`D15`, `S1`, `S15`.
 
 | Offener Punkt | Stand |
 |---|---|
-| Aufbewahrungsfristen (Standard 10 Jahre für Fälle, Dokumente, Audit) je Mandant festlegen; gesetzliche Mindestfristen der Versicherung beachten | **extern**: Fristen sind pro Mandant einstellbar (`claimRetentionDays` u. a.), die richtigen Werte muss der Versicherer bestimmen |
-| Backups: gelöschte Daten bleiben bis zum Ablauf der Backup-Aufbewahrung in Sicherungen | **Betrieb/extern**: Backup-Frist festlegen und gegenüber Betroffenen offenlegen (`BACKUP_AND_DR.md`) |
+| Aufbewahrungsfristen (Standard 10 Jahre für Fälle, Dokumente, Audit; mindestens 365 Tage) je Mandant festlegen; gesetzliche Mindestfristen der Versicherung beachten | **extern**: Fristen sind pro Mandant einstellbar (`claimRetentionDays` u. a.), die richtigen Werte muss der Versicherer bestimmen |
+| Backups: gelöschte Daten bleiben bis zum Ablauf der Backup-Aufbewahrung in Sicherungen (Datenbank 14 Tage laut Vorlage, Dateiversionen 30 Tage) | **Betrieb/extern**: Fristen festlegen und gegenüber Betroffenen offenlegen (`BACKUP_AND_DR.md`) |
+| Die Dokument-Aufbewahrung gilt auch für Dokumente noch offener Fälle | bewusst so belassen (bisheriges Verhalten); mit der Untergrenze von 365 Tagen nur bei sehr lange offenen Fällen relevant – **extern** zu entscheiden |
 | Rechtliche Sperre (Legal Hold) für einzelne Fälle | **nicht umgesetzt**: Aufbewahrungsautomatik muss bei Bedarf manuell angehalten werden |
-| Audit-Einträge enthalten Personenbezug (Benutzer-IDs, IP-Adressen, maskierte E-Mails) und bleiben bis zur Audit-Frist | **extern**: Frist gegen Nachweispflichten abwägen |
+| Audit-Einträge enthalten Personenbezug (Benutzer-IDs, IP-Adressen, maskierte E-Mails) und bleiben bis zur Audit-Frist (ohne Mandant 365 Tage) | **extern**: Fristen gegen Nachweispflichten abwägen |
 
 ## 6. Auskunft und Datenexport
 
@@ -128,7 +143,7 @@ Jede Löschung wird im Audit-Log festgehalten. Tests:
 
 | Massnahme | Stand |
 |---|---|
-| Audit-Log für sicherheitsrelevante und fachliche Aktionen (Anmeldung, Rollen, Fallstatus, Entscheide, Dokumentzugriffe, Rückfragen, Löschungen, verweigerte Zugriffe) | umgesetzt (`audit-service.ts`); Einträge pro Mandant, über die API nicht änderbar |
+| Audit-Log für sicherheitsrelevante und fachliche Aktionen (Anmeldung, Rollen, Fallstatus, Entscheide, Dokumentzugriffe, Rückfragen, Löschungen, verweigerte Zugriffe) | umgesetzt (`audit-service.ts`); Einträge pro Mandant, über die API nicht änderbar; die Audit-Frist lässt sich nicht unter 365 Tage setzen |
 | Strukturierte Logs ohne Inhalte | umgesetzt (`logger.ts`) |
 | Zentrale Log-Ablage, Aufbewahrung, Alarmierung | **Betrieb** (`PRODUCTION_READINESS.md`) |
 | Meldung von Datensicherheitsverletzungen | **extern/Betrieb**: Prozess `INCIDENT_RESPONSE.md` |

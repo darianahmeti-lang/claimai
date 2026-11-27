@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getStorageProvider } from "@/storage";
-import { runRetentionCleanup, HARD_DELETE_GRACE_DAYS, EMAIL_EVENT_RETENTION_DAYS } from "@/jobs/handlers/retention-cleanup";
-import { createDeletionRequest } from "@/services/privacy-service";
+import { runRetentionCleanup, HARD_DELETE_GRACE_DAYS, EMAIL_EVENT_RETENTION_DAYS, PLATFORM_AUDIT_RETENTION_DAYS } from "@/jobs/handlers/retention-cleanup";
+import { createDeletionRequest, PrivacyRequestRefusedError } from "@/services/privacy-service";
+import { MIN_RETENTION_DAYS } from "@/domain/retention";
 import { closeAllQueues } from "@/jobs/queue";
 
 /**
@@ -17,7 +18,7 @@ import { closeAllQueues } from "@/jobs/queue";
 describe("Retention cleanup (integration)", () => {
   const suffix = crypto.randomUUID().slice(0, 8);
   const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000);
-  let tenantId: string, staff: string;
+  let tenantId: string, staff: string, floorTenant: string;
 
   async function customer(n: string, deletedAt: Date | null = null) {
     return prisma.customer.create({
@@ -35,11 +36,12 @@ describe("Retention cleanup (integration)", () => {
       },
     });
   }
-  async function claim(customerId: string, n: string, data: { status?: "MANUAL_REVIEW" | "CLOSED"; deletedAt?: Date | null; closedAt?: Date | null } = {}) {
+  async function claim(customerId: string, n: string, data: { status?: "MANUAL_REVIEW" | "CLOSED"; deletedAt?: Date | null; closedAt?: Date | null; policyId?: string; tenant?: string } = {}) {
     return prisma.claim.create({
       data: {
-        tenantId,
+        tenantId: data.tenant ?? tenantId,
         customerId,
+        policyId: data.policyId,
         claimNumber: `RET-${suffix}-${n}`,
         claimType: "Hausrat",
         incidentDate: new Date("2016-01-01"),
@@ -75,7 +77,11 @@ describe("Retention cleanup (integration)", () => {
   let recentDeleted: string;
   let pastRetention: string;
   let goneCustomer: string, anonCustomer: string, recentCustomer: string, earlierAnonymised: string;
-  let anonPolicy: string;
+  let anonPolicy: string, legacyOpen: string;
+  let shared: { policyId: string; owner: string; claimId: string; otherCustomer: string };
+  let reasonEntry: string;
+  let platformAudit: { old: string; recent: string };
+  let floor: { claimId: string; auditId: string; docId: string };
   let expiredExport: { id: string; key: string };
   let oldUser: string, recentUser: string;
   const emails: Record<string, string> = {};
@@ -93,6 +99,10 @@ describe("Retention cleanup (integration)", () => {
     await prisma.message.create({ data: { tenantId, claimId: old.id, authorType: "AGENT", visibility: "CUSTOMER", body: "Persönliche Nachricht" } });
     await prisma.notification.create({ data: { tenantId, userId: staff, claimId: old.id, type: "X", title: "Hinweis", body: "…" } });
     await prisma.emailEvent.create({ data: { tenantId, claimId: old.id, to: `ret-1-${suffix}@example.invalid`, subject: "s", template: "claim-notification", status: "SENT", idempotencyKey: `ret-old-${suffix}` } });
+    // The free-text reason of a status change may name people.
+    reasonEntry = (await prisma.auditLog.create({
+      data: { tenantId, action: "CLAIM_STATUS_CHANGED", targetType: "Claim", targetId: old.id, metadata: { toStatus: "CLOSED", reason: "Herr Muster hat angerufen" } },
+    })).id;
     oldDeleted = { claimId: old.id, docKey: doc.storageKey, docId: doc.id };
 
     // A claim deleted only recently: still within the grace period.
@@ -105,7 +115,16 @@ describe("Retention cleanup (integration)", () => {
     goneCustomer = (await customer("gone", graceOver)).id;
     anonCustomer = (await customer("anon", graceOver)).id;
     anonPolicy = (await prisma.policy.create({ data: { tenantId, customerId: anonCustomer, policyNumber: `POL-${suffix}`, productType: "Hausrat", validFrom: new Date("2020-01-01") } })).id;
-    await claim(anonCustomer, "keeps-customer", { status: "MANUAL_REVIEW" });
+    await claim(anonCustomer, "keeps-customer", { closedAt: daysAgo(10) });
+    // Deleted (before open claims blocked that) while a claim is still being handled: the claim needs the contact.
+    legacyOpen = (await customer("legacy", graceOver)).id;
+    await claim(legacyOpen, "legacy-open", { status: "MANUAL_REVIEW" });
+    // A policy of a removed person that another person's claim refers to (same policy number).
+    const owner = (await customer("owner", graceOver)).id;
+    const sharedPolicy = (await prisma.policy.create({ data: { tenantId, customerId: owner, policyNumber: `POL-SHARED-${suffix}` } })).id;
+    const otherCustomer = (await customer("household")).id;
+    const sharedClaim = (await claim(otherCustomer, "household", { status: "MANUAL_REVIEW", policyId: sharedPolicy })).id;
+    shared = { policyId: sharedPolicy, owner, claimId: sharedClaim, otherCustomer };
     // Anonymised in an earlier run, its last claim gone since: must now be removed.
     earlierAnonymised = (await prisma.customer.create({
       data: { tenantId, firstName: "Gelöscht", lastName: "", email: `geloescht-x-${suffix}@deleted.invalid`, deletedAt: graceOver },
@@ -133,11 +152,31 @@ describe("Retention cleanup (integration)", () => {
       emails[key] = e.id;
     }
 
+    // Audit entries without a tenant (failed logins with IP address).
+    platformAudit = {
+      old: (await prisma.auditLog.create({ data: { action: "FAILED_LOGIN", targetId: `ret-platform-${suffix}`, ip: "203.0.113.7", createdAt: daysAgo(PLATFORM_AUDIT_RETENTION_DAYS + 1) } })).id,
+      recent: (await prisma.auditLog.create({ data: { action: "FAILED_LOGIN", targetId: `ret-platform-${suffix}`, ip: "203.0.113.7", createdAt: daysAgo(10) } })).id,
+    };
+
+    // A tenant with retention periods below the floor (stored before the floor existed).
+    floorTenant = (await prisma.tenant.create({ data: { name: `Retention floor ${suffix}`, slug: `ret-f-${suffix}`, claimRetentionDays: 1, documentRetentionDays: 1, auditLogRetentionDays: 1 } })).id;
+    const floorCustomer = await prisma.customer.create({ data: { tenantId: floorTenant, firstName: "Fiona", lastName: "Frist", email: `ret-floor-${suffix}@example.invalid` } });
+    const floorClaim = await claim(floorCustomer.id, "floor", { tenant: floorTenant, closedAt: daysAgo(10) });
+    const floorDoc = await prisma.document.create({
+      data: { tenantId: floorTenant, claimId: floorClaim.id, storageKey: `claims/${floorTenant}/${floorClaim.id}/x`, originalFilename: "a.pdf", sanitizedFilename: "a.pdf", mimeType: "application/pdf", size: 1, checksumSha256: crypto.randomUUID(), scanStatus: "CLEAN", uploadedAt: daysAgo(10) },
+    });
+    const floorAudit = await prisma.auditLog.create({ data: { tenantId: floorTenant, action: "TENANT_SETTINGS_CHANGED", createdAt: daysAgo(10) } });
+    floor = { claimId: floorClaim.id, auditId: floorAudit.id, docId: floorDoc.id };
+
     await runRetentionCleanup();
   });
 
   afterAll(async () => {
-    await prisma.auditLog.deleteMany({ where: { OR: [{ tenantId }, { targetId: { in: [oldUser, recentUser] } }] } });
+    await prisma.auditLog.deleteMany({ where: { OR: [{ tenantId }, { tenantId: floorTenant }, { targetId: { in: [oldUser, recentUser, `ret-platform-${suffix}`] } }] } });
+    await prisma.document.deleteMany({ where: { tenantId: floorTenant } });
+    await prisma.claim.deleteMany({ where: { tenantId: floorTenant } });
+    await prisma.customer.deleteMany({ where: { tenantId: floorTenant } });
+    await prisma.tenant.delete({ where: { id: floorTenant } });
     await prisma.privacyRequest.deleteMany({ where: { tenantId } });
     await prisma.policy.deleteMany({ where: { tenantId } });
     await prisma.emailEvent.deleteMany({ where: { tenantId } });
@@ -182,6 +221,32 @@ describe("Retention cleanup (integration)", () => {
     expect(await prisma.policy.count({ where: { id: anonPolicy } })).toBe(0);
     expect(await prisma.customer.count({ where: { id: earlierAnonymised } })).toBe(0);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: recentCustomer } })).firstName).toBe("Rosa");
+  });
+
+  it("keeps the contact of a deleted person while one of their claims is still being handled", async () => {
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: legacyOpen } })).firstName).toBe("Rosa");
+  });
+
+  it("hands a policy another person's claim refers to over to that person instead of deleting it", async () => {
+    expect(await prisma.customer.count({ where: { id: shared.owner } })).toBe(0);
+    expect((await prisma.policy.findUniqueOrThrow({ where: { id: shared.policyId } })).customerId).toBe(shared.otherCustomer);
+    expect((await prisma.claim.findUniqueOrThrow({ where: { id: shared.claimId } })).policyId).toBe(shared.policyId);
+  });
+
+  it("removes the free-text reason from audit entries of a removed claim, keeps the entry", async () => {
+    const entry = await prisma.auditLog.findUniqueOrThrow({ where: { id: reasonEntry } });
+    expect(entry.metadata).toEqual({ toStatus: "CLOSED", reasonRemoved: true });
+  });
+
+  it("expires audit entries without a tenant after the platform period", async () => {
+    expect(await prisma.auditLog.count({ where: { id: platformAudit.old } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { id: platformAudit.recent } })).toBe(1);
+  });
+
+  it(`never applies a retention period below ${MIN_RETENTION_DAYS} days, whatever is stored`, async () => {
+    expect((await prisma.claim.findUniqueOrThrow({ where: { id: floor.claimId } })).deletedAt).toBeNull();
+    expect((await prisma.document.findUniqueOrThrow({ where: { id: floor.docId } })).deletedAt).toBeNull();
+    expect(await prisma.auditLog.count({ where: { id: floor.auditId } })).toBe(1);
   });
 
   it("anonymises an account deleted longer ago than the grace period, not a recent one", async () => {
@@ -253,6 +318,55 @@ describe("Retention cleanup (integration)", () => {
         await prisma.customer.deleteMany({ where: { userId: { in: [only.userId, both.userId] } } });
         await prisma.user.deleteMany({ where: { id: { in: [only.userId, both.userId] } } });
         await prisma.tenant.delete({ where: { id: other } });
+      }
+    });
+
+    it("does not delete a claim reopened after the request was checked", async () => {
+      const p = await customer("reopened");
+      const c = await claim(p.id, "reopened", { status: "MANUAL_REVIEW" });
+      // The check before the transaction still saw the claim closed.
+      const spy = vi.spyOn(prisma.claim, "findFirstOrThrow").mockResolvedValueOnce({ ...c, status: "CLOSED" } as never);
+      try {
+        await expect(createDeletionRequest(tenantId, staff, "CLAIM", c.id)).rejects.toBeInstanceOf(PrivacyRequestRefusedError);
+      } finally {
+        spy.mockRestore();
+      }
+      expect((await prisma.claim.findUniqueOrThrow({ where: { id: c.id } })).deletedAt).toBeNull();
+      expect(await prisma.dataDeletionRequest.count({ where: { tenantId, targetId: c.id } })).toBe(0);
+    });
+
+    it("does not delete a person whose claim was filed after the request was checked", async () => {
+      const p = await customer("late-claim");
+      await claim(p.id, "late-claim", { status: "MANUAL_REVIEW" });
+      // The check before the transaction still counted no open claim.
+      const spy = vi.spyOn(prisma.claim, "count").mockResolvedValueOnce(0);
+      try {
+        await expect(createDeletionRequest(tenantId, staff, "CUSTOMER", p.id)).rejects.toBeInstanceOf(PrivacyRequestRefusedError);
+      } finally {
+        spy.mockRestore();
+      }
+      expect((await prisma.customer.findUniqueOrThrow({ where: { id: p.id } })).deletedAt).toBeNull();
+    });
+
+    it("leaves a staff role and a platform administrator's account alone when deleting the linked person", async () => {
+      const agent = await prisma.user.create({ data: { email: `ret-agent-${suffix}@example.invalid`, passwordHash: "unused" } });
+      await prisma.membership.create({ data: { userId: agent.id, tenantId, role: "CLAIMS_AGENT", status: "ACTIVE" } });
+      const admin = await prisma.user.create({ data: { email: `ret-super-${suffix}@example.invalid`, passwordHash: "unused", globalRole: "SUPER_ADMIN" } });
+      await prisma.membership.create({ data: { userId: admin.id, tenantId, role: "CUSTOMER", status: "ACTIVE" } });
+      const ids = [agent.id, admin.id];
+      try {
+        for (const u of [agent, admin]) {
+          const p = await prisma.customer.create({ data: { tenantId, userId: u.id, firstName: "Lena", lastName: "Link", email: u.email } });
+          await createDeletionRequest(tenantId, staff, "CUSTOMER", p.id);
+        }
+        expect((await prisma.membership.findFirstOrThrow({ where: { userId: agent.id, tenantId } })).status).toBe("ACTIVE");
+        expect((await prisma.user.findUniqueOrThrow({ where: { id: agent.id } })).deletedAt).toBeNull();
+        expect((await prisma.membership.findFirstOrThrow({ where: { userId: admin.id, tenantId } })).status).toBe("DISABLED");
+        expect((await prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).deletedAt).toBeNull();
+      } finally {
+        await prisma.membership.deleteMany({ where: { userId: { in: ids } } });
+        await prisma.customer.deleteMany({ where: { userId: { in: ids } } });
+        await prisma.user.deleteMany({ where: { id: { in: ids } } });
       }
     });
 

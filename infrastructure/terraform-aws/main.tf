@@ -231,6 +231,31 @@ resource "aws_s3_bucket_versioning" "documents" {
   }
 }
 
+# Versioning keeps a deleted file as an old version (protection against
+# mistakes). Without this rule it would stay readable forever: the app's
+# DeleteObject only adds a delete marker. Old versions expire after
+# var.deleted_file_version_days, then the delete markers are cleaned up.
+resource "aws_s3_bucket_lifecycle_configuration" "documents" {
+  bucket     = aws_s3_bucket.documents.id
+  depends_on = [aws_s3_bucket_versioning.documents]
+
+  rule {
+    id     = "expire-deleted-files"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = var.deleted_file_version_days
+    }
+    expiration {
+      expired_object_delete_marker = true
+    }
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "documents" {
   bucket = aws_s3_bucket.documents.id
   rule {
