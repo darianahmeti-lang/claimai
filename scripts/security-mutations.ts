@@ -1,0 +1,333 @@
+/**
+ * Mutation tests for ClaimAI's security functions.
+ *
+ * Each mutation removes or weakens one protection (tenant filter, role check,
+ * policyholder allow-list, session expiry, MFA single use, SSRF block, …),
+ * runs the tests that are meant to guard it, and expects them to FAIL. A
+ * mutation the tests do not notice ("survived") means the protection could
+ * be lost without anyone seeing it: the script then exits with code 1.
+ *
+ * The source file is always restored, also on Ctrl-C. Every mutation must
+ * match its code exactly once; if the code has changed, the script stops and
+ * says which mutation needs updating, instead of silently skipping it.
+ *
+ * Run: npm run test:mutation            (all)
+ *      npm run test:mutation -- S1 S15  (by id prefix)
+ * Needs the test database and Redis (same as `npm test`). Synthetic data only.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+
+interface Mutation {
+  id: string;
+  protects: string;
+  file: string;
+  find: string;
+  replace: string;
+  tests: string[];
+}
+
+export const MUTATIONS: Mutation[] = [
+  {
+    id: "T1-tenant-memberships",
+    protects: "Only active memberships give access to a tenant",
+    file: "src/server/tenant-context.ts",
+    find: `where: { userId: session.userId, status: "ACTIVE" },`,
+    replace: `where: { userId: session.userId },`,
+    tests: ["src/server/tenant-context.integration.test.ts"],
+  },
+  {
+    id: "T2-tenant-suspended",
+    protects: "A suspended tenant is refused",
+    file: "src/server/tenant-context.ts",
+    find: `if (active.tenant.status !== "ACTIVE") {`,
+    replace: `if (false) {`,
+    tests: ["src/server/tenant-context.integration.test.ts"],
+  },
+  {
+    id: "T3-require-role",
+    protects: "requireRole refuses roles that are not listed",
+    file: "src/server/tenant-context.ts",
+    find: `if (!allowed.includes(ctx.membership.role)) {`,
+    replace: `if (false) {`,
+    tests: ["src/server/tenant-context.integration.test.ts"],
+  },
+  {
+    id: "T4-own-claim-only",
+    protects: "A policyholder opens only their own claim",
+    file: "src/server/claim-authz.ts",
+    find: `if (claim.customer.userId !== ctx.session.userId) {`,
+    replace: `if (false) {`,
+    tests: ["src/server/claim-authz.test.ts"],
+  },
+  {
+    id: "S1-privacy-tenant",
+    protects: "Privacy deletion stays inside the caller's tenant",
+    file: "src/services/privacy-service.ts",
+    find: `? await prisma.claim.findFirst({ where: { id: targetId, tenantId, deletedAt: null }, select: { id: true } })`,
+    replace: `? await prisma.claim.findFirst({ where: { id: targetId, deletedAt: null }, select: { id: true } })`,
+    tests: ["src/services/privacy-service.integration.test.ts", "src/services/security-hardening.integration.test.ts"],
+  },
+  {
+    id: "S2-customer-list-allowlist",
+    protects: "A policyholder's claim list hides the approved amount until decided",
+    file: "src/services/claim-service.ts",
+    find: `    currency: claim.currency,\n    approvedAmountCents: decided ? claim.approvedAmountCents : null,\n    createdAt: claim.createdAt,\n  };`,
+    replace: `    currency: claim.currency,\n    approvedAmountCents: claim.approvedAmountCents,\n    createdAt: claim.createdAt,\n  };`,
+    tests: ["src/services/security-hardening.integration.test.ts"],
+  },
+  {
+    id: "S2-customer-detail-staff",
+    protects: "A policyholder's claim view never names the assigned staff member",
+    file: "src/services/claim-service.ts",
+    find: `    assignedAgent: null,`,
+    replace: `    assignedAgent: (claim as { assignedAgent?: unknown }).assignedAgent ?? null,`,
+    tests: ["src/services/security-hardening.integration.test.ts"],
+  },
+  {
+    id: "S4-trusted-proxy-hop",
+    protects: "The client IP comes from the trusted proxy hop, not the client-controlled first entry",
+    file: "src/security/rate-limit.ts",
+    find: `const ip = hops[Math.max(0, hops.length - trustedHops)];`,
+    replace: `const ip = hops[0];`,
+    tests: ["src/security/rate-limit.test.ts"],
+  },
+  {
+    id: "S7-idle-timeout",
+    protects: "Idle sessions end",
+    file: "src/security/session.ts",
+    find: `if (idleMs > config.SESSION_IDLE_MINUTES * 60_000) return null;`,
+    replace: ``,
+    tests: ["src/security/session.integration.test.ts"],
+  },
+  {
+    id: "S7-revoked-session",
+    protects: "Revoked sessions end",
+    file: "src/security/session.ts",
+    find: `if (session.revokedAt) return null;`,
+    replace: ``,
+    tests: ["src/security/session.integration.test.ts"],
+  },
+  {
+    id: "S7-deleted-account",
+    protects: "Sessions of a deleted account end",
+    file: "src/security/session.ts",
+    find: `if (session.user.deletedAt) return null;`,
+    replace: ``,
+    tests: ["src/security/session.integration.test.ts"],
+  },
+  {
+    id: "S8-last-admin",
+    protects: "The last active admin cannot be deactivated",
+    file: "src/services/tenant-service.ts",
+    find: `if (admins <= 1) throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");`,
+    replace: ``,
+    tests: ["src/services/claimant-and-members.integration.test.ts"],
+  },
+  {
+    id: "S9-totp-single-use",
+    protects: "A TOTP code works only once",
+    file: "src/services/auth-service.ts",
+    find: "if (delta !== null) return consumeOnce(`totp:${user.id}:${code.trim()}`, 120);",
+    replace: `if (delta !== null) return true;`,
+    tests: ["src/services/security-hardening.integration.test.ts"],
+  },
+  {
+    id: "S11-reset-links",
+    protects: "Using a reset link invalidates the account's other open links",
+    file: "src/services/auth-service.ts",
+    find: `prisma.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: new Date() } }),`,
+    replace: `prisma.passwordResetToken.updateMany({ where: { id: record.id }, data: { usedAt: new Date() } }),`,
+    tests: ["src/services/security-hardening.integration.test.ts"],
+  },
+  {
+    id: "S13-ssrf-mapped-ipv6",
+    protects: "IPv4-mapped IPv6 addresses of internal hosts are blocked",
+    file: "src/security/ssrf-guard.ts",
+    find: `if (zeros(0, 5) && g[5] === 0xffff) return isBlockedIpv4(v4From(g[6], g[7]));`,
+    replace: `if (zeros(0, 5) && g[5] === 0xffff) return false;`,
+    tests: ["src/security/ssrf-guard.test.ts"],
+  },
+  {
+    id: "S14-clamav-fail-closed",
+    protects: "An unclear ClamAV answer keeps the file out",
+    file: "src/security/malware-scan.ts",
+    find: `  if (/^[^:]*: OK$/.test(line)) return "CLEAN";\n  return "REJECTED";`,
+    replace: `  if (/^[^:]*: OK$/.test(line)) return "CLEAN";\n  return "CLEAN";`,
+    tests: ["src/security/malware-scan.clamav.test.ts"],
+  },
+  {
+    id: "S15-last-admin-self-delete",
+    protects: "The last active admin cannot delete their own account",
+    file: "src/services/privacy-service.ts",
+    find: `if (targetType === "ACCOUNT") await assertNotLastAdmin(targetId);`,
+    replace: ``,
+    tests: ["src/services/privacy-service.integration.test.ts"],
+  },
+  {
+    id: "F2-sessions-other-tenants",
+    protects: "Deactivation in one tenant does not log a person out of another",
+    file: "src/services/tenant-service.ts",
+    find: `if (otherTenants === 0) {`,
+    replace: `if (otherTenants >= 0) {`,
+    tests: ["src/services/claimant-and-members.integration.test.ts"],
+  },
+  {
+    id: "F2-cancelled-invitation",
+    protects: "A cancelled, never-accepted invitation is not reactivated",
+    file: "src/services/tenant-service.ts",
+    find: `if (active && current.invitedAt && !current.acceptedAt) {`,
+    replace: `if (false) {`,
+    tests: ["src/services/claimant-and-members.integration.test.ts"],
+  },
+  {
+    id: "F1-claimant-link-expiry",
+    protects: "Expired or revoked claimant links stop working",
+    file: "src/services/claimant-request-service.ts",
+    find: `if (!request || request.revokedAt || request.expiresAt < new Date()) return null;`,
+    replace: `if (!request) return null;`,
+    tests: ["src/services/claimant-and-members.integration.test.ts"],
+  },
+  {
+    id: "F1-revoked-email",
+    protects: "A revoked claimant request is not e-mailed",
+    file: "src/services/email-service.ts",
+    find: `const token = request?.sealedToken && !request.revokedAt ? openSecret("claimant-link", request.sealedToken) : null;`,
+    replace: `const token = request?.sealedToken ? openSecret("claimant-link", request.sealedToken) : null;`,
+    tests: ["src/services/claimant-and-members.integration.test.ts"],
+  },
+  {
+    id: "F3-api-key-revoked",
+    protects: "Revoked API keys and keys of suspended tenants are refused",
+    file: "src/services/api-key-service.ts",
+    find: `if (!key || key.revokedAt || key.tenant.status !== "ACTIVE") return null;`,
+    replace: `if (!key) return null;`,
+    tests: ["src/server/api-key-auth.integration.test.ts"],
+  },
+  {
+    id: "F3-api-key-expiry",
+    protects: "Expired API keys are refused",
+    file: "src/services/api-key-service.ts",
+    find: `if (key.expiresAt && key.expiresAt.getTime() <= Date.now()) return null;`,
+    replace: ``,
+    tests: ["src/server/api-key-auth.integration.test.ts"],
+  },
+  {
+    id: "F4-scan-gate",
+    protects: "Documents open only after the malware scan released them",
+    file: "src/services/document-service.ts",
+    find: `if (document.scanStatus !== "CLEAN") {`,
+    replace: `if (false) {`,
+    tests: ["src/services/document-access.integration.test.ts"],
+  },
+  {
+    id: "W1-webhook-delete-tenant",
+    protects: "A tenant can delete only its own webhooks",
+    file: "src/services/webhook-service.ts",
+    find: `const deleted = await prisma.webhook.deleteMany({ where: { id: webhookId, tenantId } });`,
+    replace: `const deleted = await prisma.webhook.deleteMany({ where: { id: webhookId } });`,
+    tests: ["src/services/tenant-admin-services.integration.test.ts"],
+  },
+  {
+    id: "W2-webhook-lookup-tenant",
+    protects: "Deliveries and test events only for the tenant's own webhooks",
+    file: "src/services/webhook-service.ts",
+    find: `return prisma.webhook.findFirst({ where: { id: webhookId, tenantId } });`,
+    replace: `return prisma.webhook.findFirst({ where: { id: webhookId } });`,
+    tests: ["src/services/tenant-admin-services.integration.test.ts"],
+  },
+  {
+    id: "M1-internal-notes-hidden",
+    protects: "Internal notes never reach the policyholder",
+    file: "src/services/message-service.ts",
+    find: `return prisma.message.findMany({ where: { tenantId, claimId, visibility: "CUSTOMER" }, orderBy: { createdAt: "asc" } });`,
+    replace: `return prisma.message.findMany({ where: { tenantId, claimId }, orderBy: { createdAt: "asc" } });`,
+    tests: ["src/services/tenant-admin-services.integration.test.ts"],
+  },
+  {
+    id: "M2-customer-no-internal",
+    protects: "A policyholder cannot write an internal note",
+    file: "src/services/message-service.ts",
+    find: `if (authorType === "CUSTOMER" && input.visibility === "INTERNAL") {`,
+    replace: `if (false) {`,
+    tests: ["src/services/tenant-admin-services.integration.test.ts"],
+  },
+  {
+    id: "R1-rule-tenant",
+    protects: "A tenant can change only its own rules",
+    file: "src/services/rules-service.ts",
+    find: `const current = await prisma.rule.findFirstOrThrow({ where: { id: ruleId, tenantId } });`,
+    replace: `const current = await prisma.rule.findFirstOrThrow({ where: { id: ruleId } });`,
+    tests: ["src/services/tenant-admin-services.integration.test.ts"],
+  },
+  {
+    id: "S5-csrf-exemption",
+    protects: "Only the payment provider's webhook path skips the CSRF check",
+    file: "src/middleware.ts",
+    find: `const isWebhook = pathname.startsWith("/api/webhooks/");`,
+    replace: `const isWebhook = pathname.includes("/webhooks/");`,
+    tests: ["src/middleware.test.ts"],
+  },
+];
+
+function runTests(tests: string[]): boolean {
+  const res = spawnSync("npx", ["vitest", "run", ...tests], { encoding: "utf-8", stdio: "pipe", env: process.env });
+  return res.status === 0;
+}
+
+function main() {
+  const filters = process.argv.slice(2);
+  const selected = filters.length ? MUTATIONS.filter((m) => filters.some((f) => m.id.startsWith(f))) : MUTATIONS;
+  if (selected.length === 0) {
+    console.error(`No mutation matches ${filters.join(", ")}.`);
+    process.exit(2);
+  }
+
+  // Code drift check before touching anything.
+  for (const m of selected) {
+    const count = readFileSync(m.file, "utf-8").split(m.find).length - 1;
+    if (count !== 1) {
+      console.error(`${m.id}: expected the code to occur once in ${m.file}, found ${count}. Update the mutation.`);
+      process.exit(2);
+    }
+  }
+
+  // The unmutated code must pass first, or a "killed" result would mean nothing.
+  const allTests = [...new Set(selected.flatMap((m) => m.tests))];
+  if (!runTests(allTests)) {
+    console.error("The tests fail without any mutation. Fix them first.");
+    process.exit(2);
+  }
+
+  let current: { file: string; original: string } | null = null;
+  const restore = () => {
+    if (current) writeFileSync(current.file, current.original);
+    current = null;
+  };
+  process.on("SIGINT", () => {
+    restore();
+    process.exit(130);
+  });
+
+  const survived: Mutation[] = [];
+  for (const m of selected) {
+    const original = readFileSync(m.file, "utf-8");
+    current = { file: m.file, original };
+    try {
+      writeFileSync(m.file, original.replace(m.find, m.replace));
+      const passed = runTests(m.tests);
+      console.log(`${passed ? "SURVIVED" : "killed  "}  ${m.id.padEnd(30)} ${m.protects}`);
+      if (passed) survived.push(m);
+    } finally {
+      restore();
+    }
+  }
+
+  console.log(`\n${selected.length - survived.length} of ${selected.length} mutations detected by the tests.`);
+  if (survived.length) {
+    console.log(`Not detected: ${survived.map((m) => m.id).join(", ")}`);
+    process.exit(1);
+  }
+}
+
+main();

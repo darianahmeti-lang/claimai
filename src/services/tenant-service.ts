@@ -203,7 +203,7 @@ export async function changeUserRole(tenantId: string, actorUserId: string, targ
   }
   // Never leave a tenant without an administrator — including by demoting oneself.
   if (current.role === "TENANT_ADMIN" && current.status === "ACTIVE" && role !== "TENANT_ADMIN") {
-    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
+    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE", user: { deletedAt: null } } });
     if (admins <= 1) {
       throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin. Ernennen Sie zuerst eine weitere Person zum Admin.");
     }
@@ -236,7 +236,7 @@ export async function setMemberActive(tenantId: string, actorUserId: string, tar
   if (!current) throw new RoleChangeRefusedError("Diese Person ist nicht Mitglied dieses Mandanten.");
   if (targetUserId === actorUserId) throw new RoleChangeRefusedError("Sie können Ihren eigenen Zugang nicht deaktivieren.");
   if (!active && current.role === "TENANT_ADMIN" && current.status === "ACTIVE") {
-    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
+    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE", user: { deletedAt: null } } });
     if (admins <= 1) throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");
   }
   if (active && current.status !== "DISABLED") return current;

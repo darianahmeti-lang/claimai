@@ -11,8 +11,8 @@ ausgeführte Prüfungen werden eingetragen.
 | 1 | Bestandsaufnahme, Claude-Code-Workflow | PR #19 | gemergt (`a5ae347`) |
 | 2 | Security-Audit, 12 Befunde | `claude/phase2-security`, PR #20 | gemergt (`e3393aa`), CI 6/6 grün auf `dc6f50a` |
 | 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests`, PR #21 | gemergt (`6fee365`), CI 6/6 grün auf `ef92db2` |
-| 4 | UI/UX | `claude/phase4-ui` | in Arbeit |
-| 5 | Testabdeckung, Mutationstests, Testmatrix | – | offen |
+| 4 | UI/UX | `claude/phase4-ui`, PR #22 | gemergt (`7344b2a`), CI 6/6 grün auf `aa679fd` |
+| 5 | Testabdeckung, Mutationstests, Testmatrix | `claude/phase5-tests` | in Arbeit |
 | 6 | Datenschutz/Compliance-Dokumentation | – | offen |
 | 7 | Produktionsvorbereitung | – | offen |
 | 8 | Verkaufsunterlagen, Demo | – | offen |
@@ -20,7 +20,14 @@ ausgeführte Prüfungen werden eingetragen.
 
 ## Fortsetzung
 
-Aktueller Arbeitsbranch: `claude/phase4-ui` (von `main` nach Phase 3).
+Aktueller Arbeitsbranch: `claude/phase5-tests` (von `main` nach Phase 4).
+
+Phase 5 – Stand: Abdeckung Unit+Integration 58.6 % → 62.5 % Zeilen (498 Tests, 53 Dateien);
+`tenant-context`, `claim-authz`, `privacy-service`, `message-service`, `rules-service` 100 %.
+Neue Befunde S13 (SSRF über getarnte IPv6), S14 (ClamAV nicht fail-closed), S15 (letzter
+Admin löscht eigenes Konto) behoben, siehe `docs/SECURITY_AUDIT.md`. Mutationstests
+`npm run test:mutation`: 30 von 30 erkannt (auch in CI). Testmatrix `docs/TEST_MATRIX.md`.
+Offen: volle E2E, Build, Reviews, PR, CI, Merge.
 
 Phase 4 – Befund (Screenshots Desktop 1440 px und Mobil 390 px) und Umsetzung:
 - Mobil keine Navigation, Seiten liefen seitlich über → Menü mit `<dialog>`, `min-w-0`; E2E prüft 0 px Überlauf
@@ -36,7 +43,7 @@ Kundensicht-Korrekturen), Typecheck ok, Lint 0 Fehler, Build ok; `/code-review`
 10 Befunde behoben (5 mit Mutationsprobe bestätigt); Sicherheitsreview ohne
 Befund ≥ 8, zwei vorbestehende, latente Punkte der Kundenrolle behoben
 (Liste per API nur mit freigegebenen Feldern, Dashboard leitet Kunden auf
-ihre Fälle um; E2E `portal-scope`, Mutationsprobe). Offen: PR, CI, Merge.
+ihre Fälle um; E2E `portal-scope`, Mutationsprobe). PR #22 gemergt (`7344b2a`).
 
 Phase 3 – erledigt:
 - F1 Rückfragen per E-Mail mit befristetem Antwort-Link (`ClaimantRequest`, `/rueckfrage/[token]`)

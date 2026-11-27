@@ -115,6 +115,14 @@ test("privacy deletion cannot reach another tenant's claim", async ({ baseURL })
   expect((await prisma.claim.findUniqueOrThrow({ where: { id: b.claim.id } })).deletedAt).toBeNull();
 });
 
+test("the last active admin cannot delete their own account (S15)", async ({ baseURL }) => {
+  const api = await clientForUser(baseURL, prisma, a.admin.id);
+  const res = await api.post("/api/v1/privacy/delete", { data: { targetType: "ACCOUNT" } });
+  expect(res.status()).toBe(409);
+  expect((await res.json()).error.code).toBe("DELETION_REFUSED");
+  expect((await prisma.user.findUniqueOrThrow({ where: { id: a.admin.id } })).deletedAt).toBeNull();
+});
+
 test("tenant webhook management requires the CSRF token", async ({ baseURL }) => {
   const api = await clientForUser(baseURL, prisma, a.admin.id);
   // Same session, but without the double-submit header the helper adds.

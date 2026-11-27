@@ -42,8 +42,30 @@ async function assertTargetInTenant(tenantId: string, targetType: "ACCOUNT" | "C
   if (!found) throw new PrivacyTargetNotFoundError();
 }
 
+export class PrivacyRequestRefusedError extends Error {
+  readonly code = "DELETION_REFUSED";
+}
+
+/**
+ * An account that is the last active admin of any of its tenants cannot be
+ * deleted: the tenant would be left without anyone who can manage it (the
+ * same rule as for demoting or deactivating the last admin).
+ */
+async function assertNotLastAdmin(userId: string) {
+  const adminOf = await prisma.membership.findMany({ where: { userId, role: "TENANT_ADMIN", status: "ACTIVE" }, select: { tenantId: true } });
+  for (const { tenantId } of adminOf) {
+    const others = await prisma.membership.count({
+      where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE", userId: { not: userId }, user: { deletedAt: null } },
+    });
+    if (others === 0) {
+      throw new PrivacyRequestRefusedError("Sie sind der letzte aktive Admin eines Mandanten. Ernennen Sie zuerst eine weitere Person zum Admin.");
+    }
+  }
+}
+
 export async function createDeletionRequest(tenantId: string, requestedById: string, targetType: "ACCOUNT" | "CUSTOMER" | "CLAIM" | "DOCUMENT", targetId: string) {
   await assertTargetInTenant(tenantId, targetType, targetId);
+  if (targetType === "ACCOUNT") await assertNotLastAdmin(targetId);
 
   // Claims tied to an active, unresolved insurance case cannot be deleted
   // outright (legal/contractual retention, spec §31) — they are marked

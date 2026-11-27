@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import crypto from "node:crypto";
 import * as OTPAuth from "otpauth";
 import { prisma } from "@/lib/prisma";
-import { createClaim, getClaimForTenant, customerClaimView, assignClaim } from "@/services/claim-service";
+import { createClaim, getClaimForTenant, customerClaimView, customerClaimListItem, assignClaim } from "@/services/claim-service";
 import { createDeletionRequest, PrivacyTargetNotFoundError } from "@/services/privacy-service";
 import { changeUserRole, RoleChangeRefusedError } from "@/services/tenant-service";
 import { encryptMfaSecret, verifyMfaCode, completePasswordReset } from "@/services/auth-service";
@@ -125,6 +125,17 @@ describe("Security hardening (integration)", () => {
       expect(json).not.toContain(`hard-b-admin-${suffix}`);
       expect(view.documents.every((d) => typeof d.sanitizedFilename === "string")).toBe(true);
       expect(view.statusHistory.every((h) => !("reason" in h) && !("changedBy" in h))).toBe(true);
+    });
+
+    it("gives a policyholder's claim list only allow-listed fields", async () => {
+      await prisma.claim.update({ where: { id: b.claim.id }, data: { priority: "URGENT", aiStatus: "COMPLETED" } });
+      const item = customerClaimListItem(await prisma.claim.findUniqueOrThrow({ where: { id: b.claim.id } }));
+      expect(Object.keys(item).sort()).toEqual(
+        ["amountCents", "approvedAmountCents", "claimNumber", "claimType", "createdAt", "currency", "id", "incidentDate", "status"].sort(),
+      );
+      // The approved amount only once decided.
+      await prisma.claim.update({ where: { id: b.claim.id }, data: { approvedAmountCents: 1_000_00 } });
+      expect(customerClaimListItem(await prisma.claim.findUniqueOrThrow({ where: { id: b.claim.id } })).approvedAmountCents).toBeNull();
     });
   });
 

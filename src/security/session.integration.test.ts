@@ -55,4 +55,22 @@ describe("Session idle timeout (integration)", () => {
     expect((await getCurrentSession())?.userId).toBe(userId);
     expect((await prisma.session.findUniqueOrThrow({ where: { id } })).lastSeenAt).toEqual(lastSeenAt);
   });
+  it("ends a revoked or expired session, and every session of a deleted account", async () => {
+    const revoked = await sessionSeen(0);
+    await prisma.session.update({ where: { id: revoked.id }, data: { revokedAt: new Date() } });
+    expect(await getCurrentSession()).toBeNull();
+
+    const expired = await sessionSeen(0);
+    await prisma.session.update({ where: { id: expired.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect(await getCurrentSession()).toBeNull();
+
+    await sessionSeen(0);
+    expect((await getCurrentSession())?.userId).toBe(userId);
+    await prisma.user.update({ where: { id: userId }, data: { deletedAt: new Date() } });
+    try {
+      expect(await getCurrentSession()).toBeNull();
+    } finally {
+      await prisma.user.update({ where: { id: userId }, data: { deletedAt: null } });
+    }
+  });
 });
