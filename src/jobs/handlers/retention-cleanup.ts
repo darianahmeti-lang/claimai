@@ -17,7 +17,7 @@ export const EMAIL_EVENT_RETENTION_DAYS = 90;
  * anonymisation, platform administration). No tenant setting applies to them.
  */
 export const PLATFORM_AUDIT_RETENTION_DAYS = 365;
-/** Statuses whose stored free-text reason may name people; cleared when the claim is removed. */
+/** Audit actions whose stored free-text reason may name people; the reason is removed with the claim. */
 const AUDIT_ACTIONS_WITH_REASON = ["CLAIM_STATUS_CHANGED", "CLAIM_REOPENED"];
 const OPEN_CLAIM = { deletedAt: null, status: { notIn: ["CLOSED" as const, "ARCHIVED" as const, "REJECTED" as const] } };
 const BATCH = 200;
