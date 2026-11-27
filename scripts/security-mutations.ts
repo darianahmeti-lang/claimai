@@ -429,6 +429,14 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/demo/scenario.integration.test.ts"],
   },
   {
+    id: "DEMO2-foreign-account",
+    protects: "The demo never gives a role to an account under a demo address it did not create",
+    file: "src/demo/scenario.ts",
+    find: `if (!user.emailVerifiedAt || elsewhere > 0 || user.globalRole !== "USER") {`,
+    replace: `if (false) {`,
+    tests: ["src/demo/scenario.integration.test.ts"],
+  },
+  {
     id: "P7-https-app-url",
     protects: "Production refuses to start with an http APP_URL (claimant links carry a token)",
     file: "src/lib/config.ts",

@@ -128,7 +128,15 @@ export async function runDemoScenario(opts: { password?: string; timeoutMs?: num
   for (const u of DEMO_USERS) {
     let user = await prisma.user.findUnique({ where: { email: u.email } });
     let password: string | null = null;
-    if (!user) {
+    if (user) {
+      // Only an account this script created is reused: one registered by
+      // someone else under the demo address (unconfirmed, or a member
+      // elsewhere) never gets a role here.
+      const elsewhere = await prisma.membership.count({ where: { userId: user.id, tenantId: { not: tenant.id } } });
+      if (!user.emailVerifiedAt || elsewhere > 0 || user.globalRole !== "USER") {
+        throw new Error(`Das Konto ${u.email} besteht bereits ausserhalb des Demo-Szenarios; es erhält keine Rolle im Demo-Mandanten.`);
+      }
+    } else {
       password = opts.password ?? `${crypto.randomBytes(12).toString("base64url")}!Aa1`;
       user = await prisma.user.create({
         data: { email: u.email, passwordHash: await hashPassword(password), firstName: u.firstName, lastName: u.lastName, emailVerifiedAt: new Date() },

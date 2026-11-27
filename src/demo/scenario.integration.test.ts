@@ -121,6 +121,18 @@ describe("Demo scenario (integration)", () => {
     expect(again.claims[2].humanDecision).toBe("OVERRIDDEN");
   });
 
+  it("never gives a role to an account under a demo address that it did not create", async () => {
+    const agent = await prisma.user.findUniqueOrThrow({ where: { email: "demo.sachbearbeitung@example.invalid" } });
+    const other = await prisma.tenant.create({ data: { name: "Fremder Mandant (Test)", slug: `demo-fremd-${process.pid}` } });
+    await prisma.membership.create({ data: { userId: agent.id, tenantId: other.id, role: "VIEWER", status: "ACTIVE" } });
+    try {
+      await expect(runDemoScenario()).rejects.toThrow(/besteht bereits ausserhalb/);
+    } finally {
+      await prisma.membership.deleteMany({ where: { tenantId: other.id } });
+      await prisma.tenant.delete({ where: { id: other.id } });
+    }
+  });
+
   it("is idempotent: a second run reports the scenario and creates nothing", async () => {
     const before = await prisma.claim.count({ where: { tenantId } });
     const again = await runDemoScenario();
