@@ -12,15 +12,20 @@ ausgeführte Prüfungen werden eingetragen.
 | 2 | Security-Audit, 12 Befunde | `claude/phase2-security`, PR #20 | gemergt (`e3393aa`), CI 6/6 grün auf `dc6f50a` |
 | 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests`, PR #21 | gemergt (`6fee365`), CI 6/6 grün auf `ef92db2` |
 | 4 | UI/UX | `claude/phase4-ui`, PR #22 | gemergt (`7344b2a`), CI 6/6 grün auf `aa679fd` |
-| 5 | Testabdeckung, Mutationstests, Testmatrix | `claude/phase5-tests` | in Arbeit |
-| 6 | Datenschutz/Compliance-Dokumentation | – | offen |
-| 7 | Produktionsvorbereitung | – | offen |
+| 5 | Testabdeckung, Mutationstests, Testmatrix | `claude/phase5-tests`, PR #23 | gemergt (`9d1fb6a`), CI 6/6 grün, Mutationstests in CI 31/31 |
+| 6 | Datenschutz/Compliance-Dokumentation | `claude/phase6-7-privacy-ops` | in Arbeit |
+| 7 | Produktionsvorbereitung | `claude/phase6-7-privacy-ops` | in Arbeit |
 | 8 | Verkaufsunterlagen, Demo | – | offen |
 | 9 | Gesamtprüfung, Abschlussbericht | – | offen |
 
 ## Fortsetzung
 
-Aktueller Arbeitsbranch: `claude/phase5-tests` (von `main` nach Phase 4).
+Aktueller Arbeitsbranch: `claude/phase6-7-privacy-ops` (von `main` nach Phase 5).
+
+Phase 6/7 – Stand: Löschkonzept technisch vervollständigt (S16), Maskierung (S17),
+Produktions-Gate erweitert (S18); `docs/privacy/DATENSCHUTZ.md` (umgesetzt vs. extern),
+`docs/PRODUCTION_READINESS.md` (Review, Restrisiken, Go-Live-Checkliste B/E). Kein Deployment.
+Offen: volle Prüfung, Reviews, PR, CI, Merge.
 
 Phase 5 – Stand: Abdeckung Unit+Integration 58.6 % → 62.5 % Zeilen; Tests 433 → 516 (53 Dateien);
 `tenant-context`, `claim-authz`, `privacy-service`, `message-service`, `rules-service` 100 %.
@@ -29,7 +34,7 @@ Admin löscht eigenes Konto; Wettlauf beim Admin-Schutz) behoben, siehe `docs/SE
 Mutationstests `npm run test:mutation`: 31 von 31 erkannt (auch in CI); Sperre gegen
 Wettlauf zusätzlich manuell geprüft (ohne Sperre 3 von 3 Läufen rot). E2E 118/118,
 Produktions-Build-E2E 44/44, Typecheck ok, Lint 0 Fehler. `/code-review` 9 Befunde behoben.
-Testmatrix `docs/TEST_MATRIX.md`. Offen: Sicherheitsreview, PR, CI, Merge.
+Testmatrix `docs/TEST_MATRIX.md`. PR #23 gemergt (`9d1fb6a`).
 
 Phase 4 – Befund (Screenshots Desktop 1440 px und Mobil 390 px) und Umsetzung:
 - Mobil keine Navigation, Seiten liefen seitlich über → Menü mit `<dialog>`, `min-w-0`; E2E prüft 0 px Überlauf

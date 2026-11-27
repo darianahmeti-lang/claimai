@@ -61,8 +61,10 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
 - [ ] Rate limits reviewed for expected production traffic
       (`RATE_LIMIT_*` env vars)
 - [ ] `TRUSTED_PROXY_HOPS` matches the proxies in front of the app (load
-      balancer only = 1, CDN + load balancer = 2). Too low lets clients choose
-      their IP for rate limiting; too high makes all users share a proxy IP
+      balancer only = 1, CDN + load balancer = 2; the Terraform stack sets 2
+      for Cloudflare + ALB). Too high lets clients choose their IP for rate
+      limiting; too low makes users behind one proxy node share an IP. The
+      app refuses to start in production with 0
 - [ ] `SESSION_IDLE_MINUTES` agreed with each customer (default 60)
 - [ ] Offboarding agreed with each customer: a tenant admin deactivates leavers
       under Einstellungen → Benutzer (access ends with the next request)
@@ -113,6 +115,13 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
       secrets (`infrastructure/terraform-aws/iam.tf`)
 - [ ] A rollback has been rehearsed at least once
       (`docs/DEPLOYMENT.md` → Rolling back)
+
+## Privacy (technical)
+- [ ] Retention periods set per tenant (`claimRetentionDays`,
+      `documentRetentionDays`, `auditLogRetentionDays`) and the daily
+      retention job running (worker log "Retention cleanup completed")
+- [ ] Backup retention documented next to the 30-day final-deletion grace
+      period (`docs/privacy/DATENSCHUTZ.md` §5)
 
 ## Sign-off
 

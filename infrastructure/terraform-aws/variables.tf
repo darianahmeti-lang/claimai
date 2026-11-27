@@ -126,6 +126,16 @@ variable "smtp_port" {
   default = 587
 }
 
+variable "trusted_proxy_hops" {
+  description = "Proxies in front of the app that append to X-Forwarded-For: 2 for Cloudflare + ALB (this stack), 1 for the ALB alone. Too low makes users behind one CDN node share an IP for rate limits; too high lets clients choose their IP."
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.trusted_proxy_hops >= 1 && var.trusted_proxy_hops <= 5
+    error_message = "trusted_proxy_hops must be between 1 and 5."
+  }
+}
+
 variable "cors_allowed_origins" {
   description = "Comma-separated list of origins allowed to call the API. Normally just app_url."
   type        = string

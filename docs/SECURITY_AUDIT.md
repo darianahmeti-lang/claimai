@@ -105,3 +105,15 @@ IPv6/IPv4-Sonderbereiche gesperrt, alles, was keine IP-Adresse ist, wird abgewie
 
 Wiederholbare Mutationstests: `npm run test:mutation` (31 Mutationen, auch in
 der CI). Testmatrix: `docs/TEST_MATRIX.md`.
+
+# Phase 6/7: Datenschutz und Produktionsreife (27.11.2026)
+
+Beim Abgleich der Datenschutz-Dokumentation mit dem Code gefunden und
+behoben; interne Prüfung. Gesamtbild: `privacy/DATENSCHUTZ.md`,
+`PRODUCTION_READINESS.md`.
+
+| # | Schwere | Befund | Behebung | Test / Mutation |
+|---|---|---|---|---|
+| S16 | Mittel | «Gelöschte» Fälle, Personen und Konten blieben mit allen Personendaten unbegrenzt in der Datenbank; Dokumente gelöschter Fälle wurden nie entfernt; E-Mail-Einträge mit Empfängeradressen ohne Frist. | Fall-Löschung blendet Dokumente mit aus; nach 30 Tagen endgültige Löschung (Fall mit Dateien und allem Zugehörigen), Personen gelöscht oder anonymisiert, Konten anonymisiert; E-Mail-Einträge nach 90 Tagen gelöscht; Personen-Löschung gesperrt, solange ein Fall offen ist. | `retention-cleanup.integration`; Mutationen `D1`–`D5` |
+| S17 | Niedrig | Unmaskierte E-Mail-Adressen im Audit-Log (Versand, Fehlanmeldung, Test-E-Mail) und Dateinamen in Logs. | Maskierung (`r***@example.ch`), Logs nur mit Dateityp. | `privacy.test` |
+| S18 | Mittel | Produktions-Gate prüfte nicht: `APP_URL` mit https (Rückfrage-Links mit Token), `CORS_ALLOWED_ORIGINS` ohne localhost/http, `TRUSTED_PROXY_HOPS` ≥ 1 (sonst frei wählbare IP über `X-Real-IP`). Terraform setzte `TRUSTED_PROXY_HOPS` nicht. | Gate erweitert; Terraform-Variable `trusted_proxy_hops` (Standard 2, nicht mit `terraform validate` geprüft). | `config.test`; Mutationen `P7-*` |

@@ -309,6 +309,22 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/jobs/handlers/retention-cleanup.integration.test.ts"],
   },
   {
+    id: "P7-https-app-url",
+    protects: "Production refuses to start with an http APP_URL (claimant links carry a token)",
+    file: "src/lib/config.ts",
+    find: `if (!e.APP_URL.startsWith("https://")) problems.push("APP_URL must use https in production");`,
+    replace: ``,
+    tests: ["src/lib/config.test.ts"],
+  },
+  {
+    id: "P7-trusted-proxy-hops",
+    protects: "Production refuses TRUSTED_PROXY_HOPS=0 (client-chosen IP)",
+    file: "src/lib/config.ts",
+    find: `if (e.TRUSTED_PROXY_HOPS < 1) problems.push(`,
+    replace: `if (false) problems.push(`,
+    tests: ["src/lib/config.test.ts"],
+  },
+  {
     id: "S5-csrf-exemption",
     protects: "Only the payment provider's webhook path skips the CSRF check",
     file: "src/middleware.ts",

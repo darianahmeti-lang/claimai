@@ -11,7 +11,7 @@ der Erinnerung.
 |---|---|---|
 | `npm test` | Unit + Integration (Vitest, echte Postgres/Redis) | ~1 min |
 | `npm run test:coverage` | dasselbe mit Abdeckung (`coverage/`) | ~1 min |
-| `npm run test:mutation` | Sicherheits-Mutationstests (31 Mutationen) | ~40 s |
+| `npm run test:mutation` | Sicherheits-Mutationstests (38 Mutationen) | ~50 s |
 | `npx playwright test` | E2E gegen laufenden Server und Worker | ~1,5 min |
 | CI | alles oben + E2E gegen Produktions-Build, Gitleaks, `npm audit`, Docker | ~10 min |
 
@@ -90,6 +90,9 @@ nie aus Request-Daten.
 | F4 Freigabe erst nach Malware-Scan | `document-access`, `document-preview` (E2E) | `F4-scan-gate` |
 | Rollen/Mandant allgemein | `tenant-context`, `claim-authz.test` | `T1`–`T4` |
 | Webhooks, Nachrichten, Regeln | `tenant-admin-services` | `W1`, `W2`, `M1`, `M2`, `R1` |
+| S16 Löschung vollständig (Karenzfrist, Anonymisierung, E-Mail-Einträge) | `retention-cleanup.integration` | `D1`–`D5` |
+| S17 Maskierung in Audit und Logs | `privacy.test` | – |
+| S18 Produktions-Gate (https, CORS, Proxy-Hops) | `config.test` | `P7-https-app-url`, `P7-trusted-proxy-hops` |
 
 ## Abdeckung (Unit + Integration)
 
