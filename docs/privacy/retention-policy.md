@@ -6,16 +6,19 @@
 
 ## Configurable retention periods
 
-Each tenant can configure the following (`Tenant.claimRetentionDays`,
-`documentRetentionDays`, `auditLogRetentionDays`, `aiOutputRetentionDays`).
-Defaults applied when unset (`src/jobs/handlers/retention-cleanup.ts`):
+Each tenant can configure `Tenant.claimRetentionDays`,
+`documentRetentionDays` and `auditLogRetentionDays`. None of them can be set
+below 365 days, and the retention job never applies a shorter period, also
+for values stored earlier (`src/domain/retention.ts`). Defaults applied when
+unset (`src/jobs/handlers/retention-cleanup.ts`):
 
 | Data category | Default | Notes |
 |---|---|---|
 | Claims (closed/archived) | 10 years | Insurance records are often subject to long statutory retention — verify per jurisdiction/line of business before shortening |
 | Documents | 10 years | Tied to claim retention; deleted independently if older than its own window |
 | Audit logs | 10 years | Balances accountability needs against storage/privacy minimization |
-| AI outputs | Governed by claim retention (AI runs are deleted with their claim) | Configurable via `aiOutputRetentionDays` for a shorter, independent window if desired |
+| AI outputs | Governed by claim retention (AI runs are deleted with their claim) | The setting `aiOutputRetentionDays` exists but is **not applied** by the retention job; a separate, shorter window for AI outputs is not implemented |
+| Audit entries without a tenant (failed logins with IP, account anonymisation) | 365 days | Fixed (`PLATFORM_AUDIT_RETENTION_DAYS`) |
 
 ## Mechanics
 
