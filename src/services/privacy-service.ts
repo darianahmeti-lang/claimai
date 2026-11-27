@@ -60,13 +60,27 @@ export class PrivacyRequestRefusedError extends Error {
  * one could appoint another admin there, so they must not block deletion.
  */
 async function assertNotLastAdmin(tx: Prisma.TransactionClient, userId: string) {
-  const adminOf = await tx.membership.findMany({
-    where: { userId, role: "TENANT_ADMIN", status: "ACTIVE", tenant: { status: "ACTIVE" } },
-    select: { tenantId: true },
-    orderBy: { tenantId: "asc" }, // same lock order everywhere: no deadlocks
-  });
-  for (const { tenantId } of adminOf) {
-    await lockTenantAdmins(tx, tenantId);
+  const adminTenants = async () =>
+    (
+      await tx.membership.findMany({
+        where: { userId, role: "TENANT_ADMIN", status: "ACTIVE", tenant: { status: "ACTIVE" } },
+        select: { tenantId: true },
+        orderBy: { tenantId: "asc" }, // same lock order everywhere: no deadlocks
+      })
+    ).map((m) => m.tenantId);
+  // Lock, then read again: an admin appointment that committed in between
+  // (role changes take the same lock) is seen and locked as well.
+  const locked = new Set<string>();
+  for (let round = 0; round < 5; round++) {
+    const pending = (await adminTenants()).filter((t) => !locked.has(t));
+    if (pending.length === 0) break;
+    for (const tenantId of pending) {
+      await lockTenantAdmins(tx, tenantId);
+      locked.add(tenantId);
+    }
+  }
+  for (const tenantId of await adminTenants()) {
+    if (!locked.has(tenantId)) throw new PrivacyRequestRefusedError("Bitte versuchen Sie es erneut.");
     if ((await otherActiveAdmins(tx, tenantId, userId)) === 0) {
       throw new PrivacyRequestRefusedError("Sie sind der letzte aktive Admin eines Mandanten. Ernennen Sie zuerst eine weitere Person zum Admin.");
     }

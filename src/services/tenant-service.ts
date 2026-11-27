@@ -203,11 +203,14 @@ export async function changeUserRole(tenantId: string, actorUserId: string, targ
     throw new RoleChangeRefusedError("Die Rolle eines Kundenzugangs kann nicht geändert werden.");
   }
   // Never leave a tenant without an administrator — including by demoting
-  // oneself, and also when two admins demote each other at the same moment.
-  const demotesAdmin = current.role === "TENANT_ADMIN" && current.status === "ACTIVE" && role !== "TENANT_ADMIN";
+  // oneself, and also under concurrent changes: every role change takes the
+  // tenant's admin lock and decides from the membership as it is under the
+  // lock, not as it was read before.
   const updated = await prisma.$transaction(async (tx) => {
+    await lockTenantAdmins(tx, tenantId);
+    const locked = await tx.membership.findUniqueOrThrow({ where: { userId_tenantId: { userId: targetUserId, tenantId } } });
+    const demotesAdmin = locked.role === "TENANT_ADMIN" && locked.status === "ACTIVE" && role !== "TENANT_ADMIN";
     if (demotesAdmin) {
-      await lockTenantAdmins(tx, tenantId);
       if ((await otherActiveAdmins(tx, tenantId, targetUserId)) === 0) {
         throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin. Ernennen Sie zuerst eine weitere Person zum Admin.");
       }
@@ -240,7 +243,6 @@ export async function setMemberActive(tenantId: string, actorUserId: string, tar
   const current = await prisma.membership.findUnique({ where: { userId_tenantId: { userId: targetUserId, tenantId } } });
   if (!current) throw new RoleChangeRefusedError("Diese Person ist nicht Mitglied dieses Mandanten.");
   if (targetUserId === actorUserId) throw new RoleChangeRefusedError("Sie können Ihren eigenen Zugang nicht deaktivieren.");
-  const deactivatesAdmin = !active && current.role === "TENANT_ADMIN" && current.status === "ACTIVE";
   if (active && current.status !== "DISABLED") return current;
   // An invitation that was cancelled before it was accepted is not turned
   // into access: the person has to be invited (and accept) again.
@@ -250,8 +252,11 @@ export async function setMemberActive(tenantId: string, actorUserId: string, tar
   if (!active && current.status === "DISABLED") return current;
 
   const updated = await prisma.$transaction(async (tx) => {
+    // Decided under the tenant's admin lock from the current row (see changeUserRole).
+    await lockTenantAdmins(tx, tenantId);
+    const locked = await tx.membership.findUniqueOrThrow({ where: { id: current.id } });
+    const deactivatesAdmin = !active && locked.role === "TENANT_ADMIN" && locked.status === "ACTIVE";
     if (deactivatesAdmin) {
-      await lockTenantAdmins(tx, tenantId);
       if ((await otherActiveAdmins(tx, tenantId, targetUserId)) === 0) {
         throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");
       }

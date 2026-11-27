@@ -16,7 +16,7 @@
  * Needs the test database and Redis (same as `npm test`). Synthetic data only.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 interface Mutation {
   id: string;
@@ -284,6 +284,10 @@ let aborted = false;
 function runTests(tests: string[]): Promise<boolean> {
   return new Promise((resolve) => {
     const child = spawn("npx", ["vitest", "run", ...tests], { stdio: "ignore", env: process.env });
+    child.on("error", () => {
+      aborted = true; // could not run the tests at all: no verdict
+      resolve(false);
+    });
     child.on("exit", (code, signal) => {
       if (signal) aborted = true; // the test run was killed: no verdict
       resolve(code === 0);
@@ -296,6 +300,15 @@ async function main() {
   const selected = filters.length ? MUTATIONS.filter((m) => filters.some((f) => m.id.startsWith(f))) : MUTATIONS;
   if (selected.length === 0) {
     console.error(`No mutation matches ${filters.join(", ")}.`);
+    process.exit(2);
+  }
+
+  // Refuse to start on files with local changes: a restore must give back
+  // exactly what was there, and leftovers of an interrupted run show up here.
+  const files = [...new Set(selected.map((m) => m.file))];
+  const dirty = spawnSync("git", ["diff", "--quiet", "--", ...files]);
+  if (dirty.status !== 0) {
+    console.error(`Uncommitted changes in ${files.join(", ")}. Commit or restore them before running mutations.`);
     process.exit(2);
   }
 

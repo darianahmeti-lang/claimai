@@ -11,7 +11,7 @@ der Erinnerung.
 |---|---|---|
 | `npm test` | Unit + Integration (Vitest, echte Postgres/Redis) | ~1 min |
 | `npm run test:coverage` | dasselbe mit Abdeckung (`coverage/`) | ~1 min |
-| `npm run test:mutation` | Sicherheits-Mutationstests (30 Mutationen) | ~40 s |
+| `npm run test:mutation` | Sicherheits-Mutationstests (31 Mutationen) | ~40 s |
 | `npx playwright test` | E2E gegen laufenden Server und Worker | ~1,5 min |
 | CI | alles oben + E2E gegen Produktions-Build, Gitleaks, `npm audit`, Docker | ~10 min |
 
@@ -78,12 +78,12 @@ nie aus Request-Daten.
 | S5 CSRF-Ausnahme nur Stripe | `middleware.test` | `S5-csrf-exemption` |
 | S6 Upload-Grösse vor dem Lesen | `documents/route.test` | – |
 | S7 Sitzungsende (Leerlauf, Widerruf, gelöschtes Konto) | `session.integration` | `S7-idle-timeout`, `S7-revoked-session`, `S7-deleted-account` |
-| S8 Letzter Admin | `claimant-and-members`, `security-hardening` | `S8-last-admin` |
+| S8 Letzter Admin (inkl. gleichzeitiger Änderungen) | `claimant-and-members`, `security-hardening` | `S8-last-admin`, `S8-last-admin-demotion`; Sperre manuell geprüft |
 | S9 TOTP einmalig | `security-hardening` | `S9-totp-single-use` |
 | S11 Reset-Links entwerten | `security-hardening` | `S11-reset-links` |
 | S13 SSRF über getarnte IPv6-Adressen | `ssrf-guard.test`, `tenant-admin-services` | `S13-ssrf-mapped-ipv6` |
 | S14 ClamAV fail-closed | `malware-scan.clamav.test` | `S14-clamav-fail-closed` |
-| S15 Letzter Admin löscht eigenes Konto | `privacy-service` | `S15-last-admin-self-delete` |
+| S15 Letzter Admin löscht eigenes Konto (inkl. gleichzeitiger Löschungen) | `privacy-service`, `security-hardening` (E2E) | `S15-last-admin-self-delete` |
 | F1 Rückfrage-Link (Ablauf, Widerruf, kein Versand nach Widerruf) | `claimant-and-members` | `F1-claimant-link-expiry`, `F1-revoked-email` |
 | F2 Deaktivierung | `claimant-and-members` | `F2-sessions-other-tenants`, `F2-cancelled-invitation` |
 | F3 API-Key Widerruf und Ablauf | `api-key-auth` | `F3-api-key-revoked`, `F3-api-key-expiry` |
@@ -107,7 +107,7 @@ Routen und Seiten werden über E2E geprüft und erscheinen nicht in dieser Zahl.
 | `services/message-service.ts` | 0 % | 100 % |
 | `services/rules-service.ts` | 0 % | 100 % |
 
-Unit + Integration: 498 Tests in 53 Dateien (vorher 433 in 47).
+Unit + Integration: 516 Tests in 53 Dateien (vorher 433 in 47).
 
 ## Bekannte Grenzen
 

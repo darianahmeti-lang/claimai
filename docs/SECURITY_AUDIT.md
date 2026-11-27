@@ -98,5 +98,10 @@ fehlschlagenden Test nachgewiesen, dann behoben. Interne Prüfung.
 | S14 | Hoch | Malware-Scan mit ClamAV war nicht fail-closed: Jede Antwort ohne «FOUND» galt als sauber, auch `INSTREAM size limit exceeded. ERROR` oder eine leere Antwort. | `malware-scan.ts`: nur «…: OK» gibt frei, «FOUND» = infiziert, alles andere = abgewiesen und protokolliert. | `malware-scan.clamav.test` mit Test-clamd (vorher 4 Tests rot); Mutation `S14-clamav-fail-closed` |
 | S15 | Mittel | Der letzte aktive Admin konnte über das Privacy Center sein eigenes Konto löschen (Mandant ohne Admin; umging den Schutz aus S8). Gelöschte Konten zählten zudem weiter als Admin. | `privacy-service.ts`: Konto-Löschung verweigert (409), solange die Person letzter aktiver Admin eines Mandanten ist; Admin-Zählung ohne gelöschte Konten (auch in `tenant-service.ts`). | `privacy-service.integration`; Mutation `S15-last-admin-self-delete` |
 
-Wiederholbare Mutationstests: `npm run test:mutation` (30 Mutationen, auch in
+Nachträglich (Code-Review): Admin-Schutz läuft unter einer Sperre pro Mandant in
+einer Transaktion (gleichzeitige Löschungen/Herabstufungen lassen genau einen Admin
+übrig; getestet), gesperrte Mandanten blockieren Kontolöschungen nicht, weitere
+IPv6/IPv4-Sonderbereiche gesperrt, alles, was keine IP-Adresse ist, wird abgewiesen.
+
+Wiederholbare Mutationstests: `npm run test:mutation` (31 Mutationen, auch in
 der CI). Testmatrix: `docs/TEST_MATRIX.md`.

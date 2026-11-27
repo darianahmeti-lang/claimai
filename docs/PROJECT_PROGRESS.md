@@ -22,12 +22,14 @@ ausgeführte Prüfungen werden eingetragen.
 
 Aktueller Arbeitsbranch: `claude/phase5-tests` (von `main` nach Phase 4).
 
-Phase 5 – Stand: Abdeckung Unit+Integration 58.6 % → 62.5 % Zeilen (498 Tests, 53 Dateien);
+Phase 5 – Stand: Abdeckung Unit+Integration 58.6 % → 62.5 % Zeilen; Tests 433 → 516 (53 Dateien);
 `tenant-context`, `claim-authz`, `privacy-service`, `message-service`, `rules-service` 100 %.
 Neue Befunde S13 (SSRF über getarnte IPv6), S14 (ClamAV nicht fail-closed), S15 (letzter
-Admin löscht eigenes Konto) behoben, siehe `docs/SECURITY_AUDIT.md`. Mutationstests
-`npm run test:mutation`: 30 von 30 erkannt (auch in CI). Testmatrix `docs/TEST_MATRIX.md`.
-Offen: volle E2E, Build, Reviews, PR, CI, Merge.
+Admin löscht eigenes Konto; Wettlauf beim Admin-Schutz) behoben, siehe `docs/SECURITY_AUDIT.md`.
+Mutationstests `npm run test:mutation`: 31 von 31 erkannt (auch in CI); Sperre gegen
+Wettlauf zusätzlich manuell geprüft (ohne Sperre 3 von 3 Läufen rot). E2E 118/118,
+Produktions-Build-E2E 44/44, Typecheck ok, Lint 0 Fehler. `/code-review` 9 Befunde behoben.
+Testmatrix `docs/TEST_MATRIX.md`. Offen: Sicherheitsreview, PR, CI, Merge.
 
 Phase 4 – Befund (Screenshots Desktop 1440 px und Mobil 390 px) und Umsetzung:
 - Mobil keine Navigation, Seiten liefen seitlich über → Menü mit `<dialog>`, `min-w-0`; E2E prüft 0 px Überlauf
