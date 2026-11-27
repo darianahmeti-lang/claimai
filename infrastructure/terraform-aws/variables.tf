@@ -126,6 +126,26 @@ variable "smtp_port" {
   default = 587
 }
 
+variable "trusted_proxy_hops" {
+  description = "Proxies in front of the app that append to X-Forwarded-For. Set 2 (Cloudflare + ALB) ONLY once the ALB accepts traffic from Cloudflare's IP ranges alone (alb ingress in main.tf); while the ALB is reachable directly, 2 would let a client choose its IP for rate limits. 1 is safe meanwhile: users behind one Cloudflare node then share an IP for rate limits."
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.trusted_proxy_hops >= 1 && var.trusted_proxy_hops <= 5
+    error_message = "trusted_proxy_hops must be between 1 and 5."
+  }
+}
+
+variable "deleted_file_version_days" {
+  description = "Days a deleted or overwritten file stays recoverable as an old version in the versioned documents bucket. After that S3 removes it for good, so a deletion by the app becomes final. Align with the backup period and the deletion concept (docs/privacy/DATENSCHUTZ.md)."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.deleted_file_version_days >= 1 && var.deleted_file_version_days <= 365
+    error_message = "deleted_file_version_days must be between 1 and 365."
+  }
+}
+
 variable "cors_allowed_origins" {
   description = "Comma-separated list of origins allowed to call the API. Normally just app_url."
   type        = string

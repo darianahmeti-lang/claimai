@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maskEmail, isReservedEmail } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword, validatePasswordStrength, generateSecureToken, hashToken } from "@/security/password";
 import { consumeOnce } from "@/security/rate-limit";
@@ -10,7 +11,8 @@ import * as OTPAuth from "otpauth";
 import crypto from "node:crypto";
 
 export const registerSchema = z.object({
-  email: z.string().email(),
+  // Addresses of anonymised records are reserved (src/lib/privacy.ts).
+  email: z.string().email().refine((e) => !isReservedEmail(e), "Diese E-Mail-Adresse kann nicht verwendet werden."),
   password: z.string().min(1),
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),
@@ -98,7 +100,7 @@ export interface LoginResult {
 export async function verifyCredentials(email: string, password: string, ip: string | null): Promise<LoginResult> {
   const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   if (!user || user.deletedAt) {
-    await recordAuditLog({ action: "FAILED_LOGIN", metadata: { email }, ip, result: "FAILURE" });
+    await recordAuditLog({ action: "FAILED_LOGIN", metadata: { email: maskEmail(email) }, ip, result: "FAILURE" });
     return { status: "INVALID_CREDENTIALS" };
   }
 

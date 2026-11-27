@@ -1,4 +1,5 @@
 import * as oidc from "openid-client";
+import { maskEmail } from "@/lib/privacy";
 import type { Role, TenantSsoConnection } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { config, featureEnabled, isProduction } from "@/lib/config";
@@ -271,7 +272,7 @@ export async function resolveSsoUser(
   const email = emailFromClaims(claims);
   if (!email) throw new SsoError("EMAIL_MISSING", `Provider sent no usable email for sub ${claims.sub}.`);
   if (!conn.emailDomains.includes(emailDomain(email))) {
-    throw new SsoError("DOMAIN_NOT_ALLOWED", `${email} is outside the domains of SSO connection ${conn.id}.`);
+    throw new SsoError("DOMAIN_NOT_ALLOWED", `${maskEmail(email)} is outside the domains of SSO connection ${conn.id}.`);
   }
 
   const tenantId = conn.tenantId;
@@ -311,7 +312,7 @@ export async function resolveSsoUser(
     return { userId: user.id, tenantId };
   }
 
-  if (!conn.autoProvision) throw new SsoError("NOT_A_MEMBER", `No account for ${email} and auto-provisioning is off.`);
+  if (!conn.autoProvision) throw new SsoError("NOT_A_MEMBER", `No account for ${maskEmail(email)} and auto-provisioning is off.`);
 
   // The account gets a random password nobody knows; it signs in through
   // the provider. A password reset still works should SSO be switched off.

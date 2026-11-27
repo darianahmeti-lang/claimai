@@ -7,6 +7,7 @@ import { getEmailProvider } from "@/emails";
 import { buildInvitationMessage } from "@/emails/templates/auth";
 import { AuthError } from "@/services/auth-service";
 import { notifyTenantAdmins } from "@/services/notification-service";
+import { MIN_RETENTION_DAYS } from "@/domain/retention";
 
 /**
  * Placeholder hash for an invited account that has not set a password yet.
@@ -23,14 +24,17 @@ export class InvalidInvitationError extends Error {
   code = "INVALID_INVITATION" as const;
 }
 
+const RETENTION_FLOOR_MESSAGE = `Aufbewahrungsfristen betragen mindestens ${MIN_RETENTION_DAYS} Tage.`;
+
 export const updateTenantSettingsSchema = z.object({
   claimsEmail: z.string().email().nullable().optional(),
   supportEmail: z.string().email().nullable().optional(),
   logoUrl: z.string().url().nullable().optional(),
   primaryColor: z.string().max(20).nullable().optional(),
-  claimRetentionDays: z.number().int().positive().nullable().optional(),
-  documentRetentionDays: z.number().int().positive().nullable().optional(),
-  auditLogRetentionDays: z.number().int().positive().nullable().optional(),
+  // Never below the floor (src/domain/retention.ts).
+  claimRetentionDays: z.number().int().min(MIN_RETENTION_DAYS, RETENTION_FLOOR_MESSAGE).nullable().optional(),
+  documentRetentionDays: z.number().int().min(MIN_RETENTION_DAYS, RETENTION_FLOOR_MESSAGE).nullable().optional(),
+  auditLogRetentionDays: z.number().int().min(MIN_RETENTION_DAYS, RETENTION_FLOOR_MESSAGE).nullable().optional(),
   aiOutputRetentionDays: z.number().int().positive().nullable().optional(),
   aiProvider: z.enum(["mock", "openai", "anthropic"]).nullable().optional(),
   aiDataRetentionMode: z.enum(["no_training", "provider_default"]).optional(),

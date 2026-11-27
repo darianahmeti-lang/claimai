@@ -44,6 +44,9 @@ async function assertTargetInTenant(tenantId: string, targetType: "ACCOUNT" | "C
   if (!found) throw new PrivacyTargetNotFoundError();
 }
 
+/** Claims in these states may be deleted on request; others are still being handled (retention). */
+const DELETABLE_CLAIM_STATUSES = ["CLOSED", "ARCHIVED", "REJECTED"] as const;
+
 export class PrivacyRequestRefusedError extends Error {
   readonly code = "DELETION_REFUSED";
 }
@@ -87,6 +90,11 @@ async function assertNotLastAdmin(tx: Prisma.TransactionClient, userId: string) 
   }
 }
 
+async function assertNoOpenClaims(tx: Prisma.TransactionClient, tenantId: string, customerId: string): Promise<void> {
+  const open = await tx.claim.count({ where: { tenantId, customerId, deletedAt: null, status: { notIn: [...DELETABLE_CLAIM_STATUSES] } } });
+  if (open > 0) throw new PrivacyRequestRefusedError("Zu dieser Person gibt es inzwischen einen nicht abgeschlossenen Fall.");
+}
+
 export async function createDeletionRequest(tenantId: string, requestedById: string, targetType: "ACCOUNT" | "CUSTOMER" | "CLAIM" | "DOCUMENT", targetId: string) {
   await assertTargetInTenant(tenantId, targetType, targetId);
 
@@ -95,11 +103,20 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
   // blocked with a reason rather than silently ignored.
   if (targetType === "CLAIM") {
     const claim = await prisma.claim.findFirstOrThrow({ where: { id: targetId, tenantId } });
-    if (!["CLOSED", "ARCHIVED", "REJECTED"].includes(claim.status)) {
+    if (!(DELETABLE_CLAIM_STATUSES as readonly string[]).includes(claim.status)) {
       const blocked = await prisma.dataDeletionRequest.create({
         data: { tenantId, targetType, targetId, status: "BLOCKED", blockedReason: "Fall ist noch nicht abgeschlossen." },
       });
       return blocked;
+    }
+  }
+  // The same rule for a person: their data stays while one of their claims is still being handled.
+  if (targetType === "CUSTOMER") {
+    const open = await prisma.claim.count({ where: { tenantId, customerId: targetId, deletedAt: null, status: { notIn: [...DELETABLE_CLAIM_STATUSES] } } });
+    if (open > 0) {
+      return prisma.dataDeletionRequest.create({
+        data: { tenantId, targetType, targetId, status: "BLOCKED", blockedReason: "Zu dieser Person gibt es noch nicht abgeschlossene Fälle." },
+      });
     }
   }
 
@@ -108,10 +125,43 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
   const request = await prisma.$transaction(async (tx) => {
     if (targetType === "ACCOUNT") await assertNotLastAdmin(tx, targetId);
     const request = await tx.dataDeletionRequest.create({ data: { tenantId, targetType, targetId, status: "PENDING" } });
+    // Soft delete now (out of every view at once); the retention job removes
+    // or anonymises the records for good after the grace period.
+    const now = new Date();
     if (targetType === "CLAIM") {
-      await tx.claim.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
+      // The status again, inside the transaction: a claim reopened since the
+      // check above is not deleted (the UPDATE re-reads a row changed meanwhile).
+      const { count } = await tx.claim.updateMany({
+        where: { id: targetId, tenantId, deletedAt: null, status: { in: [...DELETABLE_CLAIM_STATUSES] } },
+        data: { deletedAt: now },
+      });
+      if (count === 0) throw new PrivacyRequestRefusedError("Der Fall ist nicht mehr abgeschlossen und wird nicht gelöscht.");
+      await tx.document.updateMany({ where: { claimId: targetId, tenantId, deletedAt: null }, data: { deletedAt: now } });
     } else if (targetType === "CUSTOMER") {
-      await tx.customer.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
+      // Lock the person: a claim being filed for them at this moment (its
+      // insert locks the same row) waits, and one already filed is counted.
+      await tx.$queryRaw`SELECT id FROM "Customer" WHERE id = ${targetId} AND "tenantId" = ${tenantId} FOR UPDATE`;
+      await assertNoOpenClaims(tx, tenantId, targetId);
+      await tx.customer.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: now } });
+      // Their closed claims go with them.
+      const claims = await tx.claim.findMany({
+        where: { tenantId, customerId: targetId, deletedAt: null, status: { in: [...DELETABLE_CLAIM_STATUSES] } },
+        select: { id: true },
+      });
+      await tx.claim.updateMany({ where: { tenantId, id: { in: claims.map((c) => c.id) }, status: { in: [...DELETABLE_CLAIM_STATUSES] } }, data: { deletedAt: now } });
+      await tx.document.updateMany({ where: { tenantId, claimId: { in: claims.map((c) => c.id) }, deletedAt: null }, data: { deletedAt: now } });
+      // Once more after the update: a claim reopened meanwhile was skipped by it.
+      await assertNoOpenClaims(tx, tenantId, targetId);
+      // A portal login of this person ends in this tenant (only the customer
+      // membership: a staff role of the same account is not touched). The
+      // account itself is deleted only if it has no other active or invited
+      // membership anywhere and is no platform administrator.
+      const customer = await tx.customer.findFirst({ where: { id: targetId, tenantId }, select: { userId: true } });
+      if (customer?.userId) {
+        await tx.membership.updateMany({ where: { tenantId, userId: customer.userId, role: "CUSTOMER" }, data: { status: "DISABLED" } });
+        const inUse = await tx.membership.count({ where: { userId: customer.userId, status: { in: ["ACTIVE", "INVITED"] } } });
+        if (inUse === 0) await tx.user.updateMany({ where: { id: customer.userId, deletedAt: null, globalRole: "USER" }, data: { deletedAt: now } });
+      }
     } else if (targetType === "ACCOUNT") {
       await tx.user.update({ where: { id: targetId }, data: { deletedAt: new Date() } });
     } else if (targetType === "DOCUMENT") {

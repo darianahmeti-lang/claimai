@@ -12,6 +12,7 @@ const VALID_PRODUCTION_ENV: Record<string, string> = {
   NODE_ENV: "production",
   APP_ENV: "production",
   APP_URL: "https://app.example.com",
+  CORS_ALLOWED_ORIGINS: "https://app.example.com",
   DATABASE_URL: "postgresql://claimai:secret@db.internal:5432/claimai",
   REDIS_URL: "redis://redis.internal:6379",
   SESSION_SECRET: "a-real-session-secret-value-0123456789",
@@ -59,6 +60,20 @@ afterEach(() => {
 describe("production configuration gate", () => {
   it("accepts a fully configured production environment", async () => {
     const { config } = await loadConfig();
+    expect(config.APP_ENV).toBe("production");
+  });
+
+  it.each([
+    ["APP_URL over plain http", { APP_URL: "http://app.example.com" }],
+    ["CORS for localhost", { CORS_ALLOWED_ORIGINS: "https://app.example.com,http://localhost:3000" }],
+    ["CORS over plain http", { CORS_ALLOWED_ORIGINS: "http://app.example.com" }],
+    ["no trusted proxy hop", { TRUSTED_PROXY_HOPS: "0" }],
+  ])("refuses to start with %s", async (_label, overrides) => {
+    await expect(loadConfig(overrides)).rejects.toThrow(/insecure\/incomplete configuration/);
+  });
+
+  it("accepts a trailing comma in CORS_ALLOWED_ORIGINS, like the middleware does", async () => {
+    const { config } = await loadConfig({ CORS_ALLOWED_ORIGINS: "https://app.example.com," });
     expect(config.APP_ENV).toBe("production");
   });
 

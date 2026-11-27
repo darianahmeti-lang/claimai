@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fileKind } from "@/lib/privacy";
 import { z } from "zod";
 import { toApiResponse, ApiError } from "@/lib/api-error";
 import { createClaimSchema } from "@/domain/claim-input";
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
       } catch (err) {
         const reason = err instanceof DocumentUploadError ? err.message : "Upload fehlgeschlagen.";
         uploadResults.push({ filename: file.name, ok: false, reason });
-        logger.warn("Public claim document upload failed", { claimId: claim.id, filename: file.name, reason });
+        logger.warn("Public claim document upload failed", { claimId: claim.id, fileKind: fileKind(file.name), reason });
       }
     }
 

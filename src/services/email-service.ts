@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { maskEmail, maskEmailsInText } from "@/lib/privacy";
 import { config, isProduction } from "@/lib/config";
 import { logger } from "@/lib/logger";
 import { getEmailProvider, isEmailConfigured } from "@/emails";
@@ -76,7 +77,7 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
       action: "EMAIL_SENT",
       targetType: "EmailEvent",
       targetId: event.id,
-      metadata: { template: event.template, to: event.to },
+      metadata: { template: event.template, to: maskEmail(event.to) },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -87,7 +88,7 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
     }
     await prisma.emailEvent.update({
       where: { id: event.id },
-      data: { status: "RETRYING", lastError: message },
+      data: { status: "RETRYING", lastError: maskEmailsInText(message).slice(0, 500) },
     });
     await recordAuditLog({
       tenantId: event.tenantId,
@@ -95,7 +96,7 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
       targetType: "EmailEvent",
       targetId: event.id,
       result: "FAILURE",
-      metadata: { template: event.template, error: message },
+      metadata: { template: event.template, error: maskEmailsInText(message).slice(0, 500) },
     });
     // Claim is never lost because email failed (spec §185) — only the
     // notification status reflects the failure. The BullMQ job itself will
@@ -104,12 +105,19 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
       // updateMany: tenant-scoped, and a claim deleted meanwhile is no error.
       await prisma.claim.updateMany({ where: { id: event.claimId, tenantId: event.tenantId }, data: { emailStatus: "FAILED" } });
     }
-    throw err; // let BullMQ retry
+    // Let BullMQ retry, with the masked text: the worker logs the message and
+    // the queue keeps it as the job's failure reason (SMTP replies name the recipient).
+    throw new EmailSendError(maskEmailsInText(message).slice(0, 500));
   }
 }
 
 /** The e-mail must not go out any more (its link was revoked). Not retried. */
 class EmailNotSendableError extends Error {}
+
+/** Sending failed; the message has every e-mail address masked. */
+export class EmailSendError extends Error {
+  name = "EmailSendError";
+}
 
 function claimantRequestIdOf(idempotencyKey: string): string | null {
   return idempotencyKey.startsWith("claimant-request:") ? idempotencyKey.slice("claimant-request:".length) : null;
