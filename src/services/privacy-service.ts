@@ -44,6 +44,9 @@ async function assertTargetInTenant(tenantId: string, targetType: "ACCOUNT" | "C
   if (!found) throw new PrivacyTargetNotFoundError();
 }
 
+/** Claims in these states may be deleted on request; others are still being handled (retention). */
+const DELETABLE_CLAIM_STATUSES = ["CLOSED", "ARCHIVED", "REJECTED"] as const;
+
 export class PrivacyRequestRefusedError extends Error {
   readonly code = "DELETION_REFUSED";
 }
@@ -95,11 +98,20 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
   // blocked with a reason rather than silently ignored.
   if (targetType === "CLAIM") {
     const claim = await prisma.claim.findFirstOrThrow({ where: { id: targetId, tenantId } });
-    if (!["CLOSED", "ARCHIVED", "REJECTED"].includes(claim.status)) {
+    if (!(DELETABLE_CLAIM_STATUSES as readonly string[]).includes(claim.status)) {
       const blocked = await prisma.dataDeletionRequest.create({
         data: { tenantId, targetType, targetId, status: "BLOCKED", blockedReason: "Fall ist noch nicht abgeschlossen." },
       });
       return blocked;
+    }
+  }
+  // The same rule for a person: their data stays while one of their claims is still being handled.
+  if (targetType === "CUSTOMER") {
+    const open = await prisma.claim.count({ where: { tenantId, customerId: targetId, deletedAt: null, status: { notIn: [...DELETABLE_CLAIM_STATUSES] } } });
+    if (open > 0) {
+      return prisma.dataDeletionRequest.create({
+        data: { tenantId, targetType, targetId, status: "BLOCKED", blockedReason: "Zu dieser Person gibt es noch nicht abgeschlossene Fälle." },
+      });
     }
   }
 
@@ -108,10 +120,18 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
   const request = await prisma.$transaction(async (tx) => {
     if (targetType === "ACCOUNT") await assertNotLastAdmin(tx, targetId);
     const request = await tx.dataDeletionRequest.create({ data: { tenantId, targetType, targetId, status: "PENDING" } });
+    // Soft delete now (out of every view at once); the retention job removes
+    // or anonymises the records for good after the grace period.
+    const now = new Date();
     if (targetType === "CLAIM") {
-      await tx.claim.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
+      await tx.claim.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: now } });
+      await tx.document.updateMany({ where: { claimId: targetId, tenantId, deletedAt: null }, data: { deletedAt: now } });
     } else if (targetType === "CUSTOMER") {
-      await tx.customer.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
+      await tx.customer.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: now } });
+      // Their (closed) claims go with them.
+      const claims = await tx.claim.findMany({ where: { tenantId, customerId: targetId, deletedAt: null }, select: { id: true } });
+      await tx.claim.updateMany({ where: { tenantId, id: { in: claims.map((c) => c.id) } }, data: { deletedAt: now } });
+      await tx.document.updateMany({ where: { tenantId, claimId: { in: claims.map((c) => c.id) }, deletedAt: null }, data: { deletedAt: now } });
     } else if (targetType === "ACCOUNT") {
       await tx.user.update({ where: { id: targetId }, data: { deletedAt: new Date() } });
     } else if (targetType === "DOCUMENT") {

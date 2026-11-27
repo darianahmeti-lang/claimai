@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maskEmail } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword, validatePasswordStrength, generateSecureToken, hashToken } from "@/security/password";
 import { consumeOnce } from "@/security/rate-limit";
@@ -98,7 +99,7 @@ export interface LoginResult {
 export async function verifyCredentials(email: string, password: string, ip: string | null): Promise<LoginResult> {
   const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   if (!user || user.deletedAt) {
-    await recordAuditLog({ action: "FAILED_LOGIN", metadata: { email }, ip, result: "FAILURE" });
+    await recordAuditLog({ action: "FAILED_LOGIN", metadata: { email: maskEmail(email) }, ip, result: "FAILURE" });
     return { status: "INVALID_CREDENTIALS" };
   }
 

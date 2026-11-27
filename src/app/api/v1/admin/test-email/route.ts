@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { maskEmail } from "@/lib/privacy";
 import { z } from "zod";
 import { toApiResponse, ApiError } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
     const input = await parseJsonBody(req, schema);
     const result = await sendTestEmail(input.to);
 
-    await recordAuditLog({ actorUserId: session.user.id, action: "EMAIL_SENT", metadata: { kind: "test", to: input.to } });
+    await recordAuditLog({ actorUserId: session.user.id, action: "EMAIL_SENT", metadata: { kind: "test", to: maskEmail(input.to) } });
 
     return NextResponse.json(result);
   } catch (err) {

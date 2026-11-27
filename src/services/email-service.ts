@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { maskEmail } from "@/lib/privacy";
 import { config, isProduction } from "@/lib/config";
 import { logger } from "@/lib/logger";
 import { getEmailProvider, isEmailConfigured } from "@/emails";
@@ -76,7 +77,7 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
       action: "EMAIL_SENT",
       targetType: "EmailEvent",
       targetId: event.id,
-      metadata: { template: event.template, to: event.to },
+      metadata: { template: event.template, to: maskEmail(event.to) },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

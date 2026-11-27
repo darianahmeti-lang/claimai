@@ -2,72 +2,155 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { getStorageProvider } from "@/storage";
 import { recordAuditLog } from "@/services/audit-service";
+import { anonymisedEmail, ANONYMISED_EMAIL_SUFFIX } from "@/lib/privacy";
 
 const DEFAULT_CLAIM_RETENTION_DAYS = 365 * 10; // insurance claims: long default, tenant-configurable
 const DEFAULT_DOCUMENT_RETENTION_DAYS = 365 * 10;
 const DEFAULT_AUDIT_RETENTION_DAYS = 365 * 10;
-const HARD_DELETE_GRACE_DAYS = 30;
+/** Time between "deleted" (hidden everywhere) and the final removal; allows undoing a mistaken deletion. */
+export const HARD_DELETE_GRACE_DAYS = 30;
+/** Sent, failed or cancelled e-mails are operational records; the recipient address is kept only this long. */
+export const EMAIL_EVENT_RETENTION_DAYS = 90;
+const BATCH = 200;
 
 /**
- * Retention worker (spec §30-31, §171). Soft-deletes first; hard-deletes
- * (storage object + DB row) only after the configurable grace period, and
- * always writes an audit trail of the deletion itself.
+ * Retention worker (spec §30-31, §171).
+ *
+ * 1. Closed and archived claims past the tenant's retention are soft-deleted
+ *    together with their documents (hidden from every view at once).
+ * 2. After HARD_DELETE_GRACE_DAYS everything soft-deleted is removed for good:
+ *    claims with their documents (and stored files), messages, AI runs,
+ *    status history, rule results, questions to claimants, notifications and
+ *    e-mail records; customers without remaining claims; customers that
+ *    still have claims and deleted user accounts are anonymised (the rows stay
+ *    so that audit entries keep pointing somewhere, but no personal data does).
+ * 3. Documents past their own retention window are soft-deleted.
+ * 4. Finished e-mail records and audit entries past their retention are deleted.
+ *
+ * Every removal is audited. A failing file deletion leaves its claim for the
+ * next run instead of losing track of the file.
  */
-export async function runRetentionCleanup(): Promise<void> {
+export async function runRetentionCleanup(now = new Date()): Promise<void> {
   const tenants = await prisma.tenant.findMany();
+  const hardDeleteCutoff = new Date(now.getTime() - HARD_DELETE_GRACE_DAYS * 86_400_000);
+  const emailCutoff = new Date(now.getTime() - EMAIL_EVENT_RETENTION_DAYS * 86_400_000);
 
   for (const tenant of tenants) {
-    const claimRetentionDays = tenant.claimRetentionDays ?? DEFAULT_CLAIM_RETENTION_DAYS;
-    const documentRetentionDays = tenant.documentRetentionDays ?? DEFAULT_DOCUMENT_RETENTION_DAYS;
-    const auditRetentionDays = tenant.auditLogRetentionDays ?? DEFAULT_AUDIT_RETENTION_DAYS;
+    const claimCutoff = new Date(now.getTime() - (tenant.claimRetentionDays ?? DEFAULT_CLAIM_RETENTION_DAYS) * 86_400_000);
+    const documentCutoff = new Date(now.getTime() - (tenant.documentRetentionDays ?? DEFAULT_DOCUMENT_RETENTION_DAYS) * 86_400_000);
+    const auditCutoff = new Date(now.getTime() - (tenant.auditLogRetentionDays ?? DEFAULT_AUDIT_RETENTION_DAYS) * 86_400_000);
 
-    const claimCutoff = new Date(Date.now() - claimRetentionDays * 86_400_000);
-    const documentCutoff = new Date(Date.now() - documentRetentionDays * 86_400_000);
-    const auditCutoff = new Date(Date.now() - auditRetentionDays * 86_400_000);
-    const hardDeleteCutoff = new Date(Date.now() - HARD_DELETE_GRACE_DAYS * 86_400_000);
-
-    // Soft-delete claims past retention that are already CLOSED/ARCHIVED.
+    // 1. Soft-delete claims past retention that are already CLOSED/ARCHIVED, with their documents.
     const claimsToSoftDelete = await prisma.claim.findMany({
       where: { tenantId: tenant.id, deletedAt: null, status: { in: ["CLOSED", "ARCHIVED"] }, closedAt: { lt: claimCutoff } },
       select: { id: true },
     });
     if (claimsToSoftDelete.length > 0) {
-      await prisma.claim.updateMany({
-        where: { id: { in: claimsToSoftDelete.map((c) => c.id) } },
-        data: { deletedAt: new Date() },
-      });
-      for (const c of claimsToSoftDelete) {
-        await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Claim", targetId: c.id, metadata: { stage: "soft" } });
+      const ids = claimsToSoftDelete.map((c) => c.id);
+      await prisma.claim.updateMany({ where: { tenantId: tenant.id, id: { in: ids } }, data: { deletedAt: now } });
+      await prisma.document.updateMany({ where: { tenantId: tenant.id, claimId: { in: ids }, deletedAt: null }, data: { deletedAt: now } });
+      for (const id of ids) {
+        await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Claim", targetId: id, metadata: { stage: "soft", reason: "retention" } });
       }
     }
 
-    // Hard-delete documents whose claim was soft-deleted long enough ago.
-    const documentsToHardDelete = await prisma.document.findMany({
-      where: {
-        tenantId: tenant.id,
-        deletedAt: { not: null, lt: hardDeleteCutoff },
-      },
-      take: 200,
+    // 2a. Remove claims soft-deleted longer than the grace period.
+    const claimsToRemove = await prisma.claim.findMany({
+      where: { tenantId: tenant.id, deletedAt: { not: null, lt: hardDeleteCutoff } },
+      select: { id: true, documents: { select: { id: true, storageKey: true } } },
+      take: BATCH,
     });
-    for (const doc of documentsToHardDelete) {
+    for (const claim of claimsToRemove) {
+      try {
+        for (const doc of claim.documents) await getStorageProvider().deleteObject(doc.storageKey);
+        await prisma.$transaction([
+          prisma.notification.deleteMany({ where: { tenantId: tenant.id, claimId: claim.id } }),
+          prisma.emailEvent.deleteMany({ where: { tenantId: tenant.id, claimId: claim.id } }),
+          // Cascades: documents, messages, AI runs, status history, rule results, claimant requests.
+          prisma.claim.deleteMany({ where: { tenantId: tenant.id, id: claim.id } }),
+        ]);
+        await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Claim", targetId: claim.id, metadata: { stage: "hard", documents: claim.documents.length } });
+      } catch (err) {
+        logger.error("retention.claim_removal_failed", { claimId: claim.id, error: err instanceof Error ? err.name : "unknown" });
+      }
+    }
+
+    // 2b. Remove single documents soft-deleted longer than the grace period.
+    const documentsToRemove = await prisma.document.findMany({
+      where: { tenantId: tenant.id, deletedAt: { not: null, lt: hardDeleteCutoff } },
+      take: BATCH,
+    });
+    for (const doc of documentsToRemove) {
       try {
         await getStorageProvider().deleteObject(doc.storageKey);
-        await prisma.document.delete({ where: { id: doc.id } });
+        await prisma.document.deleteMany({ where: { tenantId: tenant.id, id: doc.id } });
         await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Document", targetId: doc.id, metadata: { stage: "hard" } });
       } catch (err) {
-        logger.error("Failed to hard-delete document during retention cleanup", { documentId: doc.id, error: String(err) });
+        logger.error("retention.document_removal_failed", { documentId: doc.id, error: err instanceof Error ? err.name : "unknown" });
       }
     }
 
-    // Soft-delete documents past their own retention window independent of claim state.
+    // 2c. Customers soft-deleted longer than the grace period: removed when no
+    // claim refers to them any more, otherwise anonymised.
+    const customers = await prisma.customer.findMany({
+      where: { tenantId: tenant.id, deletedAt: { not: null, lt: hardDeleteCutoff }, NOT: { email: { endsWith: ANONYMISED_EMAIL_SUFFIX } } },
+      select: { id: true, _count: { select: { claims: true } } },
+      take: BATCH,
+    });
+    for (const c of customers) {
+      if (c._count.claims === 0) {
+        await prisma.customer.deleteMany({ where: { tenantId: tenant.id, id: c.id } }); // policies cascade
+        await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Customer", targetId: c.id, metadata: { stage: "hard" } });
+      } else {
+        await prisma.customer.updateMany({
+          where: { tenantId: tenant.id, id: c.id },
+          data: { firstName: "Gelöscht", lastName: "", email: anonymisedEmail(c.id), phone: null, addressLine: null, userId: null },
+        });
+        await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Customer", targetId: c.id, metadata: { stage: "anonymised" } });
+      }
+    }
+
+    // 3. Documents past their own retention window.
     await prisma.document.updateMany({
       where: { tenantId: tenant.id, deletedAt: null, uploadedAt: { lt: documentCutoff } },
-      data: { deletedAt: new Date() },
+      data: { deletedAt: now },
     });
 
-    // Audit logs: hard delete only after the configured retention (append-only otherwise).
+    // 4. Finished e-mail records and old audit entries.
+    await prisma.emailEvent.deleteMany({
+      where: { tenantId: tenant.id, status: { in: ["SENT", "FAILED", "CANCELLED"] }, createdAt: { lt: emailCutoff } },
+    });
     await prisma.auditLog.deleteMany({ where: { tenantId: tenant.id, createdAt: { lt: auditCutoff } } });
   }
 
-  logger.info("Retention cleanup completed", { tenants: tenants.length });
+  // Deleted user accounts (not tenant-bound): anonymised after the grace
+  // period. Sessions and one-time tokens are removed, memberships disabled.
+  const users = await prisma.user.findMany({
+    where: { deletedAt: { not: null, lt: hardDeleteCutoff }, NOT: { email: { endsWith: ANONYMISED_EMAIL_SUFFIX } } },
+    select: { id: true },
+    take: BATCH,
+  });
+  for (const u of users) {
+    await prisma.$transaction([
+      prisma.session.deleteMany({ where: { userId: u.id } }),
+      prisma.emailVerificationToken.deleteMany({ where: { userId: u.id } }),
+      prisma.passwordResetToken.deleteMany({ where: { userId: u.id } }),
+      prisma.membership.updateMany({ where: { userId: u.id }, data: { status: "DISABLED", inviteTokenHash: null, inviteExpiresAt: null } }),
+      prisma.user.update({
+        where: { id: u.id },
+        data: {
+          email: anonymisedEmail(u.id),
+          firstName: null,
+          lastName: null,
+          passwordHash: "anonymised-no-login",
+          mfaEnabled: false,
+          mfaSecretEncrypted: null,
+          mfaRecoveryCodesHashed: [],
+        },
+      }),
+    ]);
+    await recordAuditLog({ action: "DATA_DELETED", targetType: "User", targetId: u.id, metadata: { stage: "anonymised" } });
+  }
+
+  logger.info("Retention cleanup completed", { tenants: tenants.length, usersAnonymised: users.length });
 }

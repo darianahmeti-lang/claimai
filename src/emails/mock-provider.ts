@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { maskEmail } from "@/lib/privacy";
 import path from "node:path";
 import { logger } from "@/lib/logger";
 import type { EmailMessage, EmailProvider } from "@/emails/types";
@@ -28,6 +29,6 @@ export class MockEmailProvider implements EmailProvider {
       logger.warn("Failed to write mock email to disk", { error: String(err) });
     }
 
-    logger.info("Mock email sent", { to: message.to, subject: message.subject });
+    logger.info("Mock email sent", { to: maskEmail(message.to) });
   }
 }
