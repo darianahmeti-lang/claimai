@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { logger } from "@/lib/logger";
 import { getStorageProvider } from "@/storage";
 import { recordAuditLog } from "@/services/audit-service";
@@ -19,6 +20,9 @@ export const EMAIL_EVENT_RETENTION_DAYS = 90;
 export const PLATFORM_AUDIT_RETENTION_DAYS = 365;
 /** Audit actions whose stored free-text reason may name people; the reason is removed with the claim. */
 const AUDIT_ACTIONS_WITH_REASON = ["CLAIM_STATUS_CHANGED", "CLAIM_REOPENED"];
+/** A handler's reason for overriding an AI analysis (recorded against the AI run, with the claim's ID). */
+const AI_OVERRIDE_ACTION = "AI_DECISION_OVERRIDDEN";
+const FREE_TEXT_KEYS = ["reason", "overrideReason"];
 const OPEN_CLAIM = { deletedAt: null, status: { notIn: ["CLOSED" as const, "ARCHIVED" as const, "REJECTED" as const] } };
 const BATCH = 200;
 
@@ -77,16 +81,21 @@ export async function runRetentionCleanup(now = new Date()): Promise<void> {
         // Audit entries stay (they record what happened), but the free-text
         // reasons for status changes may name people and go with the claim.
         const withReason = await prisma.auditLog.findMany({
-          where: { tenantId: tenant.id, targetType: "Claim", targetId: claim.id, action: { in: AUDIT_ACTIONS_WITH_REASON } },
+          where: {
+            tenantId: tenant.id,
+            OR: [
+              { targetType: "Claim", targetId: claim.id, action: { in: AUDIT_ACTIONS_WITH_REASON } },
+              { targetType: "AIRun", action: AI_OVERRIDE_ACTION, metadata: { path: ["claimId"], equals: claim.id } },
+            ],
+          },
           select: { id: true, metadata: true },
         });
         await prisma.$transaction([
           prisma.notification.deleteMany({ where: { tenantId: tenant.id, claimId: claim.id } }),
           prisma.emailEvent.deleteMany({ where: { tenantId: tenant.id, claimId: claim.id } }),
           ...withReason.map((entry) => {
-            const { reason: _removed, ...rest } = (entry.metadata ?? {}) as Record<string, unknown>;
-            void _removed;
-            return prisma.auditLog.updateMany({ where: { tenantId: tenant.id, id: entry.id }, data: { metadata: { ...rest, reasonRemoved: true } } });
+            const kept = Object.fromEntries(Object.entries((entry.metadata ?? {}) as Record<string, unknown>).filter(([key]) => !FREE_TEXT_KEYS.includes(key)));
+            return prisma.auditLog.updateMany({ where: { tenantId: tenant.id, id: entry.id }, data: { metadata: { ...kept, reasonRemoved: true } as Prisma.InputJsonObject } });
           }),
           // Cascades: documents, messages, AI runs, status history, rule results, claimant requests.
           prisma.claim.deleteMany({ where: { tenantId: tenant.id, id: claim.id } }),

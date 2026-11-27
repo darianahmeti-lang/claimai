@@ -368,8 +368,8 @@ export const MUTATIONS: Mutation[] = [
     id: "D13-audit-reason-removed",
     protects: "Free-text reasons in audit entries go with the removed claim",
     file: "src/jobs/handlers/retention-cleanup.ts",
-    find: `const { reason: _removed, ...rest } = (entry.metadata ?? {}) as Record<string, unknown>;`,
-    replace: `const rest = (entry.metadata ?? {}) as Record<string, unknown>; const _removed = 0;`,
+    find: `.filter(([key]) => !FREE_TEXT_KEYS.includes(key))`,
+    replace: ``,
     tests: ["src/jobs/handlers/retention-cleanup.integration.test.ts"],
   },
   {

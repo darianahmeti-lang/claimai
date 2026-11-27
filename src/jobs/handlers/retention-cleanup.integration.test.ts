@@ -79,7 +79,7 @@ describe("Retention cleanup (integration)", () => {
   let goneCustomer: string, anonCustomer: string, recentCustomer: string, earlierAnonymised: string;
   let anonPolicy: string, legacyOpen: string;
   let shared: { policyId: string; owner: string; claimId: string; otherCustomer: string };
-  let reasonEntry: string;
+  let reasonEntry: string, overrideEntry: string;
   let platformAudit: { old: string; recent: string };
   let floor: { claimId: string; auditId: string; docId: string };
   let expiredExport: { id: string; key: string };
@@ -102,6 +102,10 @@ describe("Retention cleanup (integration)", () => {
     // The free-text reason of a status change may name people.
     reasonEntry = (await prisma.auditLog.create({
       data: { tenantId, action: "CLAIM_STATUS_CHANGED", targetType: "Claim", targetId: old.id, metadata: { toStatus: "CLOSED", reason: "Herr Muster hat angerufen" } },
+    })).id;
+    // The reason a handler gave for overriding an AI analysis, recorded against the AI run.
+    overrideEntry = (await prisma.auditLog.create({
+      data: { tenantId, action: "AI_DECISION_OVERRIDDEN", targetType: "AIRun", targetId: crypto.randomUUID(), metadata: { claimId: old.id, overrideReason: "Frau Beispiel sagt, ihr Nachbar war schuld" } },
     })).id;
     oldDeleted = { claimId: old.id, docKey: doc.storageKey, docId: doc.id };
 
@@ -236,6 +240,8 @@ describe("Retention cleanup (integration)", () => {
   it("removes the free-text reason from audit entries of a removed claim, keeps the entry", async () => {
     const entry = await prisma.auditLog.findUniqueOrThrow({ where: { id: reasonEntry } });
     expect(entry.metadata).toEqual({ toStatus: "CLOSED", reasonRemoved: true });
+    const override = await prisma.auditLog.findUniqueOrThrow({ where: { id: overrideEntry } });
+    expect(override.metadata).toEqual({ claimId: oldDeleted.claimId, reasonRemoved: true });
   });
 
   it("expires audit entries without a tenant after the platform period", async () => {
