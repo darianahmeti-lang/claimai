@@ -221,6 +221,13 @@ A customer's own systems read claims with a tenant API key (read-only,
   Retention Policy, TOMs, Data Flow, DPIA input template (**all legal
   templates — require legal review before use**)
 
+## Sales material and demo
+
+- [`docs/sales/`](docs/sales/) — product description, demo script with
+  synthetic cases (`npm run demo:scenario`), architecture and security
+  overview, pilot and business notes (German). No customers, references or
+  savings figures are claimed.
+
 ## What's real vs. documented as a gap
 
 Everything described above is implemented and tested. A few things

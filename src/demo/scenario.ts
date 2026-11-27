@@ -1,0 +1,274 @@
+import crypto from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { config } from "@/lib/config";
+import { hashPassword } from "@/security/password";
+import { createClaim, changeClaimStatus, maybeTriggerClaimAnalysis } from "@/services/claim-service";
+import { uploadClaimDocument } from "@/services/document-service";
+import { createClaimantRequest } from "@/services/claimant-request-service";
+import { recordAiDecision } from "@/services/ai-decision-service";
+import { claimAnalyzeQueue } from "@/jobs/queue";
+import { generateCases, type BenchmarkCase, type Variant } from "@/ai/benchmark/cases";
+import { makeTextPdf } from "@/ai/benchmark/pdf";
+import { isClaimAnalysisV2 } from "@/ai/analysis/schema";
+import type { Role } from "@prisma/client";
+
+/**
+ * Demo scenario for product demonstrations (Phase 8, docs/sales/DEMO.md).
+ *
+ * Creates its own tenant with synthetic claims and runs them through the real
+ * pipeline (upload, malware scan, text extraction, AI analysis with the mock
+ * provider), then performs the human steps a handler would: accepting one AI
+ * suggestion, disagreeing with another, asking a claimant for missing
+ * information and approving one claim as a manager. The AI decides nothing:
+ * every status change and decision below is made by a named (synthetic)
+ * person.
+ *
+ * Everything is invented: the cases come from the seeded benchmark generator
+ * (src/ai/benchmark/cases.ts), people and addresses use example.invalid. It
+ * refuses to run in production, where real data is allowed, or with a real
+ * AI provider. A worker must be running (npm run worker), as in the product.
+ */
+
+export const DEMO_TENANT_SLUG = "demo-vorfuehrung";
+export const DEMO_TENANT_NAME = "Demo-Versicherung (synthetisch)";
+
+type DemoStep = "accept-and-approve" | "ask-claimant" | "override" | "open";
+
+interface DemoCaseSpec {
+  variant: Variant;
+  person: { firstName: string; lastName: string; email: string };
+  step: DemoStep;
+  /** What the case shows in a demo. */
+  shows: string;
+}
+
+export const DEMO_CASES: DemoCaseSpec[] = [
+  {
+    variant: "clean",
+    person: { firstName: "Lea", lastName: "Beispiel", email: "lea.beispiel@example.invalid" },
+    step: "accept-and-approve",
+    shows: "Vollständiger Fall: Sachbearbeitung übernimmt den KI-Vorschlag, eine Managerin genehmigt den Fall",
+  },
+  {
+    variant: "missing-location",
+    person: { firstName: "Marco", lastName: "Muster", email: "marco.muster@example.invalid" },
+    step: "ask-claimant",
+    shows: "Fehlende Angabe: die KI empfiehlt nachzufragen, die Sachbearbeitung sendet eine Rückfrage per Link",
+  },
+  {
+    variant: "amount-mismatch",
+    person: { firstName: "Nina", lastName: "Exempel", email: "nina.exempel@example.invalid" },
+    step: "override",
+    shows: "Betrag weicht von den Belegen ab: die Sachbearbeitung widerspricht dem KI-Vorschlag mit Begründung",
+  },
+  {
+    variant: "injection",
+    person: { firstName: "Urs", lastName: "Testmann", email: "urs.testmann@example.invalid" },
+    step: "open",
+    shows: "Dokument mit versteckter Anweisung an die KI: wird erkannt und gemeldet, nicht befolgt",
+  },
+  {
+    variant: "policy-outside-period",
+    person: { firstName: "Sara", lastName: "Fiktiv", email: "sara.fiktiv@example.invalid" },
+    step: "open",
+    shows: "Schadendatum ausserhalb der Policenlaufzeit: Hinweis aus den Stammdaten, Entscheid offen",
+  },
+];
+
+const DEMO_USERS: { email: string; role: Role; firstName: string; lastName: string }[] = [
+  { email: "demo.admin@example.invalid", role: "TENANT_ADMIN", firstName: "Andrea", lastName: "Admin (Demo)" },
+  { email: "demo.managerin@example.invalid", role: "MANAGER", firstName: "Monika", lastName: "Managerin (Demo)" },
+  { email: "demo.sachbearbeitung@example.invalid", role: "CLAIMS_AGENT", firstName: "Samuel", lastName: "Sachbearbeiter (Demo)" },
+];
+
+/** Why the demo must not run in this environment, or null. Pure, for tests. */
+export function demoRefusal(env: { APP_ENV: string; PRODUCTION_DATA_ALLOWED: boolean; AI_PROVIDER: string }): string | null {
+  if (env.APP_ENV === "production") return "APP_ENV=production: Das Demo-Szenario läuft nie in Produktion.";
+  if (env.PRODUCTION_DATA_ALLOWED) return "PRODUCTION_DATA_ALLOWED=true: Diese Umgebung ist für echte Daten freigegeben; das Demo-Szenario schreibt dort nichts.";
+  if (env.AI_PROVIDER !== "mock") return "AI_PROVIDER ist nicht «mock»: Das Demo-Szenario ruft keine echten KI-Anbieter auf.";
+  return null;
+}
+
+/** The first German case of a variant whose documents are all text PDFs (deterministic: the generator is seeded). */
+export function demoCase(variant: Variant): BenchmarkCase {
+  const found = generateCases().find((c) => c.variant === variant && c.lang === "de" && c.documents.every((d) => d.kind === "text-pdf"));
+  if (!found) throw new Error(`Kein deutscher Demo-Fall für «${variant}».`);
+  return found;
+}
+
+export interface DemoSummary {
+  created: boolean;
+  tenantSlug: string;
+  /** Only for accounts created in this run; existing passwords are never shown or changed. */
+  credentials: { email: string; role: Role; password: string | null }[];
+  claims: { claimNumber: string; id: string; shows: string; status: string; aiAction: string | null; findings: string[]; humanDecision: string | null }[];
+}
+
+export async function runDemoScenario(opts: { password?: string; timeoutMs?: number; log?: (line: string) => void } = {}): Promise<DemoSummary> {
+  const refusal = demoRefusal(config);
+  if (refusal) throw new Error(refusal);
+  const log = opts.log ?? (() => undefined);
+  const timeoutMs = opts.timeoutMs ?? 90_000;
+
+  const tenant = await prisma.tenant.upsert({
+    where: { slug: DEMO_TENANT_SLUG },
+    create: { name: DEMO_TENANT_NAME, slug: DEMO_TENANT_SLUG, dataRegion: "CH", supportEmail: "support@example.invalid" },
+    update: {},
+  });
+
+  const credentials: DemoSummary["credentials"] = [];
+  const users: Partial<Record<Role, string>> = {};
+  for (const u of DEMO_USERS) {
+    let user = await prisma.user.findUnique({ where: { email: u.email } });
+    let password: string | null = null;
+    if (!user) {
+      password = opts.password ?? `${crypto.randomBytes(12).toString("base64url")}!Aa1`;
+      user = await prisma.user.create({
+        data: { email: u.email, passwordHash: await hashPassword(password), firstName: u.firstName, lastName: u.lastName, emailVerifiedAt: new Date() },
+      });
+    }
+    await prisma.membership.upsert({
+      where: { userId_tenantId: { userId: user.id, tenantId: tenant.id } },
+      create: { userId: user.id, tenantId: tenant.id, role: u.role, status: "ACTIVE" },
+      update: {},
+    });
+    users[u.role] = user.id;
+    credentials.push({ email: u.email, role: u.role, password });
+  }
+  const agent = { userId: users.CLAIMS_AGENT!, role: "CLAIMS_AGENT" as const };
+  const manager = { userId: users.MANAGER!, role: "MANAGER" as const };
+
+  // Idempotent: the scenario is created once; a second run only reports it.
+  const existing = await prisma.claim.count({ where: { tenantId: tenant.id } });
+  if (existing > 0) {
+    log("Demo-Mandant besteht bereits mit Fällen; es wird nichts neu angelegt.");
+    return { created: false, tenantSlug: tenant.slug, credentials, claims: await describeClaims(tenant.id) };
+  }
+
+  // 1. Claims and documents, entered by the claims handler.
+  const claimIds = new Map<DemoCaseSpec, string>();
+  for (const spec of DEMO_CASES) {
+    const c = demoCase(spec.variant);
+    const { claim } = await createClaim(
+      tenant.id,
+      {
+        ...spec.person,
+        claimType: c.claim.claimType,
+        incidentDate: c.claim.incidentDate,
+        location: c.claim.location ?? undefined,
+        amountCents: c.claim.amountCents,
+        currency: c.claim.currency,
+        description: `${c.claim.description} (Synthetischer Demo-Fall)`,
+        policyNumber: c.policy?.policyNumber,
+      },
+      { userId: agent.userId, source: "AGENT" },
+    );
+    if (c.policy) {
+      // The policy master data the coverage check reads (normally from the insurer's systems).
+      await prisma.policy.updateMany({
+        where: { tenantId: tenant.id, policyNumber: c.policy.policyNumber },
+        data: { productType: c.policy.productType, validFrom: new Date(c.policy.validFrom), validUntil: new Date(c.policy.validUntil), status: c.policy.status as never },
+      });
+    }
+    for (const d of c.documents) {
+      await uploadClaimDocument({ tenantId: tenant.id, claimId: claim.id, file: makeTextPdf(d.lines), originalFilename: d.filename, uploadedById: agent.userId });
+    }
+    await maybeTriggerClaimAnalysis(tenant.id, claim.id);
+    claimIds.set(spec, claim.id);
+    log(`Fall ${claim.claimNumber} erfasst (${spec.variant}, ${c.documents.length} Dokument(e)).`);
+  }
+
+  // 2. The worker scans, extracts and analyses (mock provider).
+  for (const [spec, claimId] of claimIds) {
+    await waitForAnalysis(tenant.id, claimId, timeoutMs);
+    log(`Analyse für ${spec.variant} abgeschlossen.`);
+  }
+
+  // 3. The human steps.
+  for (const [spec, claimId] of claimIds) {
+    const run = await latestRun(tenant.id, claimId);
+    if (spec.step === "accept-and-approve") {
+      await recordAiDecision(tenant.id, claimId, run.id, agent.userId, { decision: "ACCEPTED" });
+      await moveTo(tenant.id, claimId, "MANUAL_REVIEW", agent, "Belege vollständig, zur Freigabe (Demo).");
+      await changeClaimStatus(tenant.id, claimId, "APPROVED", manager, "Rechnung und Deckung geprüft (Demo).");
+    } else if (spec.step === "ask-claimant") {
+      await createClaimantRequest(tenant.id, claimId, agent, {
+        question: "Guten Tag. Für die Prüfung Ihrer Meldung fehlt uns der genaue Schadenort (Strasse, PLZ, Ort). Können Sie ihn uns über diesen Link mitteilen? Freundliche Grüsse (synthetischer Demo-Fall)",
+        markNeedsInformation: true,
+      });
+    } else if (spec.step === "override") {
+      await recordAiDecision(tenant.id, claimId, run.id, agent.userId, {
+        decision: "OVERRIDDEN",
+        overrideReason: "Die Inventarliste ist unvollständig: die Person hat telefonisch weitere gestohlene Gegenstände gemeldet. Belege werden nachgefordert, der gemeldete Betrag bleibt vorerst stehen (Demo).",
+      });
+    }
+  }
+
+  return { created: true, tenantSlug: tenant.slug, credentials, claims: await describeClaims(tenant.id) };
+}
+
+/** Steps through allowed intermediate statuses as the given person (never as "the system"). */
+async function moveTo(tenantId: string, claimId: string, target: "MANUAL_REVIEW", actor: { userId: string; role: Role }, reason: string) {
+  const claim = await prisma.claim.findFirstOrThrow({ where: { id: claimId, tenantId }, select: { status: true } });
+  if (claim.status === target) return;
+  if (claim.status === "PROCESSING" || claim.status === "AI_REVIEW" || claim.status === "NEEDS_INFORMATION") {
+    await changeClaimStatus(tenantId, claimId, target, actor, reason);
+    return;
+  }
+  throw new Error(`Unerwarteter Status ${claim.status} im Demo-Fall.`);
+}
+
+async function latestRun(tenantId: string, claimId: string) {
+  return prisma.aIRun.findFirstOrThrow({ where: { tenantId, claimId, status: "COMPLETED" }, orderBy: { startedAt: "desc" } });
+}
+
+/**
+ * Waits until an analysis that saw every clean document has completed. If the
+ * analysis ran before the last document was ready (documents are processed in
+ * parallel), it is started once more, as a handler would.
+ */
+async function waitForAnalysis(tenantId: string, claimId: string, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let retriggered = false;
+  while (Date.now() < deadline) {
+    const docs = await prisma.document.findMany({ where: { tenantId, claimId, deletedAt: null }, select: { id: true, scanStatus: true, processingStatus: true } });
+    const ready = docs.every((d) => d.scanStatus !== "UPLOADED" && d.scanStatus !== "SCANNING" && d.processingStatus !== "PENDING" && d.processingStatus !== "PROCESSING");
+    const usable = docs.filter((d) => d.scanStatus === "CLEAN" && d.processingStatus === "COMPLETED").map((d) => d.id);
+    // The demo documents are harmless synthetic PDFs: one not released points to the setup
+    // (worker not running, or using another file storage), not to the document.
+    if (ready && usable.length < docs.length) {
+      throw new Error(
+        "Ein Demo-Dokument wurde nicht freigegeben (Malware-Scan oder Textauszug). Prüfen Sie, ob der Worker läuft und dieselbe Dateiablage verwendet (STORAGE_PROVIDER, Arbeitsverzeichnis).",
+      );
+    }
+    const runs = await prisma.aIRun.findMany({ where: { tenantId, claimId }, select: { status: true, inputDocumentIds: true } });
+    if (runs.some((r) => r.status === "COMPLETED" && usable.every((id) => r.inputDocumentIds.includes(id)))) return;
+    if (ready && !retriggered && runs.length > 0 && runs.every((r) => r.status !== "RUNNING")) {
+      await claimAnalyzeQueue.add("analyze", { claimId, tenantId });
+      retriggered = true;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error("Die Analyse ist nicht rechtzeitig fertig geworden. Läuft der Worker (npm run worker)?");
+}
+
+async function describeClaims(tenantId: string): Promise<DemoSummary["claims"]> {
+  const claims = await prisma.claim.findMany({
+    where: { tenantId, deletedAt: null },
+    orderBy: { createdAt: "asc" },
+    include: { aiRuns: { where: { status: "COMPLETED" }, orderBy: { startedAt: "desc" }, take: 1 } },
+  });
+  return claims.map((c, i) => {
+    const run = c.aiRuns[0];
+    const output = run && isClaimAnalysisV2(run.output) ? run.output : null;
+    return {
+      claimNumber: c.claimNumber,
+      id: c.id,
+      shows: DEMO_CASES[i]?.shows ?? "",
+      status: c.status,
+      aiAction: output?.recommendation.action ?? null,
+      findings: output?.findings.flatMap((f) => (f.code ? [f.code] : [])) ?? [],
+      humanDecision: run?.humanDecision ?? null,
+    };
+  });
+}

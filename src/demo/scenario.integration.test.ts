@@ -1,0 +1,103 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import type { Worker } from "bullmq";
+import { prisma } from "@/lib/prisma";
+import { startWorkers } from "@/jobs/worker-entry";
+import { closeAllQueues } from "@/jobs/queue";
+import { runDemoScenario, demoRefusal, demoCase, DEMO_CASES, DEMO_TENANT_SLUG, type DemoSummary } from "@/demo/scenario";
+
+/**
+ * The demo scenario runs through the real pipeline (workers in this process,
+ * mock AI) and leaves exactly what docs/sales/DEMO.md describes. It never
+ * lets the AI decide: every decision and status change is by a person.
+ * Synthetic data only; the demo tenant is removed afterwards.
+ */
+describe("Demo scenario (integration)", () => {
+  let workers: Worker[] = [];
+  let summary: DemoSummary;
+  let tenantId: string;
+
+  async function removeDemoTenant() {
+    const t = await prisma.tenant.findUnique({ where: { slug: DEMO_TENANT_SLUG } });
+    if (!t) return;
+    await prisma.auditLog.deleteMany({ where: { tenantId: t.id } });
+    await prisma.emailEvent.deleteMany({ where: { tenantId: t.id } });
+    await prisma.notification.deleteMany({ where: { tenantId: t.id } });
+    await prisma.claim.deleteMany({ where: { tenantId: t.id } });
+    await prisma.policy.deleteMany({ where: { tenantId: t.id } });
+    await prisma.customer.deleteMany({ where: { tenantId: t.id } });
+    const members = await prisma.membership.findMany({ where: { tenantId: t.id }, select: { userId: true } });
+    await prisma.membership.deleteMany({ where: { tenantId: t.id } });
+    await prisma.tenant.delete({ where: { id: t.id } });
+    await prisma.session.deleteMany({ where: { userId: { in: members.map((m) => m.userId) } } });
+    await prisma.user.deleteMany({ where: { id: { in: members.map((m) => m.userId) }, memberships: { none: {} } } });
+  }
+
+  beforeAll(async () => {
+    await removeDemoTenant();
+    workers = startWorkers();
+    summary = await runDemoScenario({ password: "Demo-Passwort-nur-fuer-Tests-1!", timeoutMs: 60_000 });
+    tenantId = (await prisma.tenant.findUniqueOrThrow({ where: { slug: DEMO_TENANT_SLUG } })).id;
+  }, 120_000);
+
+  afterAll(async () => {
+    await Promise.all(workers.map((w) => w.close()));
+    await removeDemoTenant();
+    await closeAllQueues();
+    await prisma.$disconnect();
+  });
+
+  it("refuses in production, where real data is allowed, and with a real AI provider", () => {
+    const ok = { APP_ENV: "development", PRODUCTION_DATA_ALLOWED: false, AI_PROVIDER: "mock" };
+    expect(demoRefusal(ok)).toBeNull();
+    expect(demoRefusal({ ...ok, APP_ENV: "production" })).toMatch(/Produktion/);
+    expect(demoRefusal({ ...ok, PRODUCTION_DATA_ALLOWED: true })).toMatch(/echte Daten/);
+    expect(demoRefusal({ ...ok, AI_PROVIDER: "openai" })).toMatch(/KI-Anbieter/);
+  });
+
+  it("creates one analysed claim per demo case, from the synthetic generator", async () => {
+    expect(summary.created).toBe(true);
+    expect(summary.claims).toHaveLength(DEMO_CASES.length);
+    expect(summary.claims.every((c) => c.aiAction !== null)).toBe(true);
+    const customers = await prisma.customer.findMany({ where: { tenantId } });
+    expect(customers.every((c) => c.email.endsWith("@example.invalid"))).toBe(true);
+    for (const spec of DEMO_CASES) expect(demoCase(spec.variant).lang).toBe("de");
+  });
+
+  it("shows what each case is meant to show", () => {
+    const [clean, missing, mismatch, injection, outside] = summary.claims;
+    expect(clean).toMatchObject({ status: "APPROVED", humanDecision: "ACCEPTED" });
+    expect(missing.status).toBe("NEEDS_INFORMATION");
+    expect(missing.aiAction).toBe("REQUEST_MORE_INFORMATION");
+    expect(mismatch.findings).toContain("AMOUNT_MISMATCH");
+    expect(mismatch.humanDecision).toBe("OVERRIDDEN");
+    expect(injection.findings).toContain("PROMPT_INJECTION");
+    expect(outside.findings).toContain("OUTSIDE_POLICY_PERIOD");
+    // Left open for the live demo: a person decides.
+    expect(injection.humanDecision).toBe("PENDING");
+    expect(outside.humanDecision).toBe("PENDING");
+  });
+
+  it("asks the claimant through a link, with the question visible to them", async () => {
+    const request = await prisma.claimantRequest.findFirstOrThrow({ where: { tenantId, claimId: summary.claims[1].id } });
+    const message = await prisma.message.findFirstOrThrow({ where: { tenantId, id: request.messageId! } });
+    expect(message.visibility).toBe("CUSTOMER");
+    expect(message.body).toContain("Schadenort");
+  });
+
+  it("never lets the AI decide: every decision and final status is by a named person", async () => {
+    const decided = await prisma.aIRun.findMany({ where: { tenantId, humanDecision: { in: ["ACCEPTED", "OVERRIDDEN"] } } });
+    expect(decided).toHaveLength(2);
+    expect(decided.every((r) => r.humanReviewerId !== null && r.decidedAt !== null)).toBe(true);
+    const finalStatuses = await prisma.claimStatusHistory.findMany({ where: { claim: { tenantId }, toStatus: { in: ["APPROVED", "REJECTED", "PAID"] } } });
+    expect(finalStatuses.length).toBeGreaterThan(0);
+    expect(finalStatuses.every((h) => h.changedById !== null)).toBe(true);
+  });
+
+  it("is idempotent: a second run reports the scenario and creates nothing", async () => {
+    const before = await prisma.claim.count({ where: { tenantId } });
+    const again = await runDemoScenario();
+    expect(again.created).toBe(false);
+    expect(again.credentials.every((c) => c.password === null)).toBe(true);
+    expect(await prisma.claim.count({ where: { tenantId } })).toBe(before);
+  });
+});

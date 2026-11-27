@@ -13,14 +13,21 @@ ausgeführte Prüfungen werden eingetragen.
 | 3 | Funktionalität: Rückfragen, Deaktivierung, API-Key-Ablauf, Dokumentvorschau | `claude/phase3-claimant-requests`, PR #21 | gemergt (`6fee365`), CI 6/6 grün auf `ef92db2` |
 | 4 | UI/UX | `claude/phase4-ui`, PR #22 | gemergt (`7344b2a`), CI 6/6 grün auf `aa679fd` |
 | 5 | Testabdeckung, Mutationstests, Testmatrix | `claude/phase5-tests`, PR #23 | gemergt (`9d1fb6a`), CI 6/6 grün, Mutationstests in CI 31/31 |
-| 6 | Datenschutz/Compliance-Dokumentation | `claude/phase6-7-privacy-ops` | in Arbeit |
-| 7 | Produktionsvorbereitung | `claude/phase6-7-privacy-ops` | in Arbeit |
-| 8 | Verkaufsunterlagen, Demo | – | offen |
+| 6 | Datenschutz/Compliance-Dokumentation | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), CI 6/6 grün auf `884eb12` |
+| 7 | Produktionsvorbereitung | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), kein Deployment |
+| 8 | Verkaufsunterlagen, Demo | `claude/phase8-sales` | in Arbeit |
 | 9 | Gesamtprüfung, Abschlussbericht | – | offen |
 
 ## Fortsetzung
 
-Aktueller Arbeitsbranch: `claude/phase6-7-privacy-ops` (von `main` nach Phase 5).
+Aktueller Arbeitsbranch: `claude/phase8-sales` (von `main` nach Phase 6/7, `0453f03`).
+
+Phase 8 – Stand: Demo-Szenario `npm run demo:scenario` (eigener Mandant, 5 synthetische
+Fälle durch die echte Verarbeitung mit Mock-KI, menschliche Schritte: übernehmen,
+widersprechen, Rückfrage, Genehmigung durch Managerin); Entscheid zur KI-Analyse als
+Service (`ai-decision-service.ts`, Route unverändert im Verhalten); `docs/sales/`
+(Produkt, Demo mit echten Mock-Ausgaben, Architektur/Sicherheit, Geschäft/Pilot).
+Offen: volle Prüfung, Reviews, PR, CI, Merge.
 
 Phase 6/7 – Stand: Löschkonzept technisch vervollständigt (S16), Maskierung (S17),
 Produktions-Gate erweitert (S18); `docs/privacy/DATENSCHUTZ.md` (umgesetzt vs. extern),
@@ -31,7 +38,8 @@ Mandant, Wettlauf bei Löschanträgen) behoben. Lokal: Unit+Integration 551/551 
 Mutationen 50/50, Typecheck ok, Lint 0 Fehler. Ein E2E-Lauf gegen einen seit Stunden laufenden
 Dev-Server (viele Hot-Reloads, Seiten luden während der Tests ständig neu) ergab 22 Fehler;
 dieselben Specs mit frisch gestartetem Server 27/27 grün, CI auf `15ed429` grün.
-Offen: voller E2E-Lauf lokal, Produktions-Build-E2E, PR, CI, Merge.
+Danach E2E 118/118 (frischer Server), Produktions-Build-E2E 44/44. PR #24, CI 6/6 grün auf
+`884eb12`, gemergt (`0453f03`).
 
 Phase 5 – Stand: Abdeckung Unit+Integration 58.6 % → 62.5 % Zeilen; Tests 433 → 516 (53 Dateien);
 `tenant-context`, `claim-authz`, `privacy-service`, `message-service`, `rules-service` 100 %.
