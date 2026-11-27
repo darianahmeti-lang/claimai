@@ -14,7 +14,7 @@ import {
   ClaimantRequestError,
 } from "@/services/claimant-request-service";
 import { processEmailSendJob } from "@/services/email-service";
-import { setMemberActive, RoleChangeRefusedError } from "@/services/tenant-service";
+import { setMemberActive, changeUserRole, RoleChangeRefusedError } from "@/services/tenant-service";
 import { hashToken } from "@/security/password";
 import { sealSecret } from "@/security/secret-box";
 import { ForbiddenError } from "@/server/tenant-context";
@@ -289,6 +289,33 @@ describe("Claimant requests and member deactivation (integration)", () => {
       // Once the last tenant deactivates the person too, the session ends.
       await setMemberActive(b.tenantId, b.admin, both.id, false);
       expect(await prisma.session.count({ where: { userId: both.id, revokedAt: null } })).toBe(0);
+    });
+    it("keeps one admin when two admins demote or deactivate each other at the same moment", async () => {
+      const t = await prisma.tenant.create({ data: { name: `Race ${suffix}`, slug: `race-${suffix}` } });
+      tenants.push(t.id);
+      const mk = async (n: string) => {
+        const u = await prisma.user.create({ data: { email: `rf-race-${n}-${suffix}@example.invalid`, passwordHash: "unused" } });
+        users.push(u.id);
+        await prisma.membership.create({ data: { userId: u.id, tenantId: t.id, role: "TENANT_ADMIN", status: "ACTIVE" } });
+        return u.id;
+      };
+      const [x, y] = [await mk("x"), await mk("y")];
+      const results = await Promise.allSettled([changeUserRole(t.id, x, y, "MANAGER"), setMemberActive(t.id, y, x, false)]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect(await prisma.membership.count({ where: { tenantId: t.id, role: "TENANT_ADMIN", status: "ACTIVE" } })).toBe(1);
+    });
+
+    it("does not count a deleted account as the remaining admin, nor protect it", async () => {
+      const t = await prisma.tenant.create({ data: { name: `Deleted admin ${suffix}`, slug: `deladm-${suffix}` } });
+      tenants.push(t.id);
+      const live = await prisma.user.create({ data: { email: `rf-live-${suffix}@example.invalid`, passwordHash: "unused" } });
+      const gone = await prisma.user.create({ data: { email: `rf-gone-${suffix}@example.invalid`, passwordHash: "unused", deletedAt: new Date() } });
+      users.push(live.id, gone.id);
+      for (const u of [live.id, gone.id]) await prisma.membership.create({ data: { userId: u, tenantId: t.id, role: "TENANT_ADMIN", status: "ACTIVE" } });
+      // The deleted account's membership can be cleaned up...
+      await setMemberActive(t.id, live.id, gone.id, false);
+      // ...but it never stands in for the last live admin.
+      await expect(changeUserRole(t.id, live.id, live.id, "MANAGER")).rejects.toBeInstanceOf(RoleChangeRefusedError);
     });
   });
 });

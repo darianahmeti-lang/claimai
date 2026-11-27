@@ -14,14 +14,17 @@ const METADATA_IPS = new Set(["169.254.169.254", "fd00:ec2::254"]);
 
 /** IPv4 ranges no outbound request may reach (RFC 6890 special-purpose and private). */
 function isBlockedIpv4(ip: string): boolean {
-  const [a, b] = ip.split(".").map(Number);
+  const [a, b, c] = ip.split(".").map(Number);
   if (a === 0) return true; // "this network", incl. 0.0.0.0 which reaches the local host
   if (a === 10) return true;
   if (a === 127) return true;
   if (a === 169 && b === 254) return true; // link-local, incl. cloud metadata
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
-  if (a === 192 && b === 0) return true; // 192.0.0.0/24 IETF, 192.0.2.0/24 documentation
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // 192.0.0.0/24 IETF, 192.0.2.0/24 documentation
+  if (a === 192 && b === 88 && c === 99) return true; // 6to4 relay anycast
+  if (a === 198 && b === 51 && c === 100) return true; // documentation
+  if (a === 203 && b === 0 && c === 113) return true; // documentation
   if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
   if (a === 198 && (b === 18 || b === 19)) return true; // benchmark network
   if (a >= 224) return true; // multicast, reserved, broadcast
@@ -63,8 +66,13 @@ function isBlockedIpv6(ip: string): boolean {
   if (zeros(0, 7) && g[7] === 1) return true; // ::1
   // Addresses that carry an IPv4 address and may be routed to it:
   if (zeros(0, 5) && g[5] === 0xffff) return isBlockedIpv4(v4From(g[6], g[7])); // ::ffff:a.b.c.d (mapped)
+  if (zeros(0, 4) && g[4] === 0xffff && g[5] === 0) return isBlockedIpv4(v4From(g[6], g[7])); // ::ffff:0:a.b.c.d (translated, SIIT)
   if (zeros(0, 6)) return isBlockedIpv4(v4From(g[6], g[7])); // ::a.b.c.d (compatible, deprecated)
   if (g[0] === 0x64 && g[1] === 0xff9b && zeros(2, 6)) return isBlockedIpv4(v4From(g[6], g[7])); // NAT64
+  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return true; // local-use NAT64 64:ff9b:1::/48 (any embedding)
+  if (g[0] === 0x2001 && g[1] === 0) return true; // Teredo 2001::/32 (tunnels to embedded IPv4)
+  if (g[0] === 0x2001 && g[1] === 0xdb8) return true; // documentation
+  if (g[0] === 0x100 && zeros(1, 4)) return true; // discard-only 100::/64
   if (g[0] === 0x2002) return isBlockedIpv4(v4From(g[1], g[2])); // 6to4
   if ((g[0] & 0xffc0) === 0xfe80) return true; // link-local
   if ((g[0] & 0xffc0) === 0xfec0) return true; // site-local (deprecated)
@@ -81,6 +89,7 @@ function isPrivateIp(ip: string): boolean {
 
 /** True for an address no outbound request may connect to. */
 export function isBlockedAddress(ip: string): boolean {
+  if (!net.isIP(ip)) return true; // not an address we can judge: refuse
   return isPrivateIp(ip) || METADATA_IPS.has(ip);
 }
 

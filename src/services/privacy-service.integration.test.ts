@@ -134,4 +134,24 @@ describe("Privacy service (integration)", () => {
     await createDeletionRequest(a, agent, "ACCOUNT", agent);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: agent } })).deletedAt).not.toBeNull();
   });
+  it("keeps one admin when two admins delete their accounts at the same moment", async () => {
+    const t = (await prisma.tenant.create({ data: { name: `Privacy Race ${suffix}`, slug: `priv-race-${suffix}` } })).id;
+    tenants.push(t);
+    const [x, y] = [await user("racex"), await user("racey")];
+    for (const u of [x, y]) await prisma.membership.create({ data: { userId: u, tenantId: t, role: "TENANT_ADMIN", status: "ACTIVE" } });
+    const results = await Promise.allSettled([createDeletionRequest(t, x, "ACCOUNT", x), createDeletionRequest(t, y, "ACCOUNT", y)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((r) => r.status === "rejected" && r.reason instanceof PrivacyRequestRefusedError)).toHaveLength(1);
+    expect(await prisma.user.count({ where: { id: { in: [x, y] }, deletedAt: null } })).toBe(1);
+  });
+
+  it("does not let a suspended tenant block deleting one's account", async () => {
+    const t = (await prisma.tenant.create({ data: { name: `Privacy Susp ${suffix}`, slug: `priv-susp-${suffix}`, status: "SUSPENDED" } })).id;
+    tenants.push(t);
+    const u = await user("suspadmin");
+    await prisma.membership.create({ data: { userId: u, tenantId: t, role: "TENANT_ADMIN", status: "ACTIVE" } });
+    await prisma.membership.create({ data: { userId: u, tenantId: b, role: "CLAIMS_AGENT", status: "ACTIVE" } });
+    await createDeletionRequest(b, u, "ACCOUNT", u);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: u } })).deletedAt).not.toBeNull();
+  });
 });

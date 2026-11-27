@@ -52,11 +52,22 @@ describe("SSRF guard: disguised internal addresses", () => {
     ["198.18.0.1", "benchmark network"],
     ["224.0.0.1", "multicast IPv4"],
     ["255.255.255.255", "broadcast"],
+    ["::ffff:0:127.0.0.1", "IPv4-translated (SIIT) loopback"],
+    ["64:ff9b:1::a00:1", "local-use NAT64"],
+    ["2001:0:4136:e378:8000:63bf:3fff:fdd2", "Teredo"],
+    ["2001:db8::1", "documentation"],
+    ["100::1", "discard-only"],
+    ["198.51.100.7", "documentation IPv4"],
+    ["203.0.113.7", "documentation IPv4"],
+    ["192.88.99.1", "6to4 relay"],
+    ["192.0.2.10", "documentation IPv4"],
+    ["FE80::1%eth0", "link-local with zone id, upper case"],
+    ["not-an-ip::zz", "unparsable"],
   ])("blocks %s (%s)", (ip) => {
     expect(isBlockedAddress(ip)).toBe(true);
   });
 
-  it.each(["8.8.8.8", "1.1.1.1", "2001:4860:4860::8888", "2a00:1450:4001:80b::200e", "::ffff:8.8.8.8"])("allows the public address %s", (ip) => {
+  it.each(["8.8.8.8", "1.1.1.1", "192.0.78.9", "192.0.32.10", "2001:4860:4860::8888", "2a00:1450:4001:80b::200e", "::ffff:8.8.8.8", "64:ff9b::808:808"])("allows the public address %s", (ip) => {
     expect(isBlockedAddress(ip)).toBe(false);
   });
 

@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/services/audit-service";
 import { exportGenerateQueue } from "@/jobs/queue";
+import { lockTenantAdmins, otherActiveAdmins } from "@/services/admin-guard";
+import type { Prisma } from "@prisma/client";
 
 /**
  * Privacy Center backend (spec §28-33, §172): DSG/GDPR-oriented export,
@@ -47,17 +49,25 @@ export class PrivacyRequestRefusedError extends Error {
 }
 
 /**
- * An account that is the last active admin of any of its tenants cannot be
- * deleted: the tenant would be left without anyone who can manage it (the
- * same rule as for demoting or deactivating the last admin).
+ * An account that is the last active admin of any of its active tenants
+ * cannot be deleted: the tenant would be left without anyone who can manage
+ * it (the same rule as for demoting or deactivating the last admin). Runs
+ * inside the deleting transaction, with each tenant's admin lock held.
+ *
+ * Deliberate exception to "filter by the caller's tenant": deleting an
+ * account affects every tenant the person belongs to, so all of their admin
+ * memberships are checked. Suspended or archived tenants are skipped — no
+ * one could appoint another admin there, so they must not block deletion.
  */
-async function assertNotLastAdmin(userId: string) {
-  const adminOf = await prisma.membership.findMany({ where: { userId, role: "TENANT_ADMIN", status: "ACTIVE" }, select: { tenantId: true } });
+async function assertNotLastAdmin(tx: Prisma.TransactionClient, userId: string) {
+  const adminOf = await tx.membership.findMany({
+    where: { userId, role: "TENANT_ADMIN", status: "ACTIVE", tenant: { status: "ACTIVE" } },
+    select: { tenantId: true },
+    orderBy: { tenantId: "asc" }, // same lock order everywhere: no deadlocks
+  });
   for (const { tenantId } of adminOf) {
-    const others = await prisma.membership.count({
-      where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE", userId: { not: userId }, user: { deletedAt: null } },
-    });
-    if (others === 0) {
+    await lockTenantAdmins(tx, tenantId);
+    if ((await otherActiveAdmins(tx, tenantId, userId)) === 0) {
       throw new PrivacyRequestRefusedError("Sie sind der letzte aktive Admin eines Mandanten. Ernennen Sie zuerst eine weitere Person zum Admin.");
     }
   }
@@ -65,7 +75,6 @@ async function assertNotLastAdmin(userId: string) {
 
 export async function createDeletionRequest(tenantId: string, requestedById: string, targetType: "ACCOUNT" | "CUSTOMER" | "CLAIM" | "DOCUMENT", targetId: string) {
   await assertTargetInTenant(tenantId, targetType, targetId);
-  if (targetType === "ACCOUNT") await assertNotLastAdmin(targetId);
 
   // Claims tied to an active, unresolved insurance case cannot be deleted
   // outright (legal/contractual retention, spec §31) — they are marked
@@ -80,11 +89,11 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
     }
   }
 
-  const request = await prisma.dataDeletionRequest.create({ data: { tenantId, targetType, targetId, status: "PENDING" } });
-
   // updateMany with the tenant in the filter: even a bug above could not
   // reach a record of another tenant.
-  await prisma.$transaction(async (tx) => {
+  const request = await prisma.$transaction(async (tx) => {
+    if (targetType === "ACCOUNT") await assertNotLastAdmin(tx, targetId);
+    const request = await tx.dataDeletionRequest.create({ data: { tenantId, targetType, targetId, status: "PENDING" } });
     if (targetType === "CLAIM") {
       await tx.claim.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
     } else if (targetType === "CUSTOMER") {
@@ -94,6 +103,7 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
     } else if (targetType === "DOCUMENT") {
       await tx.document.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: new Date() } });
     }
+    return request;
   });
 
   await prisma.dataDeletionRequest.update({ where: { id: request.id }, data: { status: "COMPLETED", completedAt: new Date() } });

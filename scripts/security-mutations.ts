@@ -16,7 +16,7 @@
  * Needs the test database and Redis (same as `npm test`). Synthetic data only.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 
 interface Mutation {
   id: string;
@@ -120,9 +120,17 @@ export const MUTATIONS: Mutation[] = [
     id: "S8-last-admin",
     protects: "The last active admin cannot be deactivated",
     file: "src/services/tenant-service.ts",
-    find: `if (admins <= 1) throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");`,
+    find: `throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");`,
     replace: ``,
     tests: ["src/services/claimant-and-members.integration.test.ts"],
+  },
+  {
+    id: "S8-last-admin-demotion",
+    protects: "The last active admin cannot be demoted",
+    file: "src/services/tenant-service.ts",
+    find: `throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin. Ernennen Sie zuerst eine weitere Person zum Admin.");`,
+    replace: ``,
+    tests: ["src/services/security-hardening.integration.test.ts"],
   },
   {
     id: "S9-totp-single-use",
@@ -160,7 +168,7 @@ export const MUTATIONS: Mutation[] = [
     id: "S15-last-admin-self-delete",
     protects: "The last active admin cannot delete their own account",
     file: "src/services/privacy-service.ts",
-    find: `if (targetType === "ACCOUNT") await assertNotLastAdmin(targetId);`,
+    find: `if (targetType === "ACCOUNT") await assertNotLastAdmin(tx, targetId);`,
     replace: ``,
     tests: ["src/services/privacy-service.integration.test.ts"],
   },
@@ -270,12 +278,20 @@ export const MUTATIONS: Mutation[] = [
   },
 ];
 
-function runTests(tests: string[]): boolean {
-  const res = spawnSync("npx", ["vitest", "run", ...tests], { encoding: "utf-8", stdio: "pipe", env: process.env });
-  return res.status === 0;
+let aborted = false;
+
+/** True if the tests pass. Async, so a signal can stop the run between and during test runs. */
+function runTests(tests: string[]): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn("npx", ["vitest", "run", ...tests], { stdio: "ignore", env: process.env });
+    child.on("exit", (code, signal) => {
+      if (signal) aborted = true; // the test run was killed: no verdict
+      resolve(code === 0);
+    });
+  });
 }
 
-function main() {
+async function main() {
   const filters = process.argv.slice(2);
   const selected = filters.length ? MUTATIONS.filter((m) => filters.some((f) => m.id.startsWith(f))) : MUTATIONS;
   if (selected.length === 0) {
@@ -294,7 +310,7 @@ function main() {
 
   // The unmutated code must pass first, or a "killed" result would mean nothing.
   const allTests = [...new Set(selected.flatMap((m) => m.tests))];
-  if (!runTests(allTests)) {
+  if (!(await runTests(allTests))) {
     console.error("The tests fail without any mutation. Fix them first.");
     process.exit(2);
   }
@@ -304,18 +320,26 @@ function main() {
     if (current) writeFileSync(current.file, current.original);
     current = null;
   };
-  process.on("SIGINT", () => {
-    restore();
-    process.exit(130);
-  });
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.on(signal, () => {
+      restore();
+      process.exit(130);
+    });
+  }
 
   const survived: Mutation[] = [];
   for (const m of selected) {
     const original = readFileSync(m.file, "utf-8");
     current = { file: m.file, original };
     try {
-      writeFileSync(m.file, original.replace(m.find, m.replace));
-      const passed = runTests(m.tests);
+      // A replacer function: "$&" and friends in m.replace are written as they are.
+      writeFileSync(m.file, original.replace(m.find, () => m.replace));
+      const passed = await runTests(m.tests);
+      if (aborted) {
+        console.error(`${m.id}: test run was interrupted; stopping without a verdict.`);
+        process.exitCode = 130;
+        return;
+      }
       console.log(`${passed ? "SURVIVED" : "killed  "}  ${m.id.padEnd(30)} ${m.protects}`);
       if (passed) survived.push(m);
     } finally {
@@ -330,4 +354,7 @@ function main() {
   }
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(2);
+});
