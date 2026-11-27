@@ -25,7 +25,13 @@ Aktueller Arbeitsbranch: `claude/phase6-7-privacy-ops` (von `main` nach Phase 5)
 Phase 6/7 – Stand: Löschkonzept technisch vervollständigt (S16), Maskierung (S17),
 Produktions-Gate erweitert (S18); `docs/privacy/DATENSCHUTZ.md` (umgesetzt vs. extern),
 `docs/PRODUCTION_READINESS.md` (Review, Restrisiken, Go-Live-Checkliste B/E). Kein Deployment.
-Offen: volle Prüfung, Reviews, PR, CI, Merge.
+`/code-review` (10 Befunde) und Sicherheitsreview (S19–S25: S3-Lifecycle, Untergrenze der
+Fristen 365 Tage, Platzhalter-Adressen, Policen-Übergabe, Maskierung im Worker, Audit ohne
+Mandant, Wettlauf bei Löschanträgen) behoben. Lokal: Unit+Integration 551/551 (57 Dateien),
+Mutationen 50/50, Typecheck ok, Lint 0 Fehler. Ein E2E-Lauf gegen einen seit Stunden laufenden
+Dev-Server (viele Hot-Reloads, Seiten luden während der Tests ständig neu) ergab 22 Fehler;
+dieselben Specs mit frisch gestartetem Server 27/27 grün, CI auf `15ed429` grün.
+Offen: voller E2E-Lauf lokal, Produktions-Build-E2E, PR, CI, Merge.
 
 Phase 5 – Stand: Abdeckung Unit+Integration 58.6 % → 62.5 % Zeilen; Tests 433 → 516 (53 Dateien);
 `tenant-context`, `claim-authz`, `privacy-service`, `message-service`, `rules-service` 100 %.
