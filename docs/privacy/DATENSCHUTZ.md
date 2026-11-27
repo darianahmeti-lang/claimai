@@ -44,7 +44,7 @@ und KI-Einsatz voraussichtlich angezeigt, rechtlich zu beurteilen.
 | Webhooks enthalten keine Personendaten (nur Fall-ID, Nummer, Status) | umgesetzt | `claimEventData`; `tenant-admin-services` |
 | An die KI gehen keine Namen, E-Mails, Telefonnummern oder Adressen aus den Stammdaten | umgesetzt | `src/ai/analysis/prompts.ts` (nur Schadenart, Datum, Ort, Betrag, Beschreibung, Policendaten, Dokumenttext/-bilder) |
 | Freitext und Dokumente an die KI können trotzdem Namen und Gesundheitsdaten enthalten (keine automatische Pseudonymisierung) | **extern** | Entscheid, ob das zulässig ist, oder Pseudonymisierung als Anforderung |
-| E-Mail-Adressen in Audit-Einträgen und Logs maskiert (`r***@example.ch`), Dateinamen nicht geloggt | umgesetzt | `src/lib/privacy.ts`; `privacy.test.ts` |
+| E-Mail-Adressen in Audit-Einträgen und Logs maskiert (`r***@example.ch`), auch in Fehlertexten von Mailservern und SSO; Dateinamen nicht geloggt | umgesetzt | `src/lib/privacy.ts`; `privacy.test.ts` |
 | Logs ohne Passwörter, Tokens, Schlüssel, Beschreibungen, Dokumenttext | umgesetzt | `src/lib/logger.ts` (Schlüsselliste) |
 
 ## 4. Zugriffskontrolle
@@ -68,15 +68,16 @@ Löschkonzept der Software (`src/jobs/handlers/retention-cleanup.ts`,
 | Was | Auslöser | Sofort | Nach 30 Tagen Karenzfrist |
 |---|---|---|---|
 | Fall | Löschantrag (nur abgeschlossene, archivierte oder abgelehnte Fälle) oder Ablauf der Aufbewahrung | aus allen Ansichten entfernt, Dokumente ebenso | endgültig gelöscht mit Dateien, Dokumenten, Nachrichten, KI-Analysen, Statusverlauf, Regelergebnissen, Rückfragen, Benachrichtigungen, E-Mail-Einträgen |
-| Person (Kunde) | Löschantrag (abgelehnt, solange ein Fall der Person offen ist) | ausgeblendet, ihre abgeschlossenen Fälle ebenso | gelöscht; wenn noch Fälle darauf verweisen: anonymisiert (Name, E-Mail, Telefon, Adresse) |
+| Person (Kunde) | Löschantrag (abgelehnt, solange ein Fall der Person offen ist) | ausgeblendet, ihre abgeschlossenen Fälle ebenso; ein Portal-Zugang endet in diesem Mandanten, das Konto wird gelöscht, sofern es nicht für einen anderen Versicherer genutzt wird | gelöscht; solange noch Fälle darauf verweisen: anonymisiert (Name, E-Mail, Telefon, Adresse, Ort, PLZ, Land) und Policen gelöscht; gelöscht, sobald keine Fälle mehr verweisen |
 | Dokument | Löschantrag oder Ablauf der Dokument-Aufbewahrung | ausgeblendet | Datei und Eintrag gelöscht |
-| Konto (Mitarbeitende) | eigener Löschantrag (nicht als letzter aktiver Admin) | keine Anmeldung mehr | anonymisiert, Sitzungen und Einmal-Links gelöscht, Mitgliedschaften deaktiviert |
-| E-Mail-Einträge (Empfängeradresse) | 90 Tage nach Versand/Abbruch | – | gelöscht |
+| Konto | eigener Löschantrag (nicht als letzter aktiver Admin) | keine Anmeldung mehr | anonymisiert, Sitzungen und Einmal-Links gelöscht, Mitgliedschaften deaktiviert; die Verknüpfung zu einem Kundendatensatz wird gelöst (dieser gehört dem Versicherer und folgt dessen Löschung) |
+| E-Mail-Einträge (Empfängeradresse) | 90 Tage nach Erstellung, unabhängig vom Status | – | gelöscht |
+| Datenexporte (Datei mit allen Daten einer Person) | Ablauf des Download-Links (24 h) | – | Datei im Speicher gelöscht |
 | Audit-Einträge | Ablauf der Audit-Aufbewahrung | – | gelöscht |
 
 Jede Löschung wird im Audit-Log festgehalten. Tests:
 `retention-cleanup.integration`, `privacy-service.integration`; Mutationen
-`D1`–`D5`, `S1`, `S15`.
+`D1`–`D7`, `S1`, `S15`.
 
 | Offener Punkt | Stand |
 |---|---|

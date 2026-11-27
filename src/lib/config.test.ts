@@ -72,6 +72,11 @@ describe("production configuration gate", () => {
     await expect(loadConfig(overrides)).rejects.toThrow(/insecure\/incomplete configuration/);
   });
 
+  it("accepts a trailing comma in CORS_ALLOWED_ORIGINS, like the middleware does", async () => {
+    const { config } = await loadConfig({ CORS_ALLOWED_ORIGINS: "https://app.example.com," });
+    expect(config.APP_ENV).toBe("production");
+  });
+
   it("refuses to start with the mock malware scanner", async () => {
     await expect(loadConfig({ MALWARE_SCAN_PROVIDER: "mock" })).rejects.toThrow(
       /insecure\/incomplete configuration/,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { maskEmail, fileKind, anonymisedEmail } from "@/lib/privacy";
+import { maskEmail, maskEmailsInText, fileKind, anonymisedEmail } from "@/lib/privacy";
 
 describe("privacy helpers", () => {
   it("masks an e-mail address down to its first letter and domain", () => {
@@ -7,6 +7,12 @@ describe("privacy helpers", () => {
     expect(maskEmail("")).toBe("");
     expect(maskEmail(null)).toBe("");
     expect(maskEmail("keine-adresse")).toBe("***");
+  });
+
+  it("masks every address inside an error text", () => {
+    expect(maskEmailsInText("550 5.1.1 <rita.r@example.ch>: Recipient address rejected; cc bob@kunde.ch")).toBe(
+      "550 5.1.1 <r***@example.ch>: Recipient address rejected; cc b***@kunde.ch",
+    );
   });
 
   it("logs a file's type, never its name", () => {

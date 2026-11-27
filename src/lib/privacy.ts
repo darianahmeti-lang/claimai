@@ -11,6 +11,11 @@ export function maskEmail(email: string | null | undefined): string {
   return `${email[0]}***${email.slice(at)}`;
 }
 
+/** Masks every e-mail address inside a text (error messages from mail servers or identity providers). */
+export function maskEmailsInText(text: string): string {
+  return text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (m) => maskEmail(m));
+}
+
 /** A file's type for logs, without the name (names of uploads often contain people's names). */
 export function fileKind(filename: string): string {
   const dot = filename.lastIndexOf(".");

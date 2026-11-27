@@ -127,9 +127,9 @@ variable "smtp_port" {
 }
 
 variable "trusted_proxy_hops" {
-  description = "Proxies in front of the app that append to X-Forwarded-For: 2 for Cloudflare + ALB (this stack), 1 for the ALB alone. Too low makes users behind one CDN node share an IP for rate limits; too high lets clients choose their IP."
+  description = "Proxies in front of the app that append to X-Forwarded-For. Set 2 (Cloudflare + ALB) ONLY once the ALB accepts traffic from Cloudflare's IP ranges alone (alb ingress in main.tf); while the ALB is reachable directly, 2 would let a client choose its IP for rate limits. 1 is safe meanwhile: users behind one Cloudflare node then share an IP for rate limits."
   type        = number
-  default     = 2
+  default     = 1
   validation {
     condition     = var.trusted_proxy_hops >= 1 && var.trusted_proxy_hops <= 5
     error_message = "trusted_proxy_hops must be between 1 and 5."

@@ -211,7 +211,8 @@ function validateProductionConfig(e: AppEnv) {
   if (e.DATABASE_URL.includes("localhost")) problems.push("DATABASE_URL points at localhost in production");
   // Links in e-mails (claimant answer links carry an access token) and cookies need https.
   if (!e.APP_URL.startsWith("https://")) problems.push("APP_URL must use https in production");
-  if (e.CORS_ALLOWED_ORIGINS.split(",").some((o) => !o.trim().startsWith("https://") || o.includes("localhost"))) {
+  const corsOrigins = e.CORS_ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean); // as in the middleware
+  if (corsOrigins.some((o) => !o.startsWith("https://") || o.includes("localhost"))) {
     problems.push("CORS_ALLOWED_ORIGINS must list https origins only (no localhost) in production");
   }
   // 0 would fall back to the client-supplied X-Real-IP header: every IP-based limit could be bypassed.

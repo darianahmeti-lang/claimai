@@ -128,10 +128,22 @@ export async function createDeletionRequest(tenantId: string, requestedById: str
       await tx.document.updateMany({ where: { claimId: targetId, tenantId, deletedAt: null }, data: { deletedAt: now } });
     } else if (targetType === "CUSTOMER") {
       await tx.customer.updateMany({ where: { id: targetId, tenantId }, data: { deletedAt: now } });
-      // Their (closed) claims go with them.
-      const claims = await tx.claim.findMany({ where: { tenantId, customerId: targetId, deletedAt: null }, select: { id: true } });
+      // Their closed claims go with them. Re-checked here, inside the
+      // transaction: a claim opened since the check above stays untouched.
+      const claims = await tx.claim.findMany({
+        where: { tenantId, customerId: targetId, deletedAt: null, status: { in: [...DELETABLE_CLAIM_STATUSES] } },
+        select: { id: true },
+      });
       await tx.claim.updateMany({ where: { tenantId, id: { in: claims.map((c) => c.id) } }, data: { deletedAt: now } });
       await tx.document.updateMany({ where: { tenantId, claimId: { in: claims.map((c) => c.id) }, deletedAt: null }, data: { deletedAt: now } });
+      // A portal login of this person ends in this tenant; the account itself is
+      // deleted only if it is not used for another insurer.
+      const customer = await tx.customer.findFirst({ where: { id: targetId, tenantId }, select: { userId: true } });
+      if (customer?.userId) {
+        await tx.membership.updateMany({ where: { tenantId, userId: customer.userId }, data: { status: "DISABLED" } });
+        const elsewhere = await tx.membership.count({ where: { userId: customer.userId, status: "ACTIVE", tenantId: { not: tenantId } } });
+        if (elsewhere === 0) await tx.user.updateMany({ where: { id: customer.userId, deletedAt: null }, data: { deletedAt: now } });
+      }
     } else if (targetType === "ACCOUNT") {
       await tx.user.update({ where: { id: targetId }, data: { deletedAt: new Date() } });
     } else if (targetType === "DOCUMENT") {

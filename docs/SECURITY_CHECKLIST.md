@@ -61,8 +61,9 @@ Complete this before setting `PRODUCTION_DATA_ALLOWED=true` (spec §204-206,
 - [ ] Rate limits reviewed for expected production traffic
       (`RATE_LIMIT_*` env vars)
 - [ ] `TRUSTED_PROXY_HOPS` matches the proxies in front of the app (load
-      balancer only = 1, CDN + load balancer = 2; the Terraform stack sets 2
-      for Cloudflare + ALB). Too high lets clients choose their IP for rate
+      balancer only = 1, CDN + load balancer = 2). The Terraform stack
+      defaults to 1; raise it to 2 only after restricting the ALB to
+      Cloudflare's IP ranges. Too high lets clients choose their IP for rate
       limiting; too low makes users behind one proxy node share an IP. The
       app refuses to start in production with 0
 - [ ] `SESSION_IDLE_MINUTES` agreed with each customer (default 60)

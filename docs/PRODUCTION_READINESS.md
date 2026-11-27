@@ -48,7 +48,8 @@ Manager, CloudWatch-Alarme → SNS.
 
 | Punkt | Stand |
 |---|---|
-| Terraform-Vorlage | vorhanden; in diesem Projekt weder `plan` noch `apply` ausgeführt; Terraform war in der Arbeitsumgebung nicht installiert, die Änderung in Phase 7 (`trusted_proxy_hops`, Standard 2 für Cloudflare + ALB) ist daher nicht mit `terraform validate` geprüft |
+| Terraform-Vorlage | vorhanden; in diesem Projekt weder `plan` noch `apply` ausgeführt; Terraform war in der Arbeitsumgebung nicht installiert, die Änderung in Phase 7 (Variable `trusted_proxy_hops`) ist daher nicht mit `terraform validate` geprüft |
+| Proxy-Kette | `trusted_proxy_hops` steht auf 1 (sicher, solange der ALB direkt erreichbar ist). Erst wenn der ALB nur noch Cloudflare-Adressen annimmt (Sicherheitsgruppe in `main.tf`), auf 2 setzen – sonst könnten Clients ihre IP für Rate Limits selbst wählen |
 | Region | Vorlage auf AWS eu-central-1 (Frankfurt); ob das den Anforderungen der Versicherer genügt (z. B. Schweiz), ist **extern** zu entscheiden – keine Aussage zu Schweizer Hosting |
 | Hintergrundjobs | Worker-Prozess getrennt; Aufbewahrung/Löschung läuft täglich 03:00 UTC (`scripts/worker.ts`) |
 | Malware-Scan | ClamAV als eigener Dienst; die Software weist Dateien ab, wenn der Scanner nicht klar «OK» meldet |
@@ -92,7 +93,7 @@ Manager, CloudWatch-Alarme → SNS.
 | B | Datenbank-Restore auf separater Instanz geprobt | `BACKUP_AND_DR.md` |
 | B | Alarm-Abo bestätigt, Testalarm ausgelöst | `DEPLOYMENT.md` |
 | B | MFA für Super-Admin und alle Mandanten-Admins eingerichtet | `SECURITY_CHECKLIST.md` |
-| B | `TRUSTED_PROXY_HOPS` passend zur echten Proxy-Kette | `SECURITY_CHECKLIST.md` |
+| B | ALB nur für Cloudflare-Adressen öffnen, dann `trusted_proxy_hops = 2`; bis dahin 1 | Abschnitt 3 |
 | B | Externer Penetrationstest, Befunde behoben | `SECURITY_AUDIT.md` |
 | B | Auftragsbearbeitungsvertrag, Unterauftragsbearbeiter, Datenschutzerklärung, Aufbewahrungsfristen je Versicherer | `privacy/DATENSCHUTZ.md` §11 |
 | B | Entscheid zum KI-Anbieter (oder Mock belassen) inkl. Vertrag und Region | `privacy/DATENSCHUTZ.md` §8 |

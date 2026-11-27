@@ -90,24 +90,34 @@ export async function runRetentionCleanup(now = new Date()): Promise<void> {
       }
     }
 
-    // 2c. Customers soft-deleted longer than the grace period: removed when no
-    // claim refers to them any more, otherwise anonymised.
-    const customers = await prisma.customer.findMany({
-      where: { tenantId: tenant.id, deletedAt: { not: null, lt: hardDeleteCutoff }, NOT: { email: { endsWith: ANONYMISED_EMAIL_SUFFIX } } },
-      select: { id: true, _count: { select: { claims: true } } },
+    // 2c. Customers soft-deleted longer than the grace period. Removed as soon
+    // as no claim refers to them any more (also when anonymised in an earlier
+    // run); while claims still do, anonymised: no name, contact, address or
+    // policy is left.
+    const removable = await prisma.customer.findMany({
+      where: { tenantId: tenant.id, deletedAt: { not: null, lt: hardDeleteCutoff }, claims: { none: {} } },
+      select: { id: true },
       take: BATCH,
     });
-    for (const c of customers) {
-      if (c._count.claims === 0) {
-        await prisma.customer.deleteMany({ where: { tenantId: tenant.id, id: c.id } }); // policies cascade
-        await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Customer", targetId: c.id, metadata: { stage: "hard" } });
-      } else {
-        await prisma.customer.updateMany({
+    for (const c of removable) {
+      await prisma.customer.deleteMany({ where: { tenantId: tenant.id, id: c.id } }); // policies cascade
+      await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Customer", targetId: c.id, metadata: { stage: "hard" } });
+    }
+    const toAnonymise = await prisma.customer.findMany({
+      where: { tenantId: tenant.id, deletedAt: { not: null, lt: hardDeleteCutoff }, claims: { some: {} }, NOT: { email: { endsWith: ANONYMISED_EMAIL_SUFFIX } } },
+      select: { id: true },
+      take: BATCH,
+    });
+    for (const c of toAnonymise) {
+      await prisma.$transaction([
+        // Claims keep their row; their policy link is cleared by the database (ON DELETE SET NULL).
+        prisma.policy.deleteMany({ where: { tenantId: tenant.id, customerId: c.id } }),
+        prisma.customer.updateMany({
           where: { tenantId: tenant.id, id: c.id },
-          data: { firstName: "Gelöscht", lastName: "", email: anonymisedEmail(c.id), phone: null, addressLine: null, userId: null },
-        });
-        await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Customer", targetId: c.id, metadata: { stage: "anonymised" } });
-      }
+          data: { firstName: "Gelöscht", lastName: "", email: anonymisedEmail(c.id), phone: null, addressLine: null, city: null, postalCode: null, country: null, userId: null },
+        }),
+      ]);
+      await recordAuditLog({ tenantId: tenant.id, action: "DATA_DELETED", targetType: "Customer", targetId: c.id, metadata: { stage: "anonymised" } });
     }
 
     // 3. Documents past their own retention window.
@@ -116,15 +126,32 @@ export async function runRetentionCleanup(now = new Date()): Promise<void> {
       data: { deletedAt: now },
     });
 
-    // 4. Finished e-mail records and old audit entries.
-    await prisma.emailEvent.deleteMany({
-      where: { tenantId: tenant.id, status: { in: ["SENT", "FAILED", "CANCELLED"] }, createdAt: { lt: emailCutoff } },
-    });
+    // 4. E-mail records and old audit entries. After 90 days an e-mail record
+    // is done whatever its status (retries end within about an hour).
+    await prisma.emailEvent.deleteMany({ where: { tenantId: tenant.id, createdAt: { lt: emailCutoff } } });
     await prisma.auditLog.deleteMany({ where: { tenantId: tenant.id, createdAt: { lt: auditCutoff } } });
+  }
+
+  // Expired privacy exports: the file (a person's full data) is removed from storage.
+  const exports = await prisma.dataExport.findMany({
+    where: { expiresAt: { lt: now }, storageKey: { not: null } },
+    select: { id: true, storageKey: true },
+    take: BATCH,
+  });
+  for (const e of exports) {
+    try {
+      await getStorageProvider().deleteObject(e.storageKey!);
+      await prisma.dataExport.update({ where: { id: e.id }, data: { storageKey: null, status: "EXPIRED" } });
+    } catch (err) {
+      logger.error("retention.export_removal_failed", { dataExportId: e.id, error: err instanceof Error ? err.name : "unknown" });
+    }
   }
 
   // Deleted user accounts (not tenant-bound): anonymised after the grace
   // period. Sessions and one-time tokens are removed, memberships disabled.
+  // Deliberately across all tenants: an account is one person in every
+  // tenant it belongs to. The insurer's customer record stays the insurer's
+  // (its own deletion path above); only the link to the login is cut.
   const users = await prisma.user.findMany({
     where: { deletedAt: { not: null, lt: hardDeleteCutoff }, NOT: { email: { endsWith: ANONYMISED_EMAIL_SUFFIX } } },
     select: { id: true },
@@ -136,6 +163,7 @@ export async function runRetentionCleanup(now = new Date()): Promise<void> {
       prisma.emailVerificationToken.deleteMany({ where: { userId: u.id } }),
       prisma.passwordResetToken.deleteMany({ where: { userId: u.id } }),
       prisma.membership.updateMany({ where: { userId: u.id }, data: { status: "DISABLED", inviteTokenHash: null, inviteExpiresAt: null } }),
+      prisma.customer.updateMany({ where: { userId: u.id }, data: { userId: null } }),
       prisma.user.update({
         where: { id: u.id },
         data: {

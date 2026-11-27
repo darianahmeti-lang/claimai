@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { maskEmail } from "@/lib/privacy";
+import { maskEmail, maskEmailsInText } from "@/lib/privacy";
 import { config, isProduction } from "@/lib/config";
 import { logger } from "@/lib/logger";
 import { getEmailProvider, isEmailConfigured } from "@/emails";
@@ -88,7 +88,7 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
     }
     await prisma.emailEvent.update({
       where: { id: event.id },
-      data: { status: "RETRYING", lastError: message },
+      data: { status: "RETRYING", lastError: maskEmailsInText(message).slice(0, 500) },
     });
     await recordAuditLog({
       tenantId: event.tenantId,
@@ -96,7 +96,7 @@ export async function processEmailSendJob(emailEventId: string): Promise<void> {
       targetType: "EmailEvent",
       targetId: event.id,
       result: "FAILURE",
-      metadata: { template: event.template, error: message },
+      metadata: { template: event.template, error: maskEmailsInText(message).slice(0, 500) },
     });
     // Claim is never lost because email failed (spec §185) — only the
     // notification status reflects the failure. The BullMQ job itself will

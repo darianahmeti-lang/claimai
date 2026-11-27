@@ -137,7 +137,7 @@ locals {
     { name = "TURNSTILE_SITE_KEY", value = var.turnstile_site_key },
 
     { name = "CORS_ALLOWED_ORIGINS", value = var.cors_allowed_origins != "" ? var.cors_allowed_origins : var.app_url },
-    # Proxies that append to X-Forwarded-For in front of the app: Cloudflare + ALB = 2.
+    # Proxies that append to X-Forwarded-For in front of the app; see variables.tf before raising it to 2.
     { name = "TRUSTED_PROXY_HOPS", value = tostring(var.trusted_proxy_hops) },
     { name = "LOG_LEVEL", value = var.log_level },
 
