@@ -36,7 +36,7 @@ const defaultJobOptions = {
 };
 
 function makeQueue<T extends object>(name: string) {
-  return new Queue<T>(name, { connection: getRedisConnection(), defaultJobOptions });
+  return new Queue<T>(name, { connection: getRedisConnection(), prefix: config.QUEUE_PREFIX, defaultJobOptions });
 }
 
 export interface DocumentScanJob { documentId: string; tenantId: string }

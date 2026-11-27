@@ -22,7 +22,8 @@
     "test:coverage": "dotenv -e .env.test -- vitest run --coverage --coverage.include='src/**/*.ts' --coverage.exclude='src/**/*.test.ts'",
     "test:mutation": "dotenv -e .env.test -- tsx scripts/security-mutations.ts",
     "format": "prettier --write .",
-    "ai:benchmark": "dotenv -e .env.test -- tsx scripts/ai-benchmark.ts"
+    "ai:benchmark": "dotenv -e .env.test -- tsx scripts/ai-benchmark.ts",
+    "demo:scenario": "dotenv -e .env -- tsx scripts/demo-scenario.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1130.0",
