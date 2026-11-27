@@ -33,8 +33,13 @@ drei Zugängen an und gibt deren Passwörter einmal aus (mit
 
 Das Skript läuft nur mit `AI_PROVIDER=mock`, nie mit `APP_ENV=production`
 und nie, wenn `PRODUCTION_DATA_ALLOWED=true` ist. Ein zweiter Aufruf legt
-nichts neu an. Die Fälle durchlaufen den echten Ablauf: Upload,
-Malware-Scan, Textauszug, Analyse durch den Worker.
+nichts neu an; wurde ein Lauf unterbrochen (z. B. Worker nicht gestartet),
+holt er die fehlenden Schritte nach. Passwörter neuer Zugänge werden sofort
+ausgegeben. Die Fälle durchlaufen den echten Ablauf: Upload, Malware-Scan,
+Textauszug, Analyse durch den Worker. Gibt der Scan ein Demo-Dokument nicht
+frei, bricht das Skript mit einem Hinweis ab (meist: Worker läuft nicht oder
+mit anderer Dateiablage). Der Demo-Mandant hat die Datenregion «OTHER» – die
+Vorführung macht keine Aussage zum Ort des Hostings.
 
 ## Die fünf Fälle
 

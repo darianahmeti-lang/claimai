@@ -104,15 +104,22 @@ export interface DemoSummary {
   claims: { claimNumber: string; id: string; shows: string; status: string; aiAction: string | null; findings: string[]; humanDecision: string | null }[];
 }
 
+/** Fixed idempotency key per case: a rerun finds the claim instead of creating another. */
+export function demoClaimKey(variant: Variant): string {
+  const h = crypto.createHash("sha256").update(`claimai-demo:${variant}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 export async function runDemoScenario(opts: { password?: string; timeoutMs?: number; log?: (line: string) => void } = {}): Promise<DemoSummary> {
   const refusal = demoRefusal(config);
   if (refusal) throw new Error(refusal);
   const log = opts.log ?? (() => undefined);
   const timeoutMs = opts.timeoutMs ?? 90_000;
 
+  // dataRegion "OTHER": the demo makes no statement about where data is hosted.
   const tenant = await prisma.tenant.upsert({
     where: { slug: DEMO_TENANT_SLUG },
-    create: { name: DEMO_TENANT_NAME, slug: DEMO_TENANT_SLUG, dataRegion: "CH", supportEmail: "support@example.invalid" },
+    create: { name: DEMO_TENANT_NAME, slug: DEMO_TENANT_SLUG, dataRegion: "OTHER", supportEmail: "support@example.invalid" },
     update: {},
   });
 
@@ -126,6 +133,8 @@ export async function runDemoScenario(opts: { password?: string; timeoutMs?: num
       user = await prisma.user.create({
         data: { email: u.email, passwordHash: await hashPassword(password), firstName: u.firstName, lastName: u.lastName, emailVerifiedAt: new Date() },
       });
+      // Shown at once: if a later step fails, the password is not lost.
+      log(`Zugang angelegt: ${u.role} ${u.email} / ${password}`);
     }
     await prisma.membership.upsert({
       where: { userId_tenantId: { userId: user.id, tenantId: tenant.id } },
@@ -138,18 +147,13 @@ export async function runDemoScenario(opts: { password?: string; timeoutMs?: num
   const agent = { userId: users.CLAIMS_AGENT!, role: "CLAIMS_AGENT" as const };
   const manager = { userId: users.MANAGER!, role: "MANAGER" as const };
 
-  // Idempotent: the scenario is created once; a second run only reports it.
-  const existing = await prisma.claim.count({ where: { tenantId: tenant.id } });
-  if (existing > 0) {
-    log("Demo-Mandant besteht bereits mit Fällen; es wird nichts neu angelegt.");
-    return { created: false, tenantSlug: tenant.slug, credentials, claims: await describeClaims(tenant.id) };
-  }
-
-  // 1. Claims and documents, entered by the claims handler.
+  // 1. Claims and documents, entered by the claims handler. Resumable: a case
+  //    already there (same key) is not entered again.
+  let created = false;
   const claimIds = new Map<DemoCaseSpec, string>();
   for (const spec of DEMO_CASES) {
     const c = demoCase(spec.variant);
-    const { claim } = await createClaim(
+    const { claim, isDuplicate } = await createClaim(
       tenant.id,
       {
         ...spec.person,
@@ -160,9 +164,13 @@ export async function runDemoScenario(opts: { password?: string; timeoutMs?: num
         currency: c.claim.currency,
         description: `${c.claim.description} (Synthetischer Demo-Fall)`,
         policyNumber: c.policy?.policyNumber,
+        idempotencyKey: demoClaimKey(spec.variant),
       },
       { userId: agent.userId, source: "AGENT" },
     );
+    claimIds.set(spec, claim.id);
+    if (isDuplicate) continue;
+    created = true;
     if (c.policy) {
       // The policy master data the coverage check reads (normally from the insurer's systems).
       await prisma.policy.updateMany({
@@ -174,7 +182,6 @@ export async function runDemoScenario(opts: { password?: string; timeoutMs?: num
       await uploadClaimDocument({ tenantId: tenant.id, claimId: claim.id, file: makeTextPdf(d.lines), originalFilename: d.filename, uploadedById: agent.userId });
     }
     await maybeTriggerClaimAnalysis(tenant.id, claim.id);
-    claimIds.set(spec, claim.id);
     log(`Fall ${claim.claimNumber} erfasst (${spec.variant}, ${c.documents.length} Dokument(e)).`);
   }
 
@@ -184,38 +191,36 @@ export async function runDemoScenario(opts: { password?: string; timeoutMs?: num
     log(`Analyse für ${spec.variant} abgeschlossen.`);
   }
 
-  // 3. The human steps.
+  // 3. The human steps, each only if not done yet (a rerun completes an interrupted run).
   for (const [spec, claimId] of claimIds) {
     const run = await latestRun(tenant.id, claimId);
+    const decided = await prisma.aIRun.count({ where: { tenantId: tenant.id, claimId, humanDecision: { in: ["ACCEPTED", "OVERRIDDEN"] } } });
+    const status = (await prisma.claim.findFirstOrThrow({ where: { id: claimId, tenantId: tenant.id }, select: { status: true } })).status;
     if (spec.step === "accept-and-approve") {
-      await recordAiDecision(tenant.id, claimId, run.id, agent.userId, { decision: "ACCEPTED" });
-      await moveTo(tenant.id, claimId, "MANUAL_REVIEW", agent, "Belege vollständig, zur Freigabe (Demo).");
-      await changeClaimStatus(tenant.id, claimId, "APPROVED", manager, "Rechnung und Deckung geprüft (Demo).");
+      if (decided === 0) await recordAiDecision(tenant.id, claimId, run.id, agent.userId, { decision: "ACCEPTED" });
+      if (status === "PROCESSING" || status === "AI_REVIEW" || status === "NEEDS_INFORMATION") {
+        await changeClaimStatus(tenant.id, claimId, "MANUAL_REVIEW", agent, "Belege vollständig, zur Freigabe (Demo).");
+      }
+      if (status !== "APPROVED" && (await prisma.claim.findFirstOrThrow({ where: { id: claimId, tenantId: tenant.id }, select: { status: true } })).status === "MANUAL_REVIEW") {
+        await changeClaimStatus(tenant.id, claimId, "APPROVED", manager, "Rechnung und Deckung geprüft (Demo).");
+      }
     } else if (spec.step === "ask-claimant") {
-      await createClaimantRequest(tenant.id, claimId, agent, {
-        question: "Guten Tag. Für die Prüfung Ihrer Meldung fehlt uns der genaue Schadenort (Strasse, PLZ, Ort). Können Sie ihn uns über diesen Link mitteilen? Freundliche Grüsse (synthetischer Demo-Fall)",
-        markNeedsInformation: true,
-      });
-    } else if (spec.step === "override") {
+      if ((await prisma.claimantRequest.count({ where: { tenantId: tenant.id, claimId } })) === 0) {
+        await createClaimantRequest(tenant.id, claimId, agent, {
+          question: "Guten Tag. Für die Prüfung Ihrer Meldung fehlt uns der genaue Schadenort (Strasse, PLZ, Ort). Können Sie ihn uns über diesen Link mitteilen? Freundliche Grüsse (synthetischer Demo-Fall)",
+          markNeedsInformation: true,
+        });
+      }
+    } else if (spec.step === "override" && decided === 0) {
       await recordAiDecision(tenant.id, claimId, run.id, agent.userId, {
         decision: "OVERRIDDEN",
         overrideReason: "Die Inventarliste ist unvollständig: die Person hat telefonisch weitere gestohlene Gegenstände gemeldet. Belege werden nachgefordert, der gemeldete Betrag bleibt vorerst stehen (Demo).",
       });
     }
   }
+  if (!created) log("Demo-Mandant bestand bereits; fehlende Schritte wurden nachgeholt, sonst nichts neu angelegt.");
 
-  return { created: true, tenantSlug: tenant.slug, credentials, claims: await describeClaims(tenant.id) };
-}
-
-/** Steps through allowed intermediate statuses as the given person (never as "the system"). */
-async function moveTo(tenantId: string, claimId: string, target: "MANUAL_REVIEW", actor: { userId: string; role: Role }, reason: string) {
-  const claim = await prisma.claim.findFirstOrThrow({ where: { id: claimId, tenantId }, select: { status: true } });
-  if (claim.status === target) return;
-  if (claim.status === "PROCESSING" || claim.status === "AI_REVIEW" || claim.status === "NEEDS_INFORMATION") {
-    await changeClaimStatus(tenantId, claimId, target, actor, reason);
-    return;
-  }
-  throw new Error(`Unerwarteter Status ${claim.status} im Demo-Fall.`);
+  return { created, tenantSlug: tenant.slug, credentials, claims: await describeClaims(tenant.id, claimIds) };
 }
 
 async function latestRun(tenantId: string, claimId: string) {
@@ -223,27 +228,30 @@ async function latestRun(tenantId: string, claimId: string) {
 }
 
 /**
- * Waits until an analysis that saw every clean document has completed. If the
+ * Waits until an analysis that saw every document has completed. If the
  * analysis ran before the last document was ready (documents are processed in
- * parallel), it is started once more, as a handler would.
+ * parallel), it is started once more, as a handler would. A document that is
+ * not released stops the scenario: the demo documents are harmless, so that
+ * points to the setup, and a demo on an analysis without its documents would
+ * show the wrong thing.
  */
 async function waitForAnalysis(tenantId: string, claimId: string, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let retriggered = false;
   while (Date.now() < deadline) {
     const docs = await prisma.document.findMany({ where: { tenantId, claimId, deletedAt: null }, select: { id: true, scanStatus: true, processingStatus: true } });
-    const ready = docs.every((d) => d.scanStatus !== "UPLOADED" && d.scanStatus !== "SCANNING" && d.processingStatus !== "PENDING" && d.processingStatus !== "PROCESSING");
+    // A document is done once the scan rejected it, or once it is clean and its text is processed.
+    const done = (d: (typeof docs)[number]) =>
+      d.scanStatus !== "UPLOADED" && d.scanStatus !== "SCANNING" && (d.scanStatus !== "CLEAN" || (d.processingStatus !== "PENDING" && d.processingStatus !== "PROCESSING"));
     const usable = docs.filter((d) => d.scanStatus === "CLEAN" && d.processingStatus === "COMPLETED").map((d) => d.id);
-    // The demo documents are harmless synthetic PDFs: one not released points to the setup
-    // (worker not running, or using another file storage), not to the document.
-    if (ready && usable.length < docs.length) {
+    if (docs.every(done) && usable.length < docs.length) {
       throw new Error(
         "Ein Demo-Dokument wurde nicht freigegeben (Malware-Scan oder Textauszug). Prüfen Sie, ob der Worker läuft und dieselbe Dateiablage verwendet (STORAGE_PROVIDER, Arbeitsverzeichnis).",
       );
     }
     const runs = await prisma.aIRun.findMany({ where: { tenantId, claimId }, select: { status: true, inputDocumentIds: true } });
-    if (runs.some((r) => r.status === "COMPLETED" && usable.every((id) => r.inputDocumentIds.includes(id)))) return;
-    if (ready && !retriggered && runs.length > 0 && runs.every((r) => r.status !== "RUNNING")) {
+    if (docs.every(done) && runs.some((r) => r.status === "COMPLETED" && usable.every((id) => r.inputDocumentIds.includes(id)))) return;
+    if (docs.every(done) && !retriggered && runs.length > 0 && runs.every((r) => r.status !== "RUNNING")) {
       await claimAnalyzeQueue.add("analyze", { claimId, tenantId });
       retriggered = true;
     }
@@ -252,23 +260,25 @@ async function waitForAnalysis(tenantId: string, claimId: string, timeoutMs: num
   throw new Error("Die Analyse ist nicht rechtzeitig fertig geworden. Läuft der Worker (npm run worker)?");
 }
 
-async function describeClaims(tenantId: string): Promise<DemoSummary["claims"]> {
-  const claims = await prisma.claim.findMany({
-    where: { tenantId, deletedAt: null },
-    orderBy: { createdAt: "asc" },
-    include: { aiRuns: { where: { status: "COMPLETED" }, orderBy: { startedAt: "desc" }, take: 1 } },
-  });
-  return claims.map((c, i) => {
+async function describeClaims(tenantId: string, claimIds: Map<DemoCaseSpec, string>): Promise<DemoSummary["claims"]> {
+  const result: DemoSummary["claims"] = [];
+  for (const [spec, claimId] of claimIds) {
+    const c = await prisma.claim.findFirstOrThrow({
+      where: { id: claimId, tenantId },
+      include: { aiRuns: { where: { status: "COMPLETED" }, orderBy: { startedAt: "desc" } } },
+    });
     const run = c.aiRuns[0];
+    const decision = c.aiRuns.find((r) => r.humanDecision === "ACCEPTED" || r.humanDecision === "OVERRIDDEN");
     const output = run && isClaimAnalysisV2(run.output) ? run.output : null;
-    return {
+    result.push({
       claimNumber: c.claimNumber,
       id: c.id,
-      shows: DEMO_CASES[i]?.shows ?? "",
+      shows: spec.shows,
       status: c.status,
       aiAction: output?.recommendation.action ?? null,
       findings: output?.findings.flatMap((f) => (f.code ? [f.code] : [])) ?? [],
-      humanDecision: run?.humanDecision ?? null,
-    };
-  });
+      humanDecision: decision?.humanDecision ?? run?.humanDecision ?? null,
+    });
+  }
+  return result;
 }

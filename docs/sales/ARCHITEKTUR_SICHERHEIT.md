@@ -48,8 +48,8 @@ Browser (Meldeformular, App, Portal)      Systeme des Versicherers (API, Webhook
 | Produktions-Gate | Start verweigert mit unsicheren Einstellungen (z. B. Platzhalter-Schlüssel, http, fehlende MFA-Pflicht); echte Daten erst nach expliziter Freigabe |
 
 Geprüft durch automatische Tests (Unit, Integration, End-to-End im Browser)
-und **Mutationstests**: 50 gezielt eingebaute Sicherheitsfehler, die die Tests
-erkennen müssen (`docs/TEST_MATRIX.md`). Befunde aus internen Reviews und ihre
+und **Mutationstests**: gezielt eingebaute Sicherheitsfehler, die die Tests
+erkennen müssen; Liste und aktuelle Anzahl in `docs/TEST_MATRIX.md`. Befunde aus internen Reviews und ihre
 Behebung: `docs/SECURITY_AUDIT.md`.
 
 ## Datenschutz

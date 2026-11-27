@@ -42,6 +42,8 @@ const baseSchema = z.object({
 
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   REDIS_URL: z.string().min(1, "REDIS_URL is required"),
+  /** Key prefix of the job queues; separates environments (or a test) sharing one Redis. */
+  QUEUE_PREFIX: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).default("bull"),
 
   SESSION_SECRET: z.string().min(16, "SESSION_SECRET must be set"),
   CSRF_SECRET: z.string().min(16, "CSRF_SECRET must be set"),

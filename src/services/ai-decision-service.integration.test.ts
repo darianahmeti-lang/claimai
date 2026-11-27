@@ -57,6 +57,18 @@ describe("Human decision on an AI analysis (integration)", () => {
     await expect(recordAiDecision(tenantA, claimA, r.id, userA, { decision: "ACCEPTED" })).rejects.toMatchObject({ status: 409, code: "AI_DECISION_EXISTS" });
   });
 
+  it("lets only one of two simultaneous decisions through", async () => {
+    const r = await run();
+    const results = await Promise.allSettled([
+      recordAiDecision(tenantA, claimA, r.id, userA, { decision: "ACCEPTED" }),
+      recordAiDecision(tenantA, claimA, r.id, userA, { decision: "OVERRIDDEN", overrideReason: "Gleichzeitig (synthetisch)." }),
+    ]);
+    expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter((x) => x.status === "rejected")).toHaveLength(1);
+    const audits = await prisma.auditLog.count({ where: { tenantId: tenantA, targetId: r.id, action: { in: ["AI_DECISION_APPROVED", "AI_DECISION_OVERRIDDEN"] } } });
+    expect(audits).toBe(1);
+  });
+
   it("refuses a decision on an analysis that has not completed", async () => {
     const r = await run("RUNNING");
     await expect(recordAiDecision(tenantA, claimA, r.id, userA, { decision: "ACCEPTED" })).rejects.toMatchObject({ status: 409, code: "AI_RUN_NOT_COMPLETED" });

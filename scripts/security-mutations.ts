@@ -416,8 +416,8 @@ export const MUTATIONS: Mutation[] = [
     id: "AD2-decision-once",
     protects: "A recorded human decision on an AI analysis is not overwritten",
     file: "src/services/ai-decision-service.ts",
-    find: `if (run.humanDecision && run.humanDecision !== "PENDING") {`,
-    replace: `if (false) {`,
+    find: `if (count === 0) throw new ApiError(409, "AI_DECISION_EXISTS"`,
+    replace: `if (count < 0) throw new ApiError(409, "AI_DECISION_EXISTS"`,
     tests: ["src/services/ai-decision-service.integration.test.ts"],
   },
   {

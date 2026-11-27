@@ -1,8 +1,16 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import type { Worker } from "bullmq";
+
+// Own queues for this file: the workers started below must not pick up jobs
+// that other test files (running in parallel on the same Redis) enqueue.
+vi.hoisted(() => {
+  process.env.QUEUE_PREFIX = `demo-test-${process.pid}`;
+});
+
 import { prisma } from "@/lib/prisma";
+import { config } from "@/lib/config";
 import { startWorkers } from "@/jobs/worker-entry";
-import { closeAllQueues } from "@/jobs/queue";
+import * as queues from "@/jobs/queue";
 import { runDemoScenario, demoRefusal, demoCase, DEMO_CASES, DEMO_TENANT_SLUG, type DemoSummary } from "@/demo/scenario";
 
 /**
@@ -42,8 +50,15 @@ describe("Demo scenario (integration)", () => {
   afterAll(async () => {
     await Promise.all(workers.map((w) => w.close()));
     await removeDemoTenant();
-    await closeAllQueues();
+    const own = [queues.documentScanQueue, queues.documentExtractQueue, queues.claimAnalyzeQueue, queues.emailSendQueue, queues.webhookDeliverQueue, queues.exportGenerateQueue, queues.retentionCleanupQueue];
+    await Promise.all(own.map((q) => q.obliterate({ force: true })));
+    await queues.closeAllQueues();
     await prisma.$disconnect();
+  });
+
+  it("uses its own job queues", () => {
+    expect(config.QUEUE_PREFIX).toMatch(/^demo-test-/);
+    expect(queues.claimAnalyzeQueue.opts.prefix).toBe(config.QUEUE_PREFIX);
   });
 
   it("refuses in production, where real data is allowed, and with a real AI provider", () => {
@@ -91,6 +106,19 @@ describe("Demo scenario (integration)", () => {
     const finalStatuses = await prisma.claimStatusHistory.findMany({ where: { claim: { tenantId }, toStatus: { in: ["APPROVED", "REJECTED", "PAID"] } } });
     expect(finalStatuses.length).toBeGreaterThan(0);
     expect(finalStatuses.every((h) => h.changedById !== null)).toBe(true);
+  });
+
+  it("completes an interrupted run: missing human steps are done again, nothing is entered twice", async () => {
+    const [, missing, mismatch] = summary.claims;
+    await prisma.claimantRequest.deleteMany({ where: { tenantId, claimId: missing.id } });
+    await prisma.aIRun.updateMany({ where: { tenantId, claimId: mismatch.id }, data: { humanDecision: "PENDING", humanReviewerId: null, overrideReason: null, decidedAt: null } });
+    const before = await prisma.claim.count({ where: { tenantId } });
+    const again = await runDemoScenario({ timeoutMs: 30_000 });
+    expect(again.created).toBe(false);
+    expect(await prisma.claim.count({ where: { tenantId } })).toBe(before);
+    expect(await prisma.claimantRequest.count({ where: { tenantId, claimId: missing.id } })).toBe(1);
+    expect(again.claims.map((c) => c.id)).toEqual(summary.claims.map((c) => c.id));
+    expect(again.claims[2].humanDecision).toBe("OVERRIDDEN");
   });
 
   it("is idempotent: a second run reports the scenario and creates nothing", async () => {

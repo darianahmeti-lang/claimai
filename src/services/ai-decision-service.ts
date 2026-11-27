@@ -22,14 +22,11 @@ export async function recordAiDecision(tenantId: string, claimId: string, runId:
   const run = await prisma.aIRun.findFirst({ where: { id: runId, claimId, tenantId } });
   if (!run) throw new ApiError(404, "AI_RUN_NOT_FOUND", "AI-Analyse nicht gefunden.");
   if (run.status !== "COMPLETED") throw new ApiError(409, "AI_RUN_NOT_COMPLETED", "Diese Analyse ist nicht abgeschlossen.");
-  // A recorded human decision is part of the file; it is not overwritten.
-  // A new analysis run gets its own decision.
-  if (run.humanDecision && run.humanDecision !== "PENDING") {
-    throw new ApiError(409, "AI_DECISION_EXISTS", "Zu dieser Analyse wurde bereits entschieden.");
-  }
-
-  const updated = await prisma.aIRun.update({
-    where: { id: run.id },
+  // A recorded human decision is part of the file; it is not overwritten (a
+  // new analysis run gets its own decision). The write is conditional, so of
+  // two decisions sent at the same moment only one finds the run undecided.
+  const { count } = await prisma.aIRun.updateMany({
+    where: { id: run.id, claimId, tenantId, status: "COMPLETED", OR: [{ humanDecision: null }, { humanDecision: "PENDING" }] },
     data: {
       humanDecision: input.decision,
       humanReviewerId: actorUserId,
@@ -37,6 +34,8 @@ export async function recordAiDecision(tenantId: string, claimId: string, runId:
       decidedAt: new Date(),
     },
   });
+  if (count === 0) throw new ApiError(409, "AI_DECISION_EXISTS", "Zu dieser Analyse wurde bereits entschieden.");
+  const updated = await prisma.aIRun.findFirstOrThrow({ where: { id: run.id, tenantId } });
 
   await recordAuditLog({
     tenantId,
