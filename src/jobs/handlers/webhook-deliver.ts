@@ -23,7 +23,16 @@ export async function handleWebhookDeliver(
   attempt: { number: number; max: number } = { number: 1, max: 1 },
 ): Promise<void> {
   const delivery = await prisma.webhookDelivery.findUnique({ where: { id: data.webhookDeliveryId }, include: { webhook: true } });
-  if (!delivery || !delivery.webhook.enabled || delivery.status === "DELIVERED") return;
+  if (!delivery || delivery.status === "DELIVERED") return;
+  if (!delivery.webhook.enabled) {
+    // Disabled after the event was queued: nothing is sent, and the delivery
+    // log says why instead of showing it as pending forever. Not retried.
+    await prisma.webhookDelivery.update({
+      where: { id: delivery.id },
+      data: { status: "FAILED", lastAttemptAt: new Date(), responseStatus: null, lastError: "Der Webhook ist deaktiviert – nicht zugestellt." },
+    });
+    return;
+  }
 
   const body = JSON.stringify({
     id: delivery.id,

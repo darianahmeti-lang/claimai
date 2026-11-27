@@ -96,6 +96,9 @@ export function verifyClaimAIWebhook(rawBody, signatureHeader, secret, tolerance
 - The page shows the latest deliveries of each webhook: status, attempts,
   HTTP status and the reason for a failure. A failed delivery can be sent
   again from there, with the same id and body.
+- A webhook that is disabled receives nothing: no new deliveries are
+  created for it, and a delivery queued before it was disabled is not sent
+  but marked failed with the reason «Der Webhook ist deaktiviert».
 - Receivers should answer quickly and do their work asynchronously.
 
 ## Security
@@ -111,5 +114,10 @@ export function verifyClaimAIWebhook(rawBody, signatureHeader, secret, tolerance
 - **Outside production:** a receiver on `localhost` is allowed, for
   development and the end-to-end tests.
 - **Secret storage:** signing secrets are stored in the database so that
-  every delivery can be signed (see `SECURITY.md`). To rotate one, delete the
-  webhook and create it again.
+  every delivery can be signed (see `SECURITY.md`); they are not encrypted by
+  the application (database encryption at rest is up to operations). The
+  secret is returned once, when the webhook is created, and never in a list,
+  a delivery log, an audit entry or a delivery itself (only the signature is
+  sent). To rotate one, delete the webhook and create it again.
+- **Tenants:** a tenant sees, tests, resends and deletes only its own webhooks
+  and deliveries; anything else is answered as not found.

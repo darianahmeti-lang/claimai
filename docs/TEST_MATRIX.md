@@ -11,7 +11,7 @@ der Erinnerung.
 |---|---|---|
 | `npm test` | Unit + Integration (Vitest, echte Postgres/Redis) | ~1 min |
 | `npm run test:coverage` | dasselbe mit Abdeckung (`coverage/`) | ~1 min |
-| `npm run test:mutation` | Sicherheits-Mutationstests (54 Mutationen) | ~50 s |
+| `npm run test:mutation` | Sicherheits-Mutationstests (58 Mutationen) | ~50 s |
 | `npx playwright test` | E2E gegen laufenden Server und Worker | ~1,5 min |
 | CI | alles oben + E2E gegen Produktions-Build, Gitleaks, `npm audit`, Docker | ~10 min |
 
@@ -90,6 +90,8 @@ nie aus Request-Daten.
 | F4 Freigabe erst nach Malware-Scan | `document-access`, `document-preview` (E2E) | `F4-scan-gate` |
 | Rollen/Mandant allgemein | `tenant-context`, `claim-authz.test` | `T1`–`T4` |
 | Webhooks, Nachrichten, Regeln | `tenant-admin-services` | `W1`, `W2`, `M1`, `M2`, `R1` |
+| Webhooks: deaktiviert, Retries, andere Mandanten, Signatur-Secret | `webhook.integration` | `W3`, `W4`, `W5` |
+| Test-Warteschlangen je Datei, Bereinigung nur des eigenen Präfixes | `webhook.integration` (`src/test/setup-queues.ts`) | `Q1` |
 | S16 Löschung vollständig (Karenzfrist, Anonymisierung, E-Mail-Einträge) | `retention-cleanup.integration` | `D1`–`D7` |
 | S17/S23 Maskierung in Audit, Logs und Warteschlange | `privacy.test`, `email-masking.integration` | `D16`, `D17` |
 | S20 Untergrenze der Aufbewahrung | `retention-settings.test`, `retention-cleanup.integration` | `D8` |
