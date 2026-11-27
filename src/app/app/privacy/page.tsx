@@ -42,7 +42,7 @@ export default function PrivacyCenterPage() {
       body: JSON.stringify({ targetType: "ACCOUNT" }),
     });
     if (res.ok) toast.success("Löschantrag wurde erstellt.");
-    else toast.error("Antrag fehlgeschlagen.");
+    else toast.error((await res.json().catch(() => null))?.error?.message ?? "Antrag fehlgeschlagen.");
   }
 
   return (

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lockTenantAdmins, otherActiveAdmins } from "@/services/admin-guard";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/services/audit-service";
 import { generateSecureToken, hashToken, hashPassword, validatePasswordStrength } from "@/security/password";
@@ -201,16 +202,23 @@ export async function changeUserRole(tenantId: string, actorUserId: string, targ
   if (current.role === "CUSTOMER") {
     throw new RoleChangeRefusedError("Die Rolle eines Kundenzugangs kann nicht geändert werden.");
   }
-  // Never leave a tenant without an administrator — including by demoting oneself.
-  if (current.role === "TENANT_ADMIN" && current.status === "ACTIVE" && role !== "TENANT_ADMIN") {
-    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
-    if (admins <= 1) {
-      throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin. Ernennen Sie zuerst eine weitere Person zum Admin.");
+  // Never leave a tenant without an administrator — including by demoting
+  // oneself, and also under concurrent changes: every role change takes the
+  // tenant's admin lock and decides from the membership as it is under the
+  // lock, not as it was read before.
+  const updated = await prisma.$transaction(async (tx) => {
+    await lockTenantAdmins(tx, tenantId);
+    const locked = await tx.membership.findUniqueOrThrow({ where: { userId_tenantId: { userId: targetUserId, tenantId } } });
+    const demotesAdmin = locked.role === "TENANT_ADMIN" && locked.status === "ACTIVE" && role !== "TENANT_ADMIN";
+    if (demotesAdmin) {
+      if ((await otherActiveAdmins(tx, tenantId, targetUserId)) === 0) {
+        throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin. Ernennen Sie zuerst eine weitere Person zum Admin.");
+      }
     }
-  }
-  const updated = await prisma.membership.update({
-    where: { userId_tenantId: { userId: targetUserId, tenantId } },
-    data: { role: role as never },
+    return tx.membership.update({
+      where: { userId_tenantId: { userId: targetUserId, tenantId } },
+      data: { role: role as never },
+    });
   });
   await recordAuditLog({ tenantId, actorUserId, action: "ROLE_CHANGED", targetType: "User", targetId: targetUserId, metadata: { role } });
   return updated;
@@ -235,10 +243,6 @@ export async function setMemberActive(tenantId: string, actorUserId: string, tar
   const current = await prisma.membership.findUnique({ where: { userId_tenantId: { userId: targetUserId, tenantId } } });
   if (!current) throw new RoleChangeRefusedError("Diese Person ist nicht Mitglied dieses Mandanten.");
   if (targetUserId === actorUserId) throw new RoleChangeRefusedError("Sie können Ihren eigenen Zugang nicht deaktivieren.");
-  if (!active && current.role === "TENANT_ADMIN" && current.status === "ACTIVE") {
-    const admins = await prisma.membership.count({ where: { tenantId, role: "TENANT_ADMIN", status: "ACTIVE" } });
-    if (admins <= 1) throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");
-  }
   if (active && current.status !== "DISABLED") return current;
   // An invitation that was cancelled before it was accepted is not turned
   // into access: the person has to be invited (and accept) again.
@@ -247,12 +251,23 @@ export async function setMemberActive(tenantId: string, actorUserId: string, tar
   }
   if (!active && current.status === "DISABLED") return current;
 
-  const updated = await prisma.membership.update({
-    where: { id: current.id },
-    data: active
-      ? { status: "ACTIVE" }
-      : // An open invitation dies with the deactivation.
-        { status: "DISABLED", inviteTokenHash: null, inviteExpiresAt: null },
+  const updated = await prisma.$transaction(async (tx) => {
+    // Decided under the tenant's admin lock from the current row (see changeUserRole).
+    await lockTenantAdmins(tx, tenantId);
+    const locked = await tx.membership.findUniqueOrThrow({ where: { id: current.id } });
+    const deactivatesAdmin = !active && locked.role === "TENANT_ADMIN" && locked.status === "ACTIVE";
+    if (deactivatesAdmin) {
+      if ((await otherActiveAdmins(tx, tenantId, targetUserId)) === 0) {
+        throw new RoleChangeRefusedError("Der Mandant braucht mindestens einen aktiven Admin.");
+      }
+    }
+    return tx.membership.update({
+      where: { id: current.id },
+      data: active
+        ? { status: "ACTIVE" }
+        : // An open invitation dies with the deactivation.
+          { status: "DISABLED", inviteTokenHash: null, inviteExpiresAt: null },
+    });
   });
   if (!active) {
     // Access to this tenant ends with the membership (checked on every

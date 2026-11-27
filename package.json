@@ -19,6 +19,8 @@
     "test": "dotenv -e .env.test -- vitest run",
     "test:watch": "dotenv -e .env.test -- vitest",
     "test:e2e": "playwright test",
+    "test:coverage": "dotenv -e .env.test -- vitest run --coverage --coverage.include='src/**/*.ts' --coverage.exclude='src/**/*.test.ts'",
+    "test:mutation": "dotenv -e .env.test -- tsx scripts/security-mutations.ts",
     "format": "prettier --write .",
     "ai:benchmark": "dotenv -e .env.test -- tsx scripts/ai-benchmark.ts"
   },

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { toApiResponse, ApiError } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
-import { createDeletionRequest, PrivacyTargetNotFoundError } from "@/services/privacy-service";
+import { createDeletionRequest, PrivacyTargetNotFoundError, PrivacyRequestRefusedError } from "@/services/privacy-service";
 
 const schema = z.object({
   targetType: z.enum(["ACCOUNT", "CUSTOMER", "CLAIM", "DOCUMENT"]),
@@ -30,6 +30,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ request });
   } catch (err) {
     if (err instanceof PrivacyTargetNotFoundError) return toApiResponse(new ApiError(404, err.code, err.message));
+    if (err instanceof PrivacyRequestRefusedError) return toApiResponse(new ApiError(409, err.code, err.message));
     return toApiResponse(err);
   }
 }

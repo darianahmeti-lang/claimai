@@ -86,3 +86,22 @@ Regressionstest, die Wirksamkeit per Mutationsprobe bestätigt.
 - Antwort-Link im URL-Pfad: Zugriffsprotokolle von Load Balancer/CDN müssen
   den Pfad `/rueckfrage/` maskieren (`docs/SECURITY_CHECKLIST.md`).
 - Vorschau über S3: Header des Buckets mit echter Infrastruktur prüfen.
+
+# Phase 5: Befunde aus der Testabdeckung (27.11.2026)
+
+Beim Schliessen der Testlücken gefunden, jeweils zuerst mit einem
+fehlschlagenden Test nachgewiesen, dann behoben. Interne Prüfung.
+
+| # | Schwere | Befund | Behebung | Regressionstest / Mutation |
+|---|---|---|---|---|
+| S13 | Hoch | SSRF: Ein Mandanten-Admin konnte einen Webhook auf einen Hostnamen richten, dessen DNS-Antwort eine getarnte interne Adresse ist (IPv4-mapped `::ffff:127.0.0.1`, `::`, NAT64, 6to4, Multicast u. a.). Die Prüfung kannte nur `::1`, `fe80:` und `fc/fd`. | `ssrf-guard.ts`: IPv6 wird vollständig zerlegt, eingebettete IPv4-Adressen werden geprüft, fehlende IPv4-Bereiche (0/8, 198.18/15, 224/4 und höher) ergänzt; IPv6-Literale in URLs ohne Klammern geprüft. Gilt auch beim Verbindungsaufbau (`webhook-transport.ts`). | `ssrf-guard.test` (vorher 15 Tests rot), `tenant-admin-services`; Mutation `S13-ssrf-mapped-ipv6` |
+| S14 | Hoch | Malware-Scan mit ClamAV war nicht fail-closed: Jede Antwort ohne «FOUND» galt als sauber, auch `INSTREAM size limit exceeded. ERROR` oder eine leere Antwort. | `malware-scan.ts`: nur «…: OK» gibt frei, «FOUND» = infiziert, alles andere = abgewiesen und protokolliert. | `malware-scan.clamav.test` mit Test-clamd (vorher 4 Tests rot); Mutation `S14-clamav-fail-closed` |
+| S15 | Mittel | Der letzte aktive Admin konnte über das Privacy Center sein eigenes Konto löschen (Mandant ohne Admin; umging den Schutz aus S8). Gelöschte Konten zählten zudem weiter als Admin. | `privacy-service.ts`: Konto-Löschung verweigert (409), solange die Person letzter aktiver Admin eines Mandanten ist; Admin-Zählung ohne gelöschte Konten (auch in `tenant-service.ts`). | `privacy-service.integration`; Mutation `S15-last-admin-self-delete` |
+
+Nachträglich (Code-Review): Admin-Schutz läuft unter einer Sperre pro Mandant in
+einer Transaktion (gleichzeitige Löschungen/Herabstufungen lassen genau einen Admin
+übrig; getestet), gesperrte Mandanten blockieren Kontolöschungen nicht, weitere
+IPv6/IPv4-Sonderbereiche gesperrt, alles, was keine IP-Adresse ist, wird abgewiesen.
+
+Wiederholbare Mutationstests: `npm run test:mutation` (31 Mutationen, auch in
+der CI). Testmatrix: `docs/TEST_MATRIX.md`.

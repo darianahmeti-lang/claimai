@@ -106,6 +106,12 @@ jobs:
       - name: Unit + integration tests
         run: npm test
 
+      # Removes one security check at a time (tenant filter, roles, session
+      # expiry, SSRF block, …) and fails if the tests do not notice.
+      # scripts/security-mutations.ts, about 40 seconds.
+      - name: Security mutation tests
+        run: npm run test:mutation
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
