@@ -1,6 +1,6 @@
 # ClaimAI – Abschlussbericht (Final Assessment), Master-Auftrag Phase 1–9
 
-Stand 30.11.2026. Grundlage: Branch `claude/phase9-final` (PR für Phase 9), aufbauend auf `main` `599910c`. Ausgangspunkt
+Stand 30.11.2026. Grundlage: `main` nach Phase 9 (`942a2db`). Ausgangspunkt
 vor Phase 1: `331a3c2`. Es wurde **nichts deployt**, keine produktiven
 Systeme verändert, keine echten Kunden- oder Versicherungsdaten verwendet und
 keine Aufrufe an OpenAI oder Anthropic gemacht (`AI_PROVIDER=mock`). Alle
@@ -36,13 +36,13 @@ additive Migrationen»; vor Phase 1 waren es tatsächlich 10, heute 12 (`docs/AS
 
 ## 3. Geänderte Dateien
 
-Von `331a3c2` (vor Phase 1) bis zum Phase-9-Branch: **170 Dateien, +9'071 / −497 Zeilen**, davon 73 neu.
+Von `331a3c2` (vor Phase 1) bis zum Merge von Phase 9 (`942a2db`): **171 Dateien, +9'302 / −497 Zeilen**, davon 74 neu (inkl. dieses Berichts).
 
 | Bereich | Dateien |
 |---|---|
 | `src/app` (Routen, Seiten) | 37 |
 | `src/services` | 26 |
-| `docs` | 21 (+ `docs/sales`, `docs/privacy`) |
+| `docs` (inkl. `docs/sales`, `docs/privacy`) | 22 |
 | `src/security` | 12 |
 | `e2e` | 10 |
 | `src/components` | 9 |
@@ -50,7 +50,7 @@ Von `331a3c2` (vor Phase 1) bis zum Phase-9-Branch: **170 Dateien, +9'071 / −4
 | `src/server`, `src/lib`, `.claude` | je 4 |
 | `scripts`, `prisma`, `infrastructure` | je 3 |
 
-Vollständige Liste: `git diff --stat 331a3c2 <Merge-Commit von Phase 9>`.
+Vollständige Liste: `git diff --stat 331a3c2 942a2db`.
 
 ## 4. Datenbankmigrationen
 
@@ -203,7 +203,7 @@ Aus `docs/PRODUCTION_READINESS.md` und `docs/privacy/DATENSCHUTZ.md`:
 | 6 Datenschutz | abgeschlossen | [#24](https://github.com/darianahmeti-lang/claimai/pull/24) | `0453f03` |
 | 7 Produktionsreife (ohne Deployment) | abgeschlossen | [#24](https://github.com/darianahmeti-lang/claimai/pull/24) | `0453f03` |
 | 8 Verkauf, Demo | abgeschlossen | [#25](https://github.com/darianahmeti-lang/claimai/pull/25) | `599910c` |
-| 9 Abschlussprüfung, Bericht | Prüfungen abgeschlossen; PR offen bis CI grün | [#26](https://github.com/darianahmeti-lang/claimai/pull/26) | – |
+| 9 Abschlussprüfung, Bericht | abgeschlossen | [#26](https://github.com/darianahmeti-lang/claimai/pull/26) | `942a2db` |
 
 Testentwicklung (Unit+Integration / E2E Dev-Server / Mutationen): Phase 2
 403 / 84 / – · Phase 3 425 / 99 / – · Phase 4 433 / 117 / – · Phase 5 516 / 118 / 31 ·
@@ -213,5 +213,5 @@ Phase 6/7 551 / 118 / 50 · Phase 8 566 / 118 / 54 · Phase 9 586 / 120 / 61.
 
 - Alle Phasen 1–8 über eigene Branches und PRs nach `main` gemergt, jeweils
   mit 6/6 grüner CI auf dem gemergten Head (Methode `merge`, kein Force-Push).
-- Phase 9: Branch `claude/phase9-final`, [PR #26](https://github.com/darianahmeti-lang/claimai/pull/26); Merge erst bei 6/6 grüner CI.
+- Phase 9: Branch `claude/phase9-final`, [PR #26](https://github.com/darianahmeti-lang/claimai/pull/26), CI 6/6 grün auf `8367d2d`, gemergt (`942a2db`). Dieser Eintrag folgt mit einem separaten Doku-PR.
 - Kein Deployment ausgelöst (`deploy.yml` läuft ohne AWS-Rolle bewusst nicht).

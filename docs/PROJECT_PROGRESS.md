@@ -16,11 +16,11 @@ ausgeführte Prüfungen werden eingetragen.
 | 6 | Datenschutz/Compliance-Dokumentation | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), CI 6/6 grün auf `884eb12` |
 | 7 | Produktionsvorbereitung | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), kein Deployment |
 | 8 | Verkaufsunterlagen, Demo | `claude/phase8-sales`, PR #25 | gemergt (`599910c`), CI 6/6 grün auf `230d187` |
-| 9 | Gesamtprüfung, Abschlussbericht | `claude/phase9-final`, PR #26 | Prüfungen abgeschlossen; Merge nach grüner CI |
+| 9 | Gesamtprüfung, Abschlussbericht | `claude/phase9-final`, PR #26 | gemergt (`942a2db`), CI 6/6 grün auf `8367d2d` |
 
 ## Fortsetzung
 
-Aktueller Arbeitsbranch: `claude/phase9-final` (von `main` nach Phase 8, `599910c`).
+Alle Phasen 1–9 abgeschlossen und gemergt; keine weitere Phase begonnen.
 Abschlussbericht: `docs/FINAL_ASSESSMENT.md`.
 
 Phase 9 – Stand: Webhook-Integrationstest mit eigenem Warteschlangen-Präfix je Testdatei
@@ -34,7 +34,7 @@ Schadennummern-Zähler – behoben; Zuweisung gelöschter Fälle abgelehnt. `/co
 (8 behoben, 1 begründet belassen), `/security-review` ohne Befund ≥ 8. Lokal: Unit+Integration
 586/586 (61 Dateien), Mutationen 61/61, E2E 120/120 (frischer Server), Produktions-Build-E2E 52/52,
 12 Migrationen ohne Abweichung, `npm audit` 0, Typecheck ok, Lint 0 Fehler. Keine
-`test-*`-Schlüssel in Redis zurückgeblieben. Offen: PR-CI, Merge. Danach keine weitere Phase.
+`test-*`-Schlüssel in Redis zurückgeblieben. PR #26, CI 6/6 grün auf `8367d2d`, gemergt (`942a2db`).
 
 Phase 8 – Stand: Demo-Szenario `npm run demo:scenario` (eigener Mandant, 5 synthetische
 Fälle durch die echte Verarbeitung mit Mock-KI, menschliche Schritte: übernehmen,
