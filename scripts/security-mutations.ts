@@ -488,7 +488,7 @@ export const MUTATIONS: Mutation[] = [
     id: "N1-claim-number-order",
     protects: "Claim numbers do not reveal the shared running number",
     file: "src/domain/claim-number.ts",
-    find: `const value = seq < SPACE ? permuteSequence(seq) : seq;`,
+    find: `const value = seq < SPACE ? permuteSequence(seq, year) : seq;`,
     replace: `const value = seq;`,
     tests: ["src/domain/claim-number.test.ts", "src/services/claim-service.integration.test.ts"],
   },
