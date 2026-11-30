@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { config } from "@/lib/config";
 import { closeAllQueues, webhookDeliverQueue, getRedisConnection, QUEUE_NAMES } from "@/jobs/queue";
 import { handleWebhookDeliver } from "@/jobs/handlers/webhook-deliver";
-import { dispatchWebhookEvent, createWebhook, listWebhooks, listDeliveries, sendTestDelivery, redeliver, deleteWebhook } from "@/services/webhook-service";
+import { dispatchWebhookEvent, createWebhook, listWebhooks, listDeliveries, sendTestDelivery, redeliver, deleteWebhook, WebhookDisabledError } from "@/services/webhook-service";
 import { assertWebhookUrlAllowed, postWebhook, signWebhookBody, WebhookUrlNotAllowedError } from "@/services/webhook-transport";
 import { transitionClaimStatus } from "@/services/claim-service";
 import { isTestQueuePrefix, removeQueueKeys } from "@/test/queue-isolation";
@@ -292,6 +292,26 @@ describe("Outgoing webhooks (integration)", () => {
       const after = await prisma.webhookDelivery.findUniqueOrThrow({ where: { id: delivery.id } });
       expect(after).toMatchObject({ status: "FAILED", attempts: 0, responseStatus: null, deliveredAt: null });
       expect(after.lastError).toContain("deaktiviert");
+    });
+
+    it("keeps the last real answer in the log when the webhook is disabled during retries", async () => {
+      const webhook = await webhookTo(failingUrl);
+      const delivery = await deliveryFor(webhook.id);
+      await expect(handleWebhookDeliver({ webhookDeliveryId: delivery.id }, { number: 1, max: 8 })).rejects.toThrow();
+      await prisma.webhook.update({ where: { id: webhook.id }, data: { enabled: false } });
+      await handleWebhookDeliver({ webhookDeliveryId: delivery.id }, { number: 2, max: 8 });
+      expect(await prisma.webhookDelivery.findUniqueOrThrow({ where: { id: delivery.id } })).toMatchObject({ status: "FAILED", attempts: 1, responseStatus: 500 });
+    });
+
+    it("refuses a test event or a resend to a disabled webhook instead of queuing it", async () => {
+      const webhook = await webhookTo(okUrl);
+      const delivery = await deliveryFor(webhook.id);
+      await prisma.webhook.update({ where: { id: webhook.id }, data: { enabled: false } });
+      const jobsBefore = (await queuedDeliveryJobs()).length;
+      await expect(sendTestDelivery(tenantId, webhook.id)).rejects.toBeInstanceOf(WebhookDisabledError);
+      await expect(redeliver(tenantId, webhook.id, delivery.id)).rejects.toBeInstanceOf(WebhookDisabledError);
+      expect((await queuedDeliveryJobs()).length).toBe(jobsBefore);
+      expect(await prisma.webhookDelivery.count({ where: { webhookId: webhook.id } })).toBe(1);
     });
 
     it("queues no event for a disabled webhook", async () => {

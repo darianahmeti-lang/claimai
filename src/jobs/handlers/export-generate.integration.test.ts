@@ -86,9 +86,21 @@ describe("Privacy export (integration)", () => {
     }
   });
 
+  it("includes a claim deleted but still in its grace period, marked as deleted", async () => {
+    await prisma.claim.update({ where: { id: claimId }, data: { deletedAt: new Date() } });
+    try {
+      const data = JSON.parse(await exportFor(tenantB));
+      expect(data.claims).toHaveLength(1);
+      expect(data.claims[0]).toMatchObject({ id: claimId, deleted: true });
+    } finally {
+      await prisma.claim.update({ where: { id: claimId }, data: { deletedAt: null } });
+    }
+  });
+
   it("contains nothing another tenant holds about the person", async () => {
     const data = JSON.parse(await exportFor(tenantA));
     expect(data.customerProfile).toBeNull();
     expect(data.claims).toEqual([]);
+    expect(data.memberships.map((m: { tenantId: string }) => m.tenantId)).toEqual([tenantA]);
   });
 });

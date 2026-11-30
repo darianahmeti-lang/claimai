@@ -14,21 +14,24 @@ function key(): Buffer {
   return roundKey;
 }
 
-function round(r: number, i: number): number {
-  return crypto.createHmac("sha256", key()).update(`${i}:${r}`).digest().readUInt16BE(0) & HALF_MASK;
+function round(r: number, i: number, year: number): number {
+  return crypto.createHmac("sha256", key()).update(`${year}:${i}:${r}`).digest().readUInt16BE(0) & HALF_MASK;
 }
 
 /**
  * A keyed permutation of 0…999'999 (four Feistel rounds over 20 bits, walked
  * until the result lies in the six-digit space). Distinct inputs give
- * distinct outputs, so numbers stay unique; the order is hidden.
+ * distinct outputs, so numbers stay unique; the order is hidden. Keyed per
+ * year, so the n-th claim of two years gets different digits. The key is
+ * derived from SESSION_SECRET: rotating it changes the permutation (numbers
+ * already taken are skipped below), so all instances must switch together.
  */
-export function permuteSequence(seq: number): number {
+export function permuteSequence(seq: number, year = new Date().getUTCFullYear()): number {
   let x = seq;
   do {
     let left = x >>> HALF_BITS;
     let right = x & HALF_MASK;
-    for (let i = 0; i < 4; i++) [left, right] = [right, left ^ round(right, i)];
+    for (let i = 0; i < 4; i++) [left, right] = [right, left ^ round(right, i, year)];
     x = (left << HALF_BITS) | right;
   } while (x >= SPACE);
   return x;
@@ -55,8 +58,10 @@ export async function nextClaimNumber(tx: Prisma.TransactionClient | PrismaClien
     `;
     const seq = counter[0].counter;
     // Beyond the six-digit space the plain sequence (seven digits) cannot collide with permuted numbers.
-    const value = seq < SPACE ? permuteSequence(seq) : seq;
+    const value = seq < SPACE ? permuteSequence(seq, year) : seq;
     const number = `CL-${year}-${String(value).padStart(6, "0")}`;
+    // Deliberately across tenants: claim numbers are unique platform-wide.
+    // Only existence is read, no data of the claim.
     if (!(await tx.claim.findUnique({ where: { claimNumber: number }, select: { id: true } }))) return number;
   }
 }

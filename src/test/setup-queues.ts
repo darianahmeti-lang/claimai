@@ -9,9 +9,9 @@ import { isTestQueuePrefix, removeQueueKeys } from "@/test/queue-isolation";
  * test's jobs — and send its webhook deliveries — and jobs stayed behind.
  * A file may choose its own test prefix (vi.hoisted) before the queues load.
  */
-if (!isTestQueuePrefix(process.env.QUEUE_PREFIX ?? "")) {
-  process.env.QUEUE_PREFIX = `test-${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
-}
+// Always a fresh prefix, even if one is inherited from the environment:
+// a shared prefix would let one file's cleanup remove another file's jobs.
+process.env.QUEUE_PREFIX = `test-${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
 
 afterAll(async () => {
   // Read at the end: the file may have set its own prefix.

@@ -3,7 +3,7 @@ import { logger } from "@/lib/logger";
 import { getStorageProvider } from "@/storage";
 import { recordAuditLog } from "@/services/audit-service";
 import type { ExportGenerateJob } from "@/jobs/queue";
-import { getClaimForTenant, customerClaimView } from "@/services/claim-service";
+import { customerClaimView } from "@/services/claim-service";
 
 const EXPORT_TTL_SECONDS = 24 * 60 * 60;
 
@@ -22,17 +22,29 @@ export async function handleExportGenerate(data: ExportGenerateJob): Promise<voi
   await prisma.privacyRequest.update({ where: { id: request.id }, data: { status: "IN_PROGRESS" } });
 
   try {
-    const memberships = await prisma.membership.findMany({ where: { userId: request.requestedById } });
+    const memberships = await prisma.membership.findMany({ where: { userId: request.requestedById, tenantId: data.tenantId } });
     // The person's record and claims in this tenant only, and each claim in
     // the same allow-listed form the person sees in the portal: no internal
-    // fields (reserve, priority, assignment), no deleted documents, no
-    // extracted text or storage keys, no staff names (customerClaimView).
-    const customer = await prisma.customer.findFirst({ where: { userId: request.requestedById, tenantId: data.tenantId, deletedAt: null } });
-    const claimIds = customer
-      ? await prisma.claim.findMany({ where: { customerId: customer.id, tenantId: data.tenantId, deletedAt: null }, select: { id: true }, orderBy: { createdAt: "asc" } })
+    // fields (reserve, priority, assignment), no extracted text or storage
+    // keys, no staff names (customerClaimView). Records deleted but still in
+    // their grace period are still held, so they are included and marked;
+    // deleted documents are not (they may have been someone else's, uploaded
+    // by mistake).
+    const customer = await prisma.customer.findFirst({ where: { userId: request.requestedById, tenantId: data.tenantId } });
+    const rows = customer
+      ? await prisma.claim.findMany({
+          where: { customerId: customer.id, tenantId: data.tenantId },
+          include: {
+            customer: true,
+            documents: { where: { deletedAt: null }, orderBy: { uploadedAt: "desc" } },
+            statusHistory: { orderBy: { createdAt: "desc" } },
+            messages: { orderBy: { createdAt: "asc" } },
+          },
+          orderBy: { createdAt: "asc" },
+        })
       : [];
-    const claims = [];
-    for (const { id } of claimIds) claims.push(customerClaimView(await getClaimForTenant(data.tenantId, id)));
+    // customerClaimView reads only the fields loaded above.
+    const claims = rows.map((row) => ({ ...customerClaimView(row as unknown as Parameters<typeof customerClaimView>[0]), deleted: row.deletedAt !== null }));
 
     const exportPayload = {
       exportedAt: new Date().toISOString(),

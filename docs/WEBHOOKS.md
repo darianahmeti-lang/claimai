@@ -98,7 +98,9 @@ export function verifyClaimAIWebhook(rawBody, signatureHeader, secret, tolerance
   again from there, with the same id and body.
 - A webhook that is disabled receives nothing: no new deliveries are
   created for it, and a delivery queued before it was disabled is not sent
-  but marked failed with the reason «Der Webhook ist deaktiviert».
+  but marked failed with the reason «Der Webhook ist deaktiviert» (the last
+  real answer of the receiver stays in the log). Sending a test event or
+  resending a delivery to a disabled webhook is refused (409).
 - Receivers should answer quickly and do their work asynchronously.
 
 ## Security

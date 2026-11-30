@@ -99,7 +99,10 @@ export interface LoginResult {
 /** A hash of nothing in particular: checked when there is no account, so the answer takes as long either way. */
 let dummyHash: Promise<string> | null = null;
 async function spendPasswordCheck(password: string): Promise<void> {
-  dummyHash ??= hashPassword(crypto.randomBytes(16).toString("hex"));
+  dummyHash ??= hashPassword(crypto.randomBytes(16).toString("hex")).catch((err) => {
+    dummyHash = null; // a failed hash is not kept: the next login tries again
+    throw err;
+  });
   await verifyPassword(await dummyHash, password);
 }
 

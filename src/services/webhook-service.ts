@@ -113,17 +113,26 @@ export async function listDeliveries(tenantId: string, webhookId: string, take =
   });
 }
 
+/** A disabled webhook receives nothing; sending to it by hand is refused rather than queued and dropped. */
+export class WebhookDisabledError extends Error {
+  constructor() {
+    super("Der Webhook ist deaktiviert.");
+  }
+}
+
 /** Sends a `webhook.test` event to this webhook only, whatever it subscribes to. */
 export async function sendTestDelivery(tenantId: string, webhookId: string) {
   const webhook = await webhookOfTenant(tenantId, webhookId);
   if (!webhook) return null;
+  if (!webhook.enabled) throw new WebhookDisabledError();
   return enqueue(webhook.id, WEBHOOK_TEST_EVENT, { message: "Test-Ereignis von ClaimAI. Es betrifft keinen Fall." });
 }
 
 /** Queues another attempt of a delivery, with the same id and body. */
 export async function redeliver(tenantId: string, webhookId: string, deliveryId: string) {
-  const delivery = await prisma.webhookDelivery.findFirst({ where: { id: deliveryId, webhookId, webhook: { tenantId } } });
+  const delivery = await prisma.webhookDelivery.findFirst({ where: { id: deliveryId, webhookId, webhook: { tenantId } }, include: { webhook: { select: { enabled: true } } } });
   if (!delivery) return null;
+  if (!delivery.webhook.enabled) throw new WebhookDisabledError();
   await prisma.webhookDelivery.update({ where: { id: delivery.id }, data: { status: "PENDING" } });
   await webhookDeliverQueue.add("deliver", { webhookDeliveryId: delivery.id }, DELIVERY_JOB_OPTIONS);
   return delivery;

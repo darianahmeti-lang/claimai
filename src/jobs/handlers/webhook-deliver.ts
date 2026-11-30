@@ -29,7 +29,8 @@ export async function handleWebhookDeliver(
     // log says why instead of showing it as pending forever. Not retried.
     await prisma.webhookDelivery.update({
       where: { id: delivery.id },
-      data: { status: "FAILED", lastAttemptAt: new Date(), responseStatus: null, lastError: "Der Webhook ist deaktiviert – nicht zugestellt." },
+      // responseStatus stays as it was: the log keeps the last real answer.
+      data: { status: "FAILED", lastError: "Der Webhook ist deaktiviert – nicht zugestellt." },
     });
     return;
   }

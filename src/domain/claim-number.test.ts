@@ -23,6 +23,11 @@ describe("claim numbers", () => {
   });
 
   it("are stable: the same sequence number always gives the same claim number", () => {
-    expect(permuteSequence(42)).toBe(permuteSequence(42));
+    expect(permuteSequence(42, 2026)).toBe(permuteSequence(42, 2026));
+  });
+
+  it("differ between years for the same position in the year", () => {
+    const same = Array.from({ length: 50 }, (_, i) => permuteSequence(i + 1, 2026) === permuteSequence(i + 1, 2027)).filter(Boolean);
+    expect(same.length).toBeLessThan(2);
   });
 });
