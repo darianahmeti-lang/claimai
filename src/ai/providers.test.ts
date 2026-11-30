@@ -111,40 +111,84 @@ describe("OpenAIProvider", () => {
 });
 
 describe("AnthropicProvider", () => {
-  it("forces a single tool call with the analysis schema and sends the image as a base64 block", () => {
-    const body = new AnthropicProvider("sk-ant-test", "claude-sonnet-5").buildBody(input);
-    expect(body.tool_choice).toEqual({ type: "tool", name: "submit_claim_analysis" });
-    expect(body.tools[0].input_schema).toBeTruthy();
+  const anthropicOk = (json: unknown, extra: Record<string, unknown> = {}) =>
+    respond(200, {
+      stop_reason: "end_turn",
+      content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(json) }],
+      ...extra,
+    });
+
+  it("asks for structured JSON output, no forced tool call, and sends the image as a base64 block", () => {
+    const body = new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5", undefined, undefined).buildBody(input);
+    // Claude Sonnet 5.5 and Opus 5.5 reject tool_choice "tool"/"any" with a 400.
+    expect(body).not.toHaveProperty("tool_choice");
+    expect(body).not.toHaveProperty("tools");
+    expect(body.output_config.format.type).toBe("json_schema");
+    expect(body.output_config).not.toHaveProperty("effort");
     const parts = body.messages[0].content as { type: string; source?: { media_type: string; data: string } }[];
     expect(parts.find((p) => p.type === "image")?.source).toEqual({ type: "base64", media_type: "image/jpeg", data: "QUJD" });
   });
 
-  it("reads the tool input and usage", async () => {
-    const fetch = vi.fn().mockResolvedValue(
-      respond(200, {
-        stop_reason: "tool_use",
-        content: [{ type: "tool_use", name: "submit_claim_analysis", input: answer }],
-        usage: { input_tokens: 900, output_tokens: 700 },
-      }),
-    );
+  it("writes nullable fields as anyOf and requires closed objects throughout", () => {
+    const schema = new AnthropicProvider("sk-ant-test", "claude-opus-5-5", undefined, undefined).buildBody(input).output_config.format.schema;
+    const text = JSON.stringify(schema);
+    expect(text).not.toMatch(/"type":\[/);
+    expect(text).not.toMatch(/"(minimum|maximum|minLength|maxLength)"/);
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!node || typeof node !== "object") return;
+      const obj = node as Record<string, unknown>;
+      if (obj.type === "object") expect(obj.additionalProperties).toBe(false);
+      Object.values(obj).forEach(walk);
+    };
+    walk(schema);
+    const evidence = (schema as { properties: { lineItems: { items: { properties: Record<string, unknown> } } } }).properties.lineItems.items.properties;
+    expect(evidence.documentId).toEqual({ anyOf: [{ type: "string" }, { type: "null" }] });
+  });
+
+  it("sends AI_EFFORT as the effort level when set", () => {
+    const body = new AnthropicProvider("sk-ant-test", "claude-opus-5-5", undefined, "low").buildBody(input);
+    expect(body.output_config.effort).toBe("low");
+  });
+
+  it("reads the JSON answer after the thinking block, and the usage", async () => {
+    const fetch = vi.fn().mockResolvedValue(anthropicOk(answer, { usage: { input_tokens: 900, output_tokens: 700 } }));
     vi.stubGlobal("fetch", fetch);
-    const result = await new AnthropicProvider("sk-ant-test", "claude-sonnet-5").analyze(input);
+    const result = await new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5").analyze(input);
+    expect(result.analysis.recommendation.action).toBe(answer.recommendation.action);
     expect(result.usage).toEqual({ inputTokens: 900, outputTokens: 700 });
     expect(fetch.mock.calls[0][1].headers["x-api-key"]).toBe("sk-ant-test");
+  });
+
+  it("retries when the answer is not JSON", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond(200, { stop_reason: "end_turn", content: [{ type: "text", text: "Hier ist die Analyse:" }] }))
+      .mockResolvedValueOnce(anthropicOk(answer));
+    vi.stubGlobal("fetch", fetch);
+    expect((await new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5").analyze(input)).attempts).toBe(2);
+  });
+
+  it("retries when the JSON breaks the schema", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(anthropicOk({ claimType: "x" })).mockResolvedValueOnce(anthropicOk(answer));
+    vi.stubGlobal("fetch", fetch);
+    expect((await new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5").analyze(input)).attempts).toBe(2);
   });
 
   it("retries an overloaded API (529)", async () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(respond(529, { type: "error" }, { "retry-after": "0" }))
-      .mockResolvedValueOnce(respond(200, { stop_reason: "tool_use", content: [{ type: "tool_use", name: "submit_claim_analysis", input: answer }] }));
+      .mockResolvedValueOnce(anthropicOk(answer));
     vi.stubGlobal("fetch", fetch);
-    expect((await new AnthropicProvider("sk-ant-test", "claude-sonnet-5").analyze(input)).attempts).toBe(2);
+    expect((await new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5").analyze(input)).attempts).toBe(2);
   });
 
-  it("fails clearly at the token limit", async () => {
+  it("fails clearly at the token limit and on a refusal", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respond(200, { stop_reason: "max_tokens", content: [] })));
-    await expect(new AnthropicProvider("sk-ant-test", "claude-sonnet-5").analyze(input)).rejects.toBeInstanceOf(AIOutputTruncatedError);
+    await expect(new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5").analyze(input)).rejects.toBeInstanceOf(AIOutputTruncatedError);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(respond(200, { stop_reason: "refusal", content: [] })));
+    await expect(new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5").analyze(input)).rejects.toBeInstanceOf(AIRefusalError);
   });
 });
 

@@ -20,7 +20,7 @@ claim.analyze (Worker) ─► Dokumentaufbereitung ─► Provider ─► Belegp
 | `src/ai/analysis/prompts.ts` | Systemprompt und Datenblöcke mit zufälliger Grenzmarke pro Lauf |
 | `src/ai/analysis/inputs.ts` | Text- und Bildbudget, Scans rendern, Fotos verkleinern, HEIC aussortieren |
 | `src/ai/openai-provider.ts` | OpenAI Chat Completions, Structured Outputs (`strict: true`), Bilder, `store: false` |
-| `src/ai/anthropic-provider.ts` | Anthropic Messages API, erzwungener Tool-Aufruf mit demselben Schema, Bilder |
+| `src/ai/anthropic-provider.ts` | Anthropic Messages API, Structured Outputs (`output_config.format`) mit demselben Schema, Bilder; ohne erzwungenen Tool-Aufruf, den Claude Sonnet 5.5 und Opus 5.5 ablehnen |
 | `src/ai/mock-provider.ts` | Regelbasierte Demo-Simulation ohne Modell (Tests, Demos, Benchmark-Basislinie) |
 | `src/ai/provider.ts` | Wiederholungen, Timeouts, Fehlerklassen, sichere Protokollierung |
 | `src/ai/analysis/verify.ts` | Prüft jedes Zitat gegen seine Quelle und ob es den Wert enthält |
@@ -35,15 +35,16 @@ claim.analyze (Worker) ─► Dokumentaufbereitung ─► Provider ─► Belegp
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `AI_PROVIDER` | `mock` | `openai` (primär), `anthropic` oder `mock` |
-| `AI_MODEL` | je Anbieter | ohne Angabe `gpt-4o-mini` bzw. `claude-sonnet-5`; das Modell sollte im Pilot anhand des Benchmarks gewählt werden |
+| `AI_MODEL` | je Anbieter | ohne Angabe `gpt-4o-mini` bzw. `claude-sonnet-5-5`; das Modell sollte im Pilot anhand des Benchmarks gewählt werden |
 | `AI_API_KEY` | – | nur über Secret-Store/Umgebung, nie im Repository |
 | `AI_MAX_INPUT_CHARS` | 20000 | Text je Dokument |
 | `AI_MAX_TOTAL_INPUT_CHARS` | 60000 | Text aller Dokumente eines Falls |
 | `AI_MAX_DOCUMENTS_PER_CLAIM` | 10 | Dokumente je Analyse |
 | `AI_MAX_IMAGES` | 8 | Fotos und gerenderte Scan-Seiten je Analyse |
 | `AI_PDF_RENDER_PAGES` | 3 | Seiten, die aus einem PDF ohne Textebene gerendert werden |
-| `AI_MAX_OUTPUT_TOKENS` | 8000 | Ausgabelimit; wird es erreicht, schlägt der Lauf klar fehl statt halbe Daten zu speichern |
-| `AI_TIMEOUT_MS` | 90000 | je Versuch |
+| `AI_MAX_OUTPUT_TOKENS` | 16000 | Ausgabelimit inkl. Denk-Tokens der aktuellen Claude-Modelle; wird es erreicht, schlägt der Lauf klar fehl statt halbe Daten zu speichern |
+| `AI_EFFORT` | – | nur Anthropic: `low`, `medium`, `high`, `xhigh` oder `max`; leer = Standard des Modells (Opus 5.5: `medium`, Sonnet 5.5: `high`) |
+| `AI_TIMEOUT_MS` | 180000 | je Versuch; das Modell denkt vor der Antwort |
 | `AI_MAX_RETRIES` | 2 | nur bei 408/409/425/429/5xx/529, Timeouts, Netzfehlern und einmal bei Schemaverletzung; mit Backoff, Jitter und `Retry-After` |
 
 Ist `AI_PROVIDER` gesetzt, aber kein Schlüssel vorhanden, läuft die

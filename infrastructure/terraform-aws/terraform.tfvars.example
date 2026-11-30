@@ -40,7 +40,7 @@ legal_contact_email   = "contact@your-domain.example"
 # The model must belong to the selected provider's family; the application
 # refuses to start on a mismatch (src/lib/config.ts).
 ai_provider = "anthropic"
-ai_model    = "claude-sonnet-5"
+ai_model    = "claude-sonnet-5-5"
 
 # --- Cloudflare Turnstile ----------------------------------------------------
 # Public half only. The secret half goes into Secrets Manager as

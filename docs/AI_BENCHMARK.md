@@ -11,7 +11,9 @@ durch die Leitplanken geführt. Keine Datenbank, keine echten Daten.
 npm run ai:benchmark                                            # Demo-Simulation (Basislinie)
 npm run ai:benchmark -- --provider faulty                       # absichtlich fehlerhaftes «Modell»
 AI_API_KEY=… npm run ai:benchmark -- --provider openai --model gpt-4o-mini
-AI_API_KEY=… npm run ai:benchmark -- --provider anthropic --model claude-sonnet-5 --repeat 3
+AI_API_KEY=… npm run ai:benchmark -- --provider anthropic --model claude-sonnet-5-5 --cases 5   # Probelauf
+AI_API_KEY=… npm run ai:benchmark -- --provider anthropic --model claude-sonnet-5-5 --repeat 3
+AI_EFFORT=high AI_API_KEY=… npm run ai:benchmark -- --provider anthropic --model claude-opus-5-5
 ```
 
 Ergebnisse: `benchmark-results/<provider>-<modell>-<zeit>/report.md` und
