@@ -490,7 +490,7 @@ export const MUTATIONS: Mutation[] = [
     file: "src/domain/claim-number.ts",
     find: `const value = seq < SPACE ? permuteSequence(seq) : seq;`,
     replace: `const value = seq;`,
-    tests: ["src/domain/claim-number.test.ts"],
+    tests: ["src/domain/claim-number.test.ts", "src/services/claim-service.integration.test.ts"],
   },
   {
     id: "P7-https-app-url",

@@ -45,6 +45,17 @@ describe("ClaimService (integration)", () => {
     expect(claim.status).toBe("RECEIVED");
   });
 
+  it("numbers one tenant's claims without revealing how many other tenants received in between", async () => {
+    // Claims of two tenants alternate; tenant A's numbers must not run on in small steps.
+    const numbersA: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      numbersA.push(Number((await createClaim(tenantA, baseInput, { source: "API" })).claim.claimNumber.slice(-6)));
+      await createClaim(tenantB, { ...baseInput, email: "other@example.invalid" }, { source: "API" });
+    }
+    const steps = numbersA.slice(1).map((n, i) => Math.abs(n - numbersA[i]));
+    expect(steps.filter((d) => d <= 2).length).toBeLessThan(2);
+  });
+
   it("is idempotent on idempotencyKey — a retried submission never creates a duplicate", async () => {
     const idempotencyKey = crypto.randomUUID();
     const first = await createClaim(tenantA, { ...baseInput, idempotencyKey }, { source: "API" });
