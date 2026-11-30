@@ -3,7 +3,7 @@
  *
  *   npm run ai:benchmark                                   # mock provider, 60 cases
  *   AI_API_KEY=… npm run ai:benchmark -- --provider openai --model gpt-4o-mini
- *   npm run ai:benchmark -- --provider anthropic --model claude-sonnet-5 --cases 20 --repeat 3
+ *   npm run ai:benchmark -- --provider anthropic --model claude-sonnet-5-5 --cases 20 --repeat 3
  *   npm run ai:benchmark -- --provider faulty     # deliberately wrong answers: what the safeguards catch
  *
  * Every case runs through the production code path: documents are built as
@@ -41,7 +41,7 @@ function makeProvider(): AIProvider {
   if (name === "faulty") return new FaultyModelSimulator();
   if (!key) throw new Error(`AI_API_KEY is required for --provider ${name}`);
   if (name === "openai") return new OpenAIProvider(key, arg("model", "gpt-4o-mini"));
-  if (name === "anthropic") return new AnthropicProvider(key, arg("model", "claude-sonnet-5"));
+  if (name === "anthropic") return new AnthropicProvider(key, arg("model", "claude-sonnet-5-5"));
   throw new Error(`Unknown provider ${name}`);
 }
 

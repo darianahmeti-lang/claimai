@@ -166,7 +166,7 @@ variable "ai_provider" {
 variable "ai_model" {
   description = "Model id passed to the AI provider. Must belong to ai_provider's own family — the application refuses to start on a mismatch (src/lib/config.ts)."
   type        = string
-  default     = "claude-sonnet-5"
+  default     = "claude-sonnet-5-5"
 }
 
 variable "turnstile_site_key" {

@@ -102,9 +102,14 @@ const baseSchema = z.object({
   AI_MAX_IMAGES: z.coerce.number().int().min(0).max(20).default(8),
   // Pages rendered from a PDF that has (almost) no text layer.
   AI_PDF_RENDER_PAGES: z.coerce.number().int().min(0).max(10).default(3),
-  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1000).max(32000).default(8000),
-  // Per attempt. A claim with several documents and images takes a while.
-  AI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(600000).default(90000),
+  // Includes the model's thinking tokens on current Anthropic models.
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(1000).max(32000).default(16000),
+  // Anthropic only: effort level (output_config.effort). Unset = the model's
+  // default (Claude Opus 5.5: medium, Claude Sonnet 5.5: high).
+  AI_EFFORT: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["low", "medium", "high", "xhigh", "max"]).optional()),
+  // Per attempt. A claim with several documents and images takes a while,
+  // longer with the model thinking first.
+  AI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(600000).default(180000),
   // Retries after the first attempt, for rate limits, provider errors and timeouts only.
   AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   AI_DATA_RETENTION_MODE: z.enum(["no_training", "provider_default"]).default("no_training"),
@@ -153,7 +158,7 @@ const baseSchema = z.object({
 const DEFAULT_AI_MODEL = {
   mock: "mock-heuristic-v2",
   openai: "gpt-4o-mini",
-  anthropic: "claude-sonnet-5",
+  anthropic: "claude-sonnet-5-5",
 } as const satisfies Record<z.infer<typeof baseSchema>["AI_PROVIDER"], string>;
 
 const envSchema = baseSchema.transform((e) => ({

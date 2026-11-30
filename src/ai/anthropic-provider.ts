@@ -15,20 +15,45 @@ import {
 } from "@/ai/provider";
 
 const ENDPOINT = "https://api.anthropic.com/v1/messages";
-const TOOL_NAME = "submit_claim_analysis";
+
+export type AnthropicEffort = "low" | "medium" | "high" | "xhigh" | "max";
 
 interface MessagesResponse {
   stop_reason?: string;
-  content?: { type: string; name?: string; input?: unknown; text?: string }[];
+  content?: { type: string; text?: string }[];
   usage?: { input_tokens?: number; output_tokens?: number };
 }
 
 /**
- * Anthropic Messages API. The answer is requested as a single forced call
- * of a tool whose input schema is MODEL_ANALYSIS_JSON_SCHEMA, so it arrives
- * as a JSON object rather than as prose; zod validates it like any other
- * provider's answer. Images go along as base64 image blocks, each after a
- * text label naming its document.
+ * The shared schema writes "nullable" as a type union (`["string", "null"]`),
+ * which OpenAI's strict mode wants. Anthropic's structured outputs document
+ * `anyOf` for this, so the union is rewritten to the equivalent `anyOf` here;
+ * everything else is passed through unchanged.
+ */
+export function toAnthropicSchema(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(toAnthropicSchema);
+  if (node === null || typeof node !== "object") return node;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) out[key] = toAnthropicSchema(value);
+  if (Array.isArray(out.type)) {
+    const { type, ...rest } = out;
+    return { ...rest, anyOf: (type as string[]).map((t) => ({ type: t })) };
+  }
+  return out;
+}
+
+const ANTHROPIC_ANALYSIS_SCHEMA = toAnthropicSchema(MODEL_ANALYSIS_JSON_SCHEMA);
+
+/**
+ * Anthropic Messages API with structured outputs: the answer is constrained
+ * to the analysis JSON schema (`output_config.format`) and arrives as a JSON
+ * text block, which zod validates like any other provider's answer. This
+ * works on the current models (Claude Sonnet 5.5, Opus 5.5), which reject a
+ * forced tool call, as well as on Claude Sonnet 5. Images go along as base64
+ * image blocks, each after a text label naming its document.
+ *
+ * Thinking is left at the model's default; its tokens count towards
+ * AI_MAX_OUTPUT_TOKENS. AI_EFFORT, when set, is sent as the effort level.
  */
 export class AnthropicProvider implements AIProvider {
   readonly name = "anthropic";
@@ -39,6 +64,7 @@ export class AnthropicProvider implements AIProvider {
     private apiKey: string,
     model?: string,
     private endpoint = ENDPOINT,
+    private effort: AnthropicEffort | undefined = config.AI_EFFORT,
   ) {
     this.model = model ?? config.AI_MODEL;
   }
@@ -51,19 +77,15 @@ export class AnthropicProvider implements AIProvider {
       content.push({ type: "text", text: img.label });
       content.push({ type: "image", source: { type: "base64", media_type: img.mimeType, data: img.base64 } });
     }
-    content.push({ type: "text", text: `Submit the analysis by calling the ${TOOL_NAME} tool.` });
+    content.push({ type: "text", text: "Answer with the complete analysis as one JSON object that follows the response schema." });
     return {
       model: this.model,
       max_tokens: config.AI_MAX_OUTPUT_TOKENS,
       system: req.system,
-      tools: [
-        {
-          name: TOOL_NAME,
-          description: "Submit the structured claim analysis. Call exactly once with the complete analysis.",
-          input_schema: MODEL_ANALYSIS_JSON_SCHEMA,
-        },
-      ],
-      tool_choice: { type: "tool", name: TOOL_NAME },
+      output_config: {
+        format: { type: "json_schema", schema: ANTHROPIC_ANALYSIS_SCHEMA },
+        ...(this.effort ? { effort: this.effort } : {}),
+      },
       messages: [{ role: "user", content }],
     };
   }
@@ -83,12 +105,20 @@ export class AnthropicProvider implements AIProvider {
         })) as MessagesResponse;
         if (data.stop_reason === "max_tokens") throw new AIOutputTruncatedError();
         if (data.stop_reason === "refusal") throw new AIRefusalError();
-        const call = data.content?.find((c) => c.type === "tool_use" && c.name === TOOL_NAME);
-        if (!call || typeof call.input !== "object" || call.input === null) {
-          throw new AIOutputValidationError("Response did not contain the analysis tool call.");
+        // Thinking blocks come first; the answer is the text block(s).
+        const text = (data.content ?? [])
+          .filter((c) => c.type === "text" && typeof c.text === "string")
+          .map((c) => c.text)
+          .join("");
+        if (!text.trim()) throw new AIOutputValidationError("Response did not contain the analysis.");
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          throw new AIOutputValidationError("Response was not valid JSON.");
         }
         return {
-          analysis: validateModelOutput(call.input),
+          analysis: validateModelOutput(parsed),
           usage: { inputTokens: data.usage?.input_tokens ?? null, outputTokens: data.usage?.output_tokens ?? null },
         };
       },
