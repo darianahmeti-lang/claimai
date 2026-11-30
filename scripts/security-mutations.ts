@@ -456,8 +456,8 @@ export const MUTATIONS: Mutation[] = [
     id: "W5-redeliver-tenant",
     protects: "Another tenant cannot resend a tenant's webhook delivery",
     file: "src/services/webhook-service.ts",
-    find: `const delivery = await prisma.webhookDelivery.findFirst({ where: { id: deliveryId, webhookId, webhook: { tenantId } } });`,
-    replace: `const delivery = await prisma.webhookDelivery.findFirst({ where: { id: deliveryId, webhookId } });`,
+    find: `findFirst({ where: { id: deliveryId, webhookId, webhook: { tenantId } }, include:`,
+    replace: `findFirst({ where: { id: deliveryId, webhookId }, include:`,
     tests: ["src/services/webhook.integration.test.ts", "src/services/tenant-admin-services.integration.test.ts"],
   },
   {
