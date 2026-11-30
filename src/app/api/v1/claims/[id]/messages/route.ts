@@ -3,7 +3,7 @@ import { toApiResponse } from "@/lib/api-error";
 import { parseJsonBody } from "@/lib/api-handler";
 import { requireTenantContext, requireRole } from "@/server/tenant-context";
 import { assertClaimAccessible, UPLOAD_ROLES } from "@/server/claim-authz";
-import { getClaimForTenant } from "@/services/claim-service";
+import { getClaimForTenant, customerClaimView } from "@/services/claim-service";
 import { createMessageSchema, createMessage } from "@/services/message-service";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +13,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const claim = await getClaimForTenant(ctx.tenant.id, id);
     assertClaimAccessible(ctx, claim);
 
-    const messages = ctx.membership.role === "CUSTOMER" ? claim.messages.filter((m) => m.visibility === "CUSTOMER") : claim.messages;
+    // A policyholder gets the same allow-listed messages as in the claim view: no staff names or ids.
+    const messages = ctx.membership.role === "CUSTOMER" ? customerClaimView(claim).messages : claim.messages;
     return NextResponse.json({ messages });
   } catch (err) {
     return toApiResponse(err);

@@ -571,7 +571,8 @@ export async function getClaimForTenant(tenantId: string, claimId: string) {
 }
 
 export async function assignClaim(tenantId: string, claimId: string, assigneeUserId: string | null, actorUserId: string) {
-  const claim = await prisma.claim.findFirst({ where: { id: claimId, tenantId } });
+  // A deleted claim is out of every view and is not worked on any more.
+  const claim = await prisma.claim.findFirst({ where: { id: claimId, tenantId, deletedAt: null } });
   if (!claim) throw new ForbiddenError("Claim not found in this tenant.");
 
   if (assigneeUserId) {
@@ -587,7 +588,7 @@ export async function assignClaim(tenantId: string, claimId: string, assigneeUse
     }
   }
 
-  const updated = await prisma.claim.update({ where: { id: claim.id }, data: { assignedUserId: assigneeUserId } });
+  const updated = await prisma.claim.update({ where: { id: claim.id, tenantId }, data: { assignedUserId: assigneeUserId } });
   await recordAuditLog({
     tenantId,
     actorUserId,

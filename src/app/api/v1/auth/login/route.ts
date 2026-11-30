@@ -35,11 +35,10 @@ export async function POST(req: NextRequest) {
 
     const result = await verifyCredentials(input.email, input.password, ip);
 
-    if (result.status === "INVALID_CREDENTIALS") {
+    // A locked account is answered like wrong credentials: a different
+    // answer would tell anyone trying five passwords that the address exists.
+    if (result.status === "INVALID_CREDENTIALS" || result.status === "LOCKED") {
       return NextResponse.json({ error: { code: "INVALID_CREDENTIALS", message: "E-Mail oder Passwort ist falsch." } }, { status: 401 });
-    }
-    if (result.status === "LOCKED") {
-      return NextResponse.json({ error: { code: "ACCOUNT_LOCKED", message: "Konto vorübergehend gesperrt. Bitte später erneut versuchen." } }, { status: 423 });
     }
     if (result.status === "EMAIL_NOT_VERIFIED") {
       return NextResponse.json(

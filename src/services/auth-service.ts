@@ -96,15 +96,29 @@ export interface LoginResult {
   userId?: string;
 }
 
-/** Verifies credentials and enforces progressive lockout (spec §6, §24). */
+/** A hash of nothing in particular: checked when there is no account, so the answer takes as long either way. */
+let dummyHash: Promise<string> | null = null;
+async function spendPasswordCheck(password: string): Promise<void> {
+  dummyHash ??= hashPassword(crypto.randomBytes(16).toString("hex"));
+  await verifyPassword(await dummyHash, password);
+}
+
+/**
+ * Verifies credentials and enforces progressive lockout (spec §6, §24).
+ * LOCKED is for the audit trail and the caller's logic only: the login route
+ * answers it exactly like wrong credentials, and an unknown address costs the
+ * same password check, so neither reveals whether an account exists (§176).
+ */
 export async function verifyCredentials(email: string, password: string, ip: string | null): Promise<LoginResult> {
   const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   if (!user || user.deletedAt) {
+    await spendPasswordCheck(password);
     await recordAuditLog({ action: "FAILED_LOGIN", metadata: { email: maskEmail(email) }, ip, result: "FAILURE" });
     return { status: "INVALID_CREDENTIALS" };
   }
 
   if (user.lockedUntil && user.lockedUntil > new Date()) {
+    await spendPasswordCheck(password);
     await recordAuditLog({ actorUserId: user.id, action: "FAILED_LOGIN", ip, result: "FAILURE", metadata: { reason: "locked" } });
     return { status: "LOCKED" };
   }
