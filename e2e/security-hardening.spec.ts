@@ -154,6 +154,37 @@ test("S4: second-factor codes are limited per account, whatever the client claim
   expect(statuses[10]).toBe(429);
 });
 
+test("a policyholder's message list carries no staff names or ids", async ({ baseURL }) => {
+  await prisma.user.update({ where: { id: a.admin.id }, data: { firstName: "Hanna", lastName: `Handler${suffix}` } });
+  await prisma.message.create({ data: { tenantId: a.tenant.id, claimId: a.claim.id, authorType: "AGENT", authorUserId: a.admin.id, visibility: "CUSTOMER", body: "Wir prüfen Ihre Meldung." } });
+  const api = await clientForUser(baseURL, prisma, a.portal.id);
+  const res = await api.get(`/api/v1/claims/${a.claim.id}/messages`);
+  expect(res.ok()).toBeTruthy();
+  const body = await res.text();
+  expect(body).toContain("Wir prüfen Ihre Meldung.");
+  for (const hidden of [`Handler${suffix}`, a.admin.id, "authorUser", "Interne Notiz"]) expect(body).not.toContain(hidden);
+});
+
+test("a locked account answers like wrong credentials, so login reveals no account", async ({ baseURL }) => {
+  const user = await prisma.user.create({
+    data: { email: `e2e-hard-lock-${suffix}@example.invalid`, passwordHash: await hash("correct-horse-battery-staple-7"), emailVerifiedAt: new Date() },
+  });
+  const ctx = await request.newContext({ baseURL });
+  await ctx.get("/login");
+  const csrf = (await ctx.storageState()).cookies.find((c) => c.name === "claimai_csrf")!.value;
+  const attempt = async (email: string) => {
+    const res = await ctx.post("/api/v1/auth/login", { headers: { "x-csrf-token": csrf }, data: { email, password: "wrong-password-123" } });
+    return { status: res.status(), code: (await res.json()).error?.code };
+  };
+  const unknown = await attempt(`e2e-hard-nobody-${suffix}@example.invalid`);
+  const answers = [];
+  for (let i = 0; i < 5; i++) answers.push(await attempt(user.email));
+  // The fifth attempt locks the account; its answer must not differ.
+  expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).lockedUntil).not.toBeNull();
+  expect(answers.every((x) => x.status === unknown.status && x.code === unknown.code)).toBe(true);
+  expect(unknown).toEqual({ status: 401, code: "INVALID_CREDENTIALS" });
+});
+
 test("S8: the last admin cannot be demoted", async ({ baseURL }) => {
   const api = await clientForUser(baseURL, prisma, a.admin.id);
   const res = await api.patch(`/api/v1/tenant/users/${a.admin.id}/role`, { data: { role: "MANAGER" } });

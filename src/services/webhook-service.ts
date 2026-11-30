@@ -16,10 +16,17 @@ export { WEBHOOK_EVENTS, type WebhookEvent };
  */
 const DELIVERY_JOB_OPTIONS = { attempts: 8, backoff: { type: "exponential" as const, delay: 30_000 } };
 
+/** What may leave the server about a webhook: never its signing secret. */
+const PUBLIC_WEBHOOK_FIELDS = { id: true, url: true, events: true, enabled: true, createdAt: true } as const;
+
+/**
+ * The signing secret is returned once, here, separately from the webhook
+ * (shown to the admin like an API key); every other read leaves it out.
+ */
 export async function createWebhook(tenantId: string, actorUserId: string, url: string, events: WebhookEvent[]) {
   await assertWebhookUrlAllowed(url);
   const secret = crypto.randomBytes(32).toString("base64url");
-  const webhook = await prisma.webhook.create({ data: { tenantId, url, secret, events } });
+  const webhook = await prisma.webhook.create({ data: { tenantId, url, secret, events }, select: PUBLIC_WEBHOOK_FIELDS });
   await recordAuditLog({ tenantId, actorUserId, action: "WEBHOOK_CREATED", targetType: "Webhook", targetId: webhook.id, metadata: { url, events } });
   return { webhook, secret };
 }
@@ -78,11 +85,7 @@ export async function emitClaimEvent(tenantId: string, event: WebhookEvent, clai
 }
 
 export async function listWebhooks(tenantId: string) {
-  return prisma.webhook.findMany({
-    where: { tenantId },
-    select: { id: true, url: true, events: true, enabled: true, createdAt: true },
-    orderBy: { createdAt: "asc" },
-  });
+  return prisma.webhook.findMany({ where: { tenantId }, select: PUBLIC_WEBHOOK_FIELDS, orderBy: { createdAt: "asc" } });
 }
 
 async function webhookOfTenant(tenantId: string, webhookId: string) {
@@ -110,17 +113,26 @@ export async function listDeliveries(tenantId: string, webhookId: string, take =
   });
 }
 
+/** A disabled webhook receives nothing; sending to it by hand is refused rather than queued and dropped. */
+export class WebhookDisabledError extends Error {
+  constructor() {
+    super("Der Webhook ist deaktiviert.");
+  }
+}
+
 /** Sends a `webhook.test` event to this webhook only, whatever it subscribes to. */
 export async function sendTestDelivery(tenantId: string, webhookId: string) {
   const webhook = await webhookOfTenant(tenantId, webhookId);
   if (!webhook) return null;
+  if (!webhook.enabled) throw new WebhookDisabledError();
   return enqueue(webhook.id, WEBHOOK_TEST_EVENT, { message: "Test-Ereignis von ClaimAI. Es betrifft keinen Fall." });
 }
 
 /** Queues another attempt of a delivery, with the same id and body. */
 export async function redeliver(tenantId: string, webhookId: string, deliveryId: string) {
-  const delivery = await prisma.webhookDelivery.findFirst({ where: { id: deliveryId, webhookId, webhook: { tenantId } } });
+  const delivery = await prisma.webhookDelivery.findFirst({ where: { id: deliveryId, webhookId, webhook: { tenantId } }, include: { webhook: { select: { enabled: true } } } });
   if (!delivery) return null;
+  if (!delivery.webhook.enabled) throw new WebhookDisabledError();
   await prisma.webhookDelivery.update({ where: { id: delivery.id }, data: { status: "PENDING" } });
   await webhookDeliverQueue.add("deliver", { webhookDeliveryId: delivery.id }, DELIVERY_JOB_OPTIONS);
   return delivery;
