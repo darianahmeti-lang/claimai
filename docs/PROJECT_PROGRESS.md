@@ -16,7 +16,7 @@ ausgeführte Prüfungen werden eingetragen.
 | 6 | Datenschutz/Compliance-Dokumentation | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), CI 6/6 grün auf `884eb12` |
 | 7 | Produktionsvorbereitung | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), kein Deployment |
 | 8 | Verkaufsunterlagen, Demo | `claude/phase8-sales`, PR #25 | gemergt (`599910c`), CI 6/6 grün auf `230d187` |
-| 9 | Gesamtprüfung, Abschlussbericht | `claude/phase9-final`, PR offen | Prüfungen abgeschlossen; Merge nach grüner CI |
+| 9 | Gesamtprüfung, Abschlussbericht | `claude/phase9-final`, PR #26 | Prüfungen abgeschlossen; Merge nach grüner CI |
 
 ## Fortsetzung
 
