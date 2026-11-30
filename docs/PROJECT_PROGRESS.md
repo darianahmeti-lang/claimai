@@ -15,12 +15,26 @@ ausgeführte Prüfungen werden eingetragen.
 | 5 | Testabdeckung, Mutationstests, Testmatrix | `claude/phase5-tests`, PR #23 | gemergt (`9d1fb6a`), CI 6/6 grün, Mutationstests in CI 31/31 |
 | 6 | Datenschutz/Compliance-Dokumentation | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), CI 6/6 grün auf `884eb12` |
 | 7 | Produktionsvorbereitung | `claude/phase6-7-privacy-ops`, PR #24 | gemergt (`0453f03`), kein Deployment |
-| 8 | Verkaufsunterlagen, Demo | `claude/phase8-sales` | in Arbeit |
-| 9 | Gesamtprüfung, Abschlussbericht | – | offen |
+| 8 | Verkaufsunterlagen, Demo | `claude/phase8-sales`, PR #25 | gemergt (`599910c`), CI 6/6 grün auf `230d187` |
+| 9 | Gesamtprüfung, Abschlussbericht | `claude/phase9-final`, PR offen | Prüfungen abgeschlossen; Merge nach grüner CI |
 
 ## Fortsetzung
 
-Aktueller Arbeitsbranch: `claude/phase8-sales` (von `main` nach Phase 6/7, `0453f03`).
+Aktueller Arbeitsbranch: `claude/phase9-final` (von `main` nach Phase 8, `599910c`).
+Abschlussbericht: `docs/FINAL_ASSESSMENT.md`.
+
+Phase 9 – Stand: Webhook-Integrationstest mit eigenem Warteschlangen-Präfix je Testdatei
+(`src/test/setup-queues.ts`, `QUEUE_PREFIX=test-<pid>-<zufall>`); Bereinigung nur der eigenen
+Schlüssel (`removeQueueKeys`, verweigert Nicht-Test-Präfixe). Neue Tests: deaktivierte
+Webhooks (nicht zugestellt, als fehlgeschlagen mit Grund; Test/erneut senden → 409),
+Retries (gleiche Zustell-ID und Nutzlast), Zugriffe anderer Mandanten, Secret nie in
+Webhook-Objekt, Liste, Audit oder Zustellung. Abschlussreview aller Routen: F1 Export-Allow-List
+und Mandant, F2 Mitarbeiterdaten in Nachrichten, F3 Konto-Erkennung beim Login, F4 globaler
+Schadennummern-Zähler – behoben; Zuweisung gelöschter Fälle abgelehnt. `/code-review` 9 Befunde
+(8 behoben, 1 begründet belassen), `/security-review` ohne Befund ≥ 8. Lokal: Unit+Integration
+586/586 (61 Dateien), Mutationen 61/61, E2E 120/120 (frischer Server), Produktions-Build-E2E 52/52,
+12 Migrationen ohne Abweichung, `npm audit` 0, Typecheck ok, Lint 0 Fehler. Keine
+`test-*`-Schlüssel in Redis zurückgeblieben. Offen: PR-CI, Merge. Danach keine weitere Phase.
 
 Phase 8 – Stand: Demo-Szenario `npm run demo:scenario` (eigener Mandant, 5 synthetische
 Fälle durch die echte Verarbeitung mit Mock-KI, menschliche Schritte: übernehmen,
@@ -30,7 +44,7 @@ Service (`ai-decision-service.ts`, Route unverändert im Verhalten); `docs/sales
 `QUEUE_PREFIX` für getrennte Warteschlangen. `/code-review` 8 Befunde behoben, `/security-review`
 ohne Befund ≥ 8 (ein Kandidat gehärtet, `DEMO2`). Lokal: Unit+Integration 566/566 (59 Dateien),
 Mutationen 54/54, E2E 118/118, Produktions-Build-E2E 45/45, Typecheck ok, Lint 0 Fehler.
-Offen: PR, CI, Merge.
+PR #25, CI 6/6 grün auf `230d187`, gemergt (`599910c`).
 
 Phase 6/7 – Stand: Löschkonzept technisch vervollständigt (S16), Maskierung (S17),
 Produktions-Gate erweitert (S18); `docs/privacy/DATENSCHUTZ.md` (umgesetzt vs. extern),

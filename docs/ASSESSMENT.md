@@ -9,7 +9,7 @@ Tests dazu folgen in eigenen Pull Requests (Status jeweils unten).
 | Bereich | Umsetzung | Einschätzung |
 |---|---|---|
 | Frontend/Backend | Next.js 16 App Router, React 19, Route Handlers als dünne Schicht über `src/services` | klar geschichtet (`docs/ARCHITECTURE.md`) |
-| Datenbank | PostgreSQL 16, Prisma 6, 40+ additive Migrationen | Mandanten-ID auf allen Fachtabellen, Indizes vorhanden |
+| Datenbank | PostgreSQL 16, Prisma 6, 10 additive Migrationen (Korrektur Phase 9: ursprünglich «40+» notiert; heute 12) | Mandanten-ID auf allen Fachtabellen, Indizes vorhanden |
 | Hintergrundjobs | BullMQ/Redis, eigener Worker-Prozess: Scan, Extraktion, KI, E-Mail, Webhooks, Export, Aufbewahrung | sauber getrennt, Wiederholungen eingebaut |
 | Auth | Sitzungen in der DB (Token-Hash), Argon2id, TOTP-MFA mit Pflicht für Admins, OIDC-SSO je Mandant, Einladungen statt Selbstregistrierung | solide Basis |
 | Rollen | `TENANT_ADMIN`, `MANAGER`, `CLAIMS_AGENT`, `AUDITOR`, `VIEWER`, `CUSTOMER`; Super-Admin global | Prüfung je Route mit `requireRole` – fehleranfällig, siehe Befunde |
