@@ -114,6 +114,7 @@ Aussage über das ganze Fallset. Echte API, synthetische Daten.
 | 2 | Schema korrigiert | 0 | 41.7 % | 1 / 4 | 29'429 / 21'650 |
 | 3 | + Formularzitate korrigiert | 0 | 0 % | 1 / 4 | 29'443 / 20'725 |
 | 4 | + Generator korrigiert | 0 | 0 % | 2 / 3 | 29'416 / 20'886 |
+| 5 | + Werte in Quellsprache (Prompt v2.1), Kaufquittungen korrigiert | 0 | 0 % | 3 / 2 | 31'448 / 17'833 |
 
 Lauf 4 im Detail: Extraktion 92 % vollständig (23/25), 100 % präzise,
 0 falsche oder erfundene Werte; Dokumenttyp, fehlende Angaben,
@@ -139,6 +140,26 @@ Ursachen der drei zu strengen Empfehlungen in Lauf 4:
   Formular und Kostenvoranschlag fordert das Modell eine Erklärung,
   Fotos und eine polizeiliche Meldung nach, statt nur auf Augenmerk zu
   setzen.
+
+Lauf 5 (Prompt `claim-analysis-v2.1`, Generator mit Kaufquittungen ohne
+Schadenort/Police, Rechnungsnummer im Jahr des Dokuments, Betrieb in der
+Sprachregion des Schadens): 0 Fehlalarme (vorher 1 von 2), Schadenursache
+in allen Fällen in der Sprache der Quelle und belegt, Extraktion 91.7 %
+(22/24), 100 % präzise; Latenz p50 22.0 s, p95 28.3 s.
+
+Verbleibende Abweichungen in Lauf 5 — beide betreffen die Auslegung der
+Erwartung, nicht die Daten; die Erwartungen wurden nicht angepasst:
+
+- **CH-003 (Diebstahl, Betrag nur aus dem Dokument):** Das Modell setzt den
+  Kaufpreis der Quittung nicht als geltend gemachten Betrag ein (Kaufpreis
+  ist nicht gleich Forderung), worauf die Regel MISSING_AMOUNT greift und
+  eine Rückfrage empfiehlt. Die Variante erwartet den Rechnungstotal als
+  Betrag. Fachlich zu klären, welche Erwartung gilt.
+- **CH-004 (Betragsabweichung):** Das Modell fordert Erklärung, Fotos und
+  Polizeimeldung nach, statt nur auf Augenmerk zu setzen. Vertretbar; die
+  Abgrenzung der beiden Empfehlungen ist im Prompt nicht scharf.
+- **CH-002 (fehlende Angabe Kanton):** «Polizei Zürich» nennt Stadt oder
+  Kanton; das Modell lässt den Kanton leer, die Erwartung sagt ZH.
 
 ## Offen
 
