@@ -42,6 +42,7 @@ export interface InvoiceData {
   /** Line prices include VAT (common on receipts); then lines add up to the gross total. */
   pricesIncludeVat?: boolean;
   netRappen?: number | null;
+  /** VAT lines as printed; [] = the invoice shows no VAT; undefined = not known (e.g. not read). */
   vat?: InvoiceVatLine[];
   /** Rounding line as printed (e.g. -0.02 for rounding to 5 Rappen). */
   roundingRappen?: number | null;
