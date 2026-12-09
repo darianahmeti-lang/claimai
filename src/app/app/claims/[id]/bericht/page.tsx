@@ -68,6 +68,9 @@ export default async function ClaimReportPage({ params }: { params: Promise<{ id
   const filenames = new Map(claim.documents.map((d) => [d.id, d.originalFilename]));
   const audit = analysis?.invoiceAudit;
   const findings = analysis?.findings ?? [];
+  const reviewOf = new Map((run?.findingReviews ?? []).map((r) => [r.findingIndex, r]));
+  const nameOf = (u: { firstName: string | null; lastName: string | null; email: string } | null) =>
+    u ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.email : null;
   const now = new Date();
 
   return (
@@ -182,6 +185,12 @@ export default async function ClaimReportPage({ params }: { params: Promise<{ id
           )}
 
           <H2>Befunde</H2>
+          {findings.length > 0 && (
+            <p className="mt-1 text-xs text-slate-500">
+              {[...reviewOf.values()].filter((r) => r.decision === "CONFIRMED").length} bestätigt,{" "}
+              {[...reviewOf.values()].filter((r) => r.decision === "DISMISSED").length} verworfen, {findings.length - reviewOf.size} offen
+            </p>
+          )}
           {findings.length === 0 ? (
             <p className="mt-2 text-slate-600">Keine.</p>
           ) : (
@@ -192,7 +201,14 @@ export default async function ClaimReportPage({ params }: { params: Promise<{ id
                     {SEVERITY[f.severity]} · {f.source === "RULES" ? "Regelprüfung" : "KI-Hinweis"}
                     {f.code ? ` · ${f.code}` : ""}
                   </span>
-                  <p>{f.description}</p>
+                  <p className={reviewOf.get(i)?.decision === "DISMISSED" ? "text-slate-500 line-through" : undefined}>{f.description}</p>
+                  {reviewOf.has(i) && (
+                    <p className="text-xs font-medium text-slate-700">
+                      {reviewOf.get(i)!.decision === "CONFIRMED" ? "Von der Sachbearbeitung bestätigt" : "Von der Sachbearbeitung verworfen"}
+                      {nameOf(reviewOf.get(i)!.reviewer) ? ` (${nameOf(reviewOf.get(i)!.reviewer)})` : ""}
+                      {reviewOf.get(i)!.reason ? `: «${reviewOf.get(i)!.reason}»` : ""}
+                    </p>
+                  )}
                   {f.evidence.length > 0 && (
                     <ul className="mt-0.5 text-xs text-slate-600">
                       {f.evidence.map((e, j) => (

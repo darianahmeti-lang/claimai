@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Copy, FileText, Image as ImageIcon, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { InvoiceAuditSection } from "@/components/claims/invoice-audit-section";
+import { FindingReviewControl, type FindingReviewView, type ReviewFinding } from "@/components/claims/finding-review";
 import type {
   ClaimAnalysis,
   ExtractionField,
@@ -118,10 +119,14 @@ export function AiAnalysisPanel({
   analysis,
   documents,
   usage,
+  reviews = [],
+  onReview,
 }: {
   analysis: ClaimAnalysis;
   documents: { id: string; originalFilename: string }[];
   usage: { inputTokens: number | null; outputTokens: number | null; attempts: number; latencyMs: number } | null;
+  reviews?: FindingReviewView[];
+  onReview?: ReviewFinding;
 }) {
   const filenames = new Map(documents.map((d) => [d.id, d.originalFilename]));
   for (const d of analysis.documents) if (d.filename) filenames.set(d.documentId, d.filename);
@@ -144,7 +149,11 @@ export function AiAnalysisPanel({
       verification: analysis.extraction.claimedAmount.verification,
     },
   ];
-  const findings = [...analysis.findings].sort((a, b) => ["HIGH", "MEDIUM", "LOW"].indexOf(a.severity) - ["HIGH", "MEDIUM", "LOW"].indexOf(b.severity));
+  // Sorted by severity; each keeps its position in the stored output, which is how a review addresses it.
+  const findings = analysis.findings
+    .map((f, index) => ({ ...f, index }))
+    .sort((a, b) => ["HIGH", "MEDIUM", "LOW"].indexOf(a.severity) - ["HIGH", "MEDIUM", "LOW"].indexOf(b.severity));
+  const reviewOf = new Map(reviews.map((r) => [r.findingIndex, r]));
 
   async function copyDraft() {
     try {
@@ -228,8 +237,12 @@ export function AiAnalysisPanel({
           <p className="text-slate-500">Keine</p>
         ) : (
           <ul className="space-y-2">
-            {findings.map((f, i) => (
-              <li key={i} className="rounded-md border border-slate-200 p-2">
+            {findings.map((f) => (
+              <li
+                key={f.index}
+                className={`rounded-md border p-2 ${reviewOf.get(f.index)?.decision === "DISMISSED" ? "border-slate-200 bg-slate-50 opacity-75" : "border-slate-200"}`}
+                data-testid="finding"
+              >
                 <div className="flex flex-wrap items-center gap-2">
                   {f.kind === "SECURITY" ? <ShieldAlert className="h-4 w-4 text-red-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
                   <Badge variant={SEVERITY[f.severity].variant}>{SEVERITY[f.severity].label}</Badge>
@@ -243,6 +256,7 @@ export function AiAnalysisPanel({
                     <EvidenceList evidence={f.evidence} filenames={filenames} />
                   </div>
                 )}
+                <FindingReviewControl index={f.index} review={reviewOf.get(f.index)} onReview={onReview} />
               </li>
             ))}
           </ul>
