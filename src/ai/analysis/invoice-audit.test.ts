@@ -107,3 +107,47 @@ describe("invoice benchmark, full chain with the demo simulation", () => {
     expect(correct).toBe(fields);
   });
 });
+
+describe("invoice without a printed subtotal", () => {
+  const items = ["Ersatz Zulaufschlauch CHF 85.00", "Arbeit Monteur 2.5 h CHF 287.50", "Trocknungsgerät 5 Tage CHF 1'000.00"];
+  const withTotals = (...tail: string[]): PromptInput => ({
+    ...input,
+    documents: [{ ...input.documents[0], text: ["Sanitär Muster AG", "Rechnung Nr. 2026-118 vom 18.03.2026", ...items, ...tail].join("\n") }],
+  });
+  const read = [line("Ersatz Zulaufschlauch", "85.00", items[0]), line("Arbeit Monteur", "287.50", items[1]), line("Trocknungsgerät 5 Tage", "1000.00", items[2])];
+  const totals = (vatAmount: string, grossTotal: string) => doc({ netTotal: "", vatRate: "8.1", vatAmount, grossTotal });
+
+  it("takes lines that add up to total minus VAT as net prices and checks the VAT on them", () => {
+    const { findings, audit } = auditInvoices(read, totals("30.20", "1402.70"), withTotals("MWST 8.1% CHF 30.20", "Total CHF 1'402.70"));
+    expect(findings.map((f) => f.code)).toEqual(["VAT_AMOUNT_MISMATCH"]);
+    expect(findings[0].description).toContain("MWST 8.1 % auf CHF 1'372.50 ergibt CHF 111.17, ausgewiesen sind CHF 30.20");
+    expect(findings[0].evidence[0].quote).toBe("MWST 8.1% CHF 30.20");
+    expect(audit.documents[0].totalsChecked).toBe(true);
+
+    const ok = auditInvoices(read, totals("111.17", "1483.67"), withTotals("MWST 8.1% CHF 111.17", "Total CHF 1'483.67"));
+    expect(ok.findings).toEqual([]);
+    expect(ok.audit.documents[0].totalsChecked).toBe(true);
+  });
+
+  it("takes lines that add up to the total as VAT-inclusive prices", () => {
+    const ok = auditInvoices(read, totals("102.84", "1372.50"), withTotals("Total CHF 1'372.50", "inkl. MWST 8.1% CHF 102.84"));
+    expect(ok.findings).toEqual([]);
+    expect(ok.audit.documents[0].totalsChecked).toBe(true);
+
+    const wrong = auditInvoices(read, totals("30.20", "1372.50"), withTotals("Total CHF 1'372.50", "inkl. MWST 8.1% CHF 30.20"));
+    expect(wrong.findings.map((f) => f.code)).toEqual(["VAT_AMOUNT_MISMATCH"]);
+    expect(wrong.findings[0].description).toContain("In CHF 1'372.50 enthaltene MWST 8.1 % beträgt CHF 102.84");
+  });
+
+  it("derives nothing when the lines fit neither reading or one is not confirmed", () => {
+    // A line the model missed: the sum fits neither net nor gross, so no VAT base is assumed.
+    const missed = auditInvoices(read.slice(0, 2), totals("30.20", "1402.70"), withTotals("MWST 8.1% CHF 30.20", "Total CHF 1'402.70"));
+    expect(missed.findings).toEqual([]);
+    expect(missed.audit.documents[0].totalsChecked).toBe(false);
+    // An unconfirmed line: the lines are not complete, nothing is derived.
+    const unconfirmed = [read[0], read[1], { ...read[2], verification: "UNVERIFIED" as const }];
+    expect(auditInvoices(unconfirmed, totals("30.20", "1402.70"), withTotals("MWST 8.1% CHF 30.20", "Total CHF 1'402.70")).findings).toEqual([]);
+    // A rate that is not printed: VAT stays unknown.
+    expect(auditInvoices(read, totals("30.20", "1402.70"), withTotals("MWST CHF 30.20", "Total CHF 1'402.70")).findings).toEqual([]);
+  });
+});

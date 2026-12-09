@@ -98,7 +98,9 @@ export function checkInvoiceArithmetic(invoice: InvoiceData): AuditFinding[] {
         expectedRappen: expected,
         actualRappen: v.amountRappen,
         differenceRappen: diff,
-        message: `MWST ${formatRateBp(v.rateBp)} auf ${money(base)} ergibt ${money(expected)}, ausgewiesen sind ${money(v.amountRappen)}.`,
+        message: invoice.pricesIncludeVat
+          ? `In ${money(base)} enthaltene MWST ${formatRateBp(v.rateBp)} beträgt ${money(expected)}, ausgewiesen sind ${money(v.amountRappen)}.`
+          : `MWST ${formatRateBp(v.rateBp)} auf ${money(base)} ergibt ${money(expected)}, ausgewiesen sind ${money(v.amountRappen)}.`,
         nextStep: "Steuerbetrag und Bemessungsgrundlage mit dem Rechnungssteller klären.",
       });
     }
