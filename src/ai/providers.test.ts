@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { OpenAIProvider } from "@/ai/openai-provider";
-import { AnthropicProvider } from "@/ai/anthropic-provider";
+import { AnthropicProvider, toAnthropicSchema } from "@/ai/anthropic-provider";
+import { MODEL_ANALYSIS_JSON_SCHEMA } from "@/ai/analysis/schema";
 import { mockAnalysis } from "@/ai/mock-provider";
 import { AIOutputTruncatedError, AIProviderError, AIRefusalError, withRetries } from "@/ai/provider";
 import type { PromptInput } from "@/ai/analysis/prompts";
@@ -144,6 +145,36 @@ describe("AnthropicProvider", () => {
     walk(schema);
     const evidence = (schema as { properties: { lineItems: { items: { properties: Record<string, unknown> } } } }).properties.lineItems.items.properties;
     expect(evidence.documentId).toEqual({ anyOf: [{ type: "string" }, { type: "null" }] });
+  });
+
+  it("stays within Anthropic's limit of 16 union-typed parameters (live API returned 400 at 25)", () => {
+    const schema = new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5", undefined, undefined).buildBody(input).output_config.format
+      .schema as Record<string, unknown>;
+    // Each definition under $defs is compiled once, wherever it is referenced.
+    const unions = (node: unknown): number => {
+      if (Array.isArray(node)) return node.reduce((n: number, x) => n + unions(x), 0);
+      if (!node || typeof node !== "object") return 0;
+      const obj = node as Record<string, unknown>;
+      return (obj.anyOf || Array.isArray(obj.type) ? 1 : 0) + Object.values(obj).reduce((n: number, x) => n + unions(x), 0);
+    };
+    expect(unions(schema)).toBeLessThanOrEqual(16);
+    // Without the shared definitions the same schema has 25 and is refused.
+    expect(unions(toAnthropicSchema(MODEL_ANALYSIS_JSON_SCHEMA))).toBeGreaterThan(16);
+  });
+
+  it("describes exactly the same answer shape after moving repeated parts to $defs", () => {
+    const schema = new AnthropicProvider("sk-ant-test", "claude-sonnet-5-5", undefined, undefined).buildBody(input).output_config.format
+      .schema as { $defs?: Record<string, unknown> };
+    const defs = schema.$defs ?? {};
+    expect(Object.keys(defs).length).toBeGreaterThan(0);
+    const inline = (node: unknown): unknown => {
+      if (Array.isArray(node)) return node.map(inline);
+      if (!node || typeof node !== "object") return node;
+      const obj = node as Record<string, unknown>;
+      if (typeof obj.$ref === "string") return inline(defs[obj.$ref.replace("#/$defs/", "")]);
+      return Object.fromEntries(Object.entries(obj).filter(([k]) => k !== "$defs").map(([k, v]) => [k, inline(v)]));
+    };
+    expect(inline(schema)).toEqual(toAnthropicSchema(MODEL_ANALYSIS_JSON_SCHEMA));
   });
 
   it("sends AI_EFFORT as the effort level when set", () => {

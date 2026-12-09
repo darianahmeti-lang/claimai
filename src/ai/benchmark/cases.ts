@@ -109,7 +109,7 @@ function mulberry32(seed: number) {
 
 // --- Places and formats ------------------------------------------------------
 
-const PLACES: { street: string; plz: string; town: string; canton: string; lang: Lang; cantonName: string }[] = [
+export const PLACES: { street: string; plz: string; town: string; canton: string; lang: Lang; cantonName: string }[] = [
   { street: "Bahnhofstrasse 12", plz: "8400", town: "Winterthur", canton: "ZH", lang: "de", cantonName: "Zürich" },
   { street: "Weinbergstrasse 41", plz: "8006", town: "Zürich", canton: "ZH", lang: "de", cantonName: "Zürich" },
   { street: "Kramgasse 7", plz: "3011", town: "Bern", canton: "BE", lang: "de", cantonName: "Bern" },
@@ -445,8 +445,12 @@ export function generateCases(count = 60, seed = 20261126): BenchmarkCase[] {
     const items = scenario.items[lang].filter(([, p]) => p > 0);
     const net = items.reduce((n, [, p]) => n + p, 0);
     const withVat = scenario.mainDoc === "INVOICE" || scenario.mainDoc === "QUOTE";
-    const vat = withVat ? Math.round(net * 0.081 * 20) / 20 : 0;
-    const total = Math.round((net + vat) * 100) / 100;
+    // In Rappen, so no floating-point rounding leaks in: MWST 8.1 % (Normalsatz
+    // since 1.1.2024) on the net amount, rounded to the Rappen as invoices state it.
+    const netRappen = Math.round(net * 100);
+    const vatRappen = withVat ? Math.round((netRappen * 81) / 1000) : 0;
+    const vat = vatRappen / 100;
+    const total = (netRappen + vatRappen) / 100;
 
     const documents: BenchmarkDocument[] = [];
     const docId = (n: number) => `case${i + 1}-doc${n}`;
@@ -457,8 +461,13 @@ export function generateCases(count = 60, seed = 20261126): BenchmarkCase[] {
     let mainType: DocType = scenario.mainDoc === "INVENTORY" ? "INVENTORY" : scenario.mainDoc === "TRAVEL" ? "TRAVEL" : scenario.mainDoc;
     if (scenario.mainDoc === "INVOICE" || scenario.mainDoc === "QUOTE") {
       const title = scenario.mainDoc === "INVOICE" ? t.invoice : t.quote;
+      // One place for the issuer, so postal code and town belong together. The
+      // second draw is kept (and discarded) so the seeded sequence, and with it
+      // every other value of every case, stays as before and runs stay comparable.
+      const issuer = pick(PLACES);
+      pick(PLACES);
       mainLines.push(
-        `${scenario.company}, ${pick(PLACES).plz} ${pick(PLACES).town}`,
+        `${scenario.company}, ${issuer.plz} ${issuer.town}`,
         `${title} ${t.no} 2026-${int(100, 999)} ${t.of} ${swissDate(docDate, lang, style)}`,
         ...(variant === "missing-location" ? [] : [locationLine]),
         ...(plate ? [`${t.plate}: ${plate}`] : []),

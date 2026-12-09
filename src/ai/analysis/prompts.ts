@@ -106,14 +106,7 @@ Answer only with the JSON object required by the response schema.`;
 
 /** The data part of the request, as text. Images are passed alongside, in document order. */
 export function buildDataPrompt(input: PromptInput, boundary: string): string {
-  const claim = input.claim;
-  const form = [
-    `Schadenart: ${claim.claimType}`,
-    `Schadendatum: ${claim.incidentDate.slice(0, 10)}`,
-    `Schadenort: ${claim.location ?? "(keine Angabe)"}`,
-    `Geltend gemachter Betrag: ${claim.amountCents === null ? "(keine Angabe)" : `${claim.currency} ${(claim.amountCents / 100).toFixed(2)}`}`,
-    `Beschreibung: ${claim.description}`,
-  ].join("\n");
+  const form = claimFormText(input);
 
   const policy = input.policy
     ? [
@@ -146,8 +139,28 @@ export function buildDataPrompt(input: PromptInput, boundary: string): string {
   ].join("\n\n");
 }
 
-/** Text of the claim form, as the verifier matches CLAIM_FORM quotes against it. */
+/**
+ * Text of the claim form exactly as the model sees it in the CLAIM_FORM block.
+ * The verifier matches CLAIM_FORM quotes against this same text, so a quote of
+ * a whole line ("Schadendatum: 2026-03-12") and of the value alone both match.
+ */
 export function claimFormText(input: PromptInput): string {
+  const claim = input.claim;
+  return [
+    `Schadenart: ${claim.claimType}`,
+    `Schadendatum: ${claim.incidentDate.slice(0, 10)}`,
+    `Schadenort: ${claim.location ?? "(keine Angabe)"}`,
+    `Geltend gemachter Betrag: ${claim.amountCents === null ? "(keine Angabe)" : `${claim.currency} ${(claim.amountCents / 100).toFixed(2)}`}`,
+    `Beschreibung: ${claim.description}`,
+  ].join("\n");
+}
+
+/**
+ * The claim form's values alone, one per line (no labels). Each line is a
+ * substring of claimFormText, so a quote of it verifies. Used by the demo
+ * simulation, which looks values up by exact line.
+ */
+export function claimFormValueLines(input: PromptInput): string {
   const claim = input.claim;
   return [
     claim.claimType,

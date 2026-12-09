@@ -42,7 +42,46 @@ export function toAnthropicSchema(node: unknown): unknown {
   return out;
 }
 
-const ANTHROPIC_ANALYSIS_SCHEMA = toAnthropicSchema(MODEL_ANALYSIS_JSON_SCHEMA);
+/**
+ * Anthropic compiles the schema into a grammar and refuses schemas with more
+ * than 16 union-typed (nullable) parameters. The analysis schema repeats the
+ * same sub-schemas (evidence, extracted field) many times, so each repeated
+ * object schema is defined once under `$defs` and referenced with `$ref`.
+ * The shape the model must produce is unchanged.
+ */
+export function hoistRepeatedSchemas(schema: Record<string, unknown>): Record<string, unknown> {
+  const counts = new Map<string, number>();
+  const count = (n: unknown): void => {
+    if (Array.isArray(n)) return n.forEach(count);
+    if (!n || typeof n !== "object") return;
+    const obj = n as Record<string, unknown>;
+    if (obj.type === "object") counts.set(JSON.stringify(obj), (counts.get(JSON.stringify(obj)) ?? 0) + 1);
+    Object.values(obj).forEach(count);
+  };
+  count(schema);
+  const defs: Record<string, unknown> = {};
+  const names = new Map<string, string>();
+  const rewrite = (n: unknown, isRoot = false): unknown => {
+    if (Array.isArray(n)) return n.map((x) => rewrite(x));
+    if (!n || typeof n !== "object") return n;
+    const key = JSON.stringify(n);
+    const out = Object.fromEntries(Object.entries(n).map(([k, v]) => [k, rewrite(v)]));
+    if (!isRoot && (counts.get(key) ?? 0) > 1) {
+      let name = names.get(key);
+      if (!name) {
+        name = `shared${names.size + 1}`;
+        names.set(key, name);
+        defs[name] = out;
+      }
+      return { $ref: `#/$defs/${name}` };
+    }
+    return out;
+  };
+  const root = rewrite(schema, true) as Record<string, unknown>;
+  return names.size ? { ...root, $defs: defs } : root;
+}
+
+const ANTHROPIC_ANALYSIS_SCHEMA = hoistRepeatedSchemas(toAnthropicSchema(MODEL_ANALYSIS_JSON_SCHEMA) as Record<string, unknown>);
 
 /**
  * Anthropic Messages API with structured outputs: the answer is constrained

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { generateCases, VARIANTS } from "@/ai/benchmark/cases";
+import { generateCases, PLACES, VARIANTS } from "@/ai/benchmark/cases";
+import { parseCurrencyAmounts } from "@/ai/analysis/swiss-formats";
 import { aggregate, scoreCase } from "@/ai/benchmark/score";
 import { mockAnalysis } from "@/ai/mock-provider";
 import { assembleAnalysis } from "@/ai/analysis/pipeline";
@@ -19,6 +20,35 @@ describe("benchmark cases", () => {
 
   it("is deterministic", () => {
     expect(JSON.stringify(generateCases(60))).toBe(JSON.stringify(cases));
+  });
+
+  // The source data must be free of contradictions the benchmark does not
+  // intend: a live model run flagged "1950 Aarau" (postal code and town from
+  // two different places) and a VAT line rounded to 5 Rappen.
+  const invoices = cases.map((c) => ({ c, doc: c.documents[0] })).filter(({ doc }) => doc.type === "INVOICE" || doc.type === "QUOTE");
+
+  it("gives every invoice issuer a postal code and town that belong together", () => {
+    expect(invoices.length).toBeGreaterThan(10);
+    const pairs = new Set(PLACES.map((p) => `${p.plz} ${p.town}`));
+    for (const { c, doc } of invoices) {
+      const m = /, (\d{4} .+)$/.exec(doc.lines[0]);
+      expect(m?.[1], `${c.id}: ${doc.lines[0]}`).toBeDefined();
+      expect(pairs.has(m![1]), `${c.id}: ${doc.lines[0]}`).toBe(true);
+    }
+  });
+
+  it("states VAT at 8.1 % of the line items, rounded to the Rappen, and a total that adds up", () => {
+    for (const { c, doc } of invoices) {
+      const amounts = doc.lines.map((l) => ({ l, a: parseCurrencyAmounts(l).at(-1)?.amount })).filter((x) => x.a !== undefined);
+      const vatLine = amounts.find((x) => /8\.1\s?%/.test(x.l));
+      expect(vatLine, c.id).toBeDefined();
+      const total = amounts.at(-1)!;
+      const items = amounts.filter((x) => x !== vatLine && x !== total);
+      const netRappen = items.reduce((n, x) => n + Math.round(x.a! * 100), 0);
+      const vatRappen = Math.round(vatLine!.a! * 100);
+      expect(vatRappen, `${c.id}: ${vatLine!.l}`).toBe(Math.round((netRappen * 81) / 1000));
+      expect(Math.round(total.a! * 100), `${c.id}: ${total.l}`).toBe(netRappen + vatRappen);
+    }
   });
 
   it("contains no e-mail addresses or person names in documents", () => {
