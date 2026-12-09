@@ -46,6 +46,12 @@ function mod97(text: string): number {
   return rest;
 }
 
+/** Check digits for a country code and BBAN (used to build synthetic test data). */
+export function ibanCheckDigits(country: string, bban: string): string {
+  const rest = mod97(bban.toUpperCase() + country.toUpperCase() + "00");
+  return String(98 - rest).padStart(2, "0");
+}
+
 export function isValidIban(text: string | null | undefined): boolean {
   const iban = normalizeIban(text);
   if (!iban) return false;
