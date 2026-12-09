@@ -127,14 +127,14 @@ describe("handleClaimAnalyze (integration): v2 analysis", () => {
     await handleClaimAnalyze({ claimId: claim.id, tenantId });
 
     const run = await prisma.aIRun.findFirstOrThrow({ where: { claimId: claim.id } });
-    expect(run.promptVersion).toBe("claim-analysis-v2.1");
+    expect(run.promptVersion).toBe("claim-analysis-v2.2");
     const output = run.output as { schemaVersion: number; extraction: { claimedAmount: { verification: string } }; recommendation: { action: string } };
     expect(output.schemaVersion).toBe(2);
     expect(output.extraction.claimedAmount.verification).toBe("VERIFIED");
     expect(run.usage).toMatchObject({ attempts: 1 });
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { tenantId, action: "AI_ANALYSIS_COMPLETED", targetId: claim.id } });
-    expect(audit.metadata).toMatchObject({ aiRunId: run.id, promptVersion: "claim-analysis-v2.1", recommendation: output.recommendation.action });
+    expect(audit.metadata).toMatchObject({ aiRunId: run.id, promptVersion: "claim-analysis-v2.2", recommendation: output.recommendation.action });
     expect(JSON.stringify(audit.metadata)).not.toContain("Wasserschaden");
   });
 

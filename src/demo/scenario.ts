@@ -7,7 +7,8 @@ import { uploadClaimDocument } from "@/services/document-service";
 import { createClaimantRequest } from "@/services/claimant-request-service";
 import { recordAiDecision } from "@/services/ai-decision-service";
 import { claimAnalyzeQueue } from "@/jobs/queue";
-import { generateCases, type BenchmarkCase, type Variant } from "@/ai/benchmark/cases";
+import { generateCases, type Variant } from "@/ai/benchmark/cases";
+import { generateInvoiceCases, type InvoiceVariant } from "@/ai/benchmark/invoice-cases";
 import { makeTextPdf } from "@/ai/benchmark/pdf";
 import { isClaimAnalysisV2 } from "@/ai/analysis/schema";
 import type { Role } from "@prisma/client";
@@ -34,8 +35,11 @@ export const DEMO_TENANT_NAME = "Demo-Versicherung (synthetisch)";
 
 type DemoStep = "accept-and-approve" | "ask-claimant" | "override" | "open";
 
+/** A claim case of the benchmark, or an invoice case ("invoice:…") with quote and invoice. */
+export type DemoVariant = Variant | `invoice:${InvoiceVariant}`;
+
 interface DemoCaseSpec {
-  variant: Variant;
+  variant: DemoVariant;
   person: { firstName: string; lastName: string; email: string };
   step: DemoStep;
   /** What the case shows in a demo. */
@@ -73,6 +77,12 @@ export const DEMO_CASES: DemoCaseSpec[] = [
     step: "open",
     shows: "Schadendatum ausserhalb der Policenlaufzeit: Hinweis aus den Stammdaten, Entscheid offen",
   },
+  {
+    variant: "invoice:estimate-new-item",
+    person: { firstName: "Reto", lastName: "Probe", email: "reto.probe@example.invalid" },
+    step: "open",
+    shows: "Rechnungsprüfung: Rechnung nachgerechnet und mit der Offerte verglichen – eine Position ist neu dazugekommen",
+  },
 ];
 
 const DEMO_USERS: { email: string; role: Role; firstName: string; lastName: string }[] = [
@@ -90,7 +100,32 @@ export function demoRefusal(env: { APP_ENV: string; PRODUCTION_DATA_ALLOWED: boo
 }
 
 /** The first German case of a variant whose documents are all text PDFs (deterministic: the generator is seeded). */
-export function demoCase(variant: Variant): BenchmarkCase {
+export interface DemoSource {
+  lang: string;
+  claim: { claimType: string; description: string; amountCents: number | null; currency: string; incidentDate: string; location: string | null };
+  policy: { policyNumber: string; productType: string; validFrom: string; validUntil: string; status: string } | null;
+  documents: { filename: string; lines: string[] }[];
+}
+
+export function demoCase(variant: DemoVariant): DemoSource {
+  if (variant.startsWith("invoice:")) {
+    const v = variant.slice("invoice:".length);
+    const c = generateInvoiceCases().find((x) => x.variant === v && x.lang === "de");
+    if (!c) throw new Error(`Kein deutscher Demo-Fall für «${variant}».`);
+    return {
+      lang: c.lang,
+      claim: {
+        claimType: "Haushalt",
+        description: "Wasserschaden in der Küche, Reparatur gemäss Offerte; Rechnung beiliegend.",
+        amountCents: c.invoice.grossRappen,
+        currency: "CHF",
+        incidentDate: "2026-01-02T00:00:00.000Z",
+        location: `Bahnhofstrasse 5, ${c.invoice.issuer.plz} ${c.invoice.issuer.town}`,
+      },
+      policy: null,
+      documents: [c.quote, c.invoice].flatMap((d) => (d ? [{ filename: d.kind === "QUOTE" ? "offerte.pdf" : "rechnung.pdf", lines: d.text }] : [])),
+    };
+  }
   const found = generateCases().find((c) => c.variant === variant && c.lang === "de" && c.documents.every((d) => d.kind === "text-pdf"));
   if (!found) throw new Error(`Kein deutscher Demo-Fall für «${variant}».`);
   return found;
@@ -105,7 +140,7 @@ export interface DemoSummary {
 }
 
 /** Fixed idempotency key per case: a rerun finds the claim instead of creating another. */
-export function demoClaimKey(variant: Variant): string {
+export function demoClaimKey(variant: DemoVariant): string {
   const h = crypto.createHash("sha256").update(`claimai-demo:${variant}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }

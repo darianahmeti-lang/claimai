@@ -61,7 +61,7 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
   await expect
     .poll(
       async () => {
-        const run = await prisma.aIRun.findFirst({ where: { claimId: claim.id, status: "COMPLETED", promptVersion: "claim-analysis-v2.1", inputDocumentIds: { isEmpty: false } } });
+        const run = await prisma.aIRun.findFirst({ where: { claimId: claim.id, status: "COMPLETED", promptVersion: "claim-analysis-v2.2", inputDocumentIds: { isEmpty: false } } });
         return run?.id ?? null;
       },
       { timeout: 30_000 },

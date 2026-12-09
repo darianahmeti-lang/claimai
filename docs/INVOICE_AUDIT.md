@@ -1,8 +1,8 @@
 # Rechnungsprüfung – deterministische Prüf-Engine
 
 Stand 9.12.2026. Modul `src/domain/invoice/`. Reine Fachlogik ohne Datenbank,
-Netzwerk und KI. Noch nicht an Oberfläche, Datenbank oder KI-Extraktion
-angebunden (nächster Schritt, siehe unten).
+Netzwerk und KI. In die KI-Analyse eingebunden über
+`src/ai/analysis/invoice-audit.ts` (siehe «Einbindung»).
 
 ## Warum
 
@@ -56,6 +56,31 @@ aus. Liegt eine zweite Zuordnung fast gleichauf (Abstand < 0.08) oder ist
 die Ähnlichkeit schwach (< 0.6), lautet das Ergebnis «unklar – bitte
 manuell zuordnen». Unter 0.45 wird nicht zugeordnet.
 
+## Einbindung in die KI-Analyse
+
+Prompt `claim-analysis-v2.2`: Das Modell liest je Position zusätzlich
+Menge, Einheit, Einzelpreis und MWST-Satz und je Rechnung/Offerte
+Rechnungsnummer, UID, IBAN, Zwischensumme, MWST-Satz, MWST-Betrag und Total
+– wörtlich wie gedruckt, ohne zu rechnen oder zu korrigieren. Fehlende
+Angaben sind leer (keine `null`, damit das Schema unter Anthropics Grenze
+von 16 Union-Feldern bleibt).
+
+`auditInvoices` rechnet **nur mit Zahlen, die wörtlich im Dokument
+stehen**: eine Positionssumme, deren Zitat gefunden wurde und den Betrag
+enthält; Menge und Einzelpreis innerhalb dieses Zitats; Totale und
+MWST, die im Text vorkommen. Was das Modell falsch gelesen oder erfunden
+hat, wird weggelassen und die betroffene Prüfung übersprungen. Wurden
+nicht alle Positionen bestätigt, werden sie nicht gegen die Zwischensumme
+summiert; eine nicht gelesene MWST gilt als unbekannt, nicht als null.
+
+Befunde erscheinen als Regelbefunde in der Analyse und können die
+Empfehlung nur verschärfen. Liegen Offerte und Rechnung vor, werden sie
+verglichen: geänderte und neue Positionen als Hinweis (tief), Mehrkosten
+über 10 % gegenüber der Offerte als Widerspruch (mittel,
+`ESTIMATE_EXCEEDED`). Die Prüfansicht zeigt einen Abschnitt
+«Rechnungsprüfung» (nachgerechnete Positionen, Gegenüberstellung).
+Gescannte Rechnungen ohne Textebene werden noch nicht nachgerechnet.
+
 ## Benchmark
 
 `npm run invoice:benchmark` – 36 synthetische Rechnungen und Offerten
@@ -77,10 +102,13 @@ Regel-Benchmark (Engine auf den Sollwerten der Fälle, ohne KI), 9.12.2026:
 | Doppelte Rechnungen | 2 / 2, 0 Fehlalarme |
 | Laufzeit für 36 Fälle | ca. 20 ms |
 
-Das misst nur die Regeln. Wie gut ein Modell die Werte aus dem gedruckten
-Text liest, misst der KI-Lauf desselben Benchmarks (nächster Schritt); erst
-dessen Ergebnis sagt etwas über die Qualität im Einsatz. Ein Unit-Test
-hält die 100 % als Regressionsschutz fest.
+Das misst nur die Regeln. Mit `-- --provider mock|anthropic|openai` läuft
+die ganze Kette: Das Modell liest den gedruckten Text, die Analyse prüft,
+der QR-Inhalt kommt aus einem simulierten Decoder. Mit der Demo-Simulation
+(feste Muster, kein Modell) ergibt die Kette 100 % Precision/Recall, 0
+Fehlalarme, 12/12 Vergleiche und 630/630 korrekt gelesene Zahlen – das
+prüft die Kette, nicht ein Modell. Beide Werte sind als Unit-Tests
+festgehalten. Der Lauf mit einem echten Modell steht aus (Kosten, Freigabe).
 
 ## Grenzen (bekannt)
 

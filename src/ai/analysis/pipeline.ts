@@ -13,6 +13,7 @@ import {
 import { buildSourceIndex, FIELD_KIND, verifyDocumentDate, verifyStatement, verifyValue } from "@/ai/analysis/verify";
 import { REFER_CODES, runChecks, type CheckContext } from "@/ai/analysis/checks";
 import { removeContactData, removeDecisionStatements } from "@/ai/analysis/guardrails";
+import { auditInvoices } from "@/ai/analysis/invoice-audit";
 import type { AIProvider, ProviderResult, ProviderUsage } from "@/ai/provider";
 
 /**
@@ -99,7 +100,9 @@ export function assembleAnalysis(
   });
 
   const checks = runChecks({ extraction: { ...extraction, claimedAmount }, documents, lineItems }, ctx);
-  const findings = [...checks.findings, ...modelFindings];
+  // Invoices and quotes: the model's figures, checked by the deterministic engine.
+  const invoices = auditInvoices(lineItems, documents, input);
+  const findings = [...checks.findings, ...invoices.findings, ...modelFindings];
   const missingInformation = [
     ...checks.missing,
     ...model.missingInformation.map((m) => ({ code: null, item: m.item, reason: m.reason, source: "MODEL" as const })),
@@ -123,6 +126,7 @@ export function assembleAnalysis(
     findings,
     recommendation: { action, modelAction, rationale, ruleReasons: action === modelAction ? [] : floor.reasons },
     draftResponse,
+    invoiceAudit: invoices.audit,
     guardrail: { events },
     policy: ctx.policy,
     quality: {

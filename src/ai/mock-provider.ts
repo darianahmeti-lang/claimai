@@ -40,6 +40,14 @@ const LABELS = {
   plate: /(?:kennzeichen|kontrollschild|nummernschild|plaque(?: d'immatriculation)?|immatriculation|targa)\s*:?\s*([A-Z]{2}[\s-]?\d{1,6})/i,
   policeReport: /(?:rapport[- ]?(?:nummer|nr\.?)|rapportnummer|aktenzeichen|geschäftsnummer|anzeige[- ]?nr\.?|n° de rapport|numéro de (?:rapport|plainte)|numero (?:del )?(?:rapporto|verbale))\s*:?\s*([A-Z0-9][A-Z0-9./-]{3,})/i,
   total: /\b(?:total(?:betrag)?|gesamt(?:total|betrag|summe)?|rechnungsbetrag|endbetrag|zu bezahlen|montant total|total ttc|totale(?: complessivo)?|importo totale)\b/i,
+  subtotal: /^(?:zwischensumme|nettobetrag|total netto|sous-total|subtotale|imponibile)\b/i,
+  vatLine: /^(?:mwst|mehrwertsteuer|tva|iva)\b/i,
+  invoiceNumber: /(?:rechnung|offerte|facture|devis|fattura|preventivo)\s+(?:nr\.?|n°|n\.)\s*([A-Z0-9][A-Z0-9./-]*)/i,
+  uid: /CHE[-\s]?\d{3}[.\s]?\d{3}[.\s]?\d{3}/i,
+  iban: /\b(?:CH|LI)\d{2}(?:\s?[0-9A-Z]{4}){4}\s?[0-9A-Z]\b/,
+  rate: /(\d{1,2}(?:[.,]\d{1,2})?)\s?%/,
+  /** "Arbeit Monteur 2.5 h à CHF 115.00" (the text before the line total). */
+  priced: /^(.*?\S)\s+(\d+(?:[.,]\d{1,3})?)\s+([^\s\d][^\s]{0,9})\s+(?:à|a|x|×|@)\s+((?:CHF|Fr\.?)\s*[\d'’]+(?:[.,]\d{1,2})?)$/i,
   notALineItem: /\b(?:total|gesamt|summe|zwischen|mwst|mehrwertsteuer|tva|iva|rabatt|skonto|sous-total|subtotale|rechnungsbetrag|endbetrag|zu bezahlen|bereits bezahlt|anzahlung|selbstbehalt|franchise)\b/i,
 };
 
@@ -158,6 +166,7 @@ export function mockAnalysis(input: AnalyzeInput): ModelAnalysis {
       summary: readable
         ? `${TYPE_LABEL[type]}, ${d.text.trim().split(/\s+/).length} Wörter Text (Typ per Stichwort erkannt).`
         : "Kein lesbarer Text vorhanden; Bildinhalte werden in der Demo-Simulation nicht ausgewertet.",
+      invoice: type === "INVOICE" || type === "QUOTE" ? invoiceHeader(d.text) : EMPTY_INVOICE,
     };
   });
 
@@ -166,18 +175,25 @@ export function mockAnalysis(input: AnalyzeInput): ModelAnalysis {
     const type = documents.find((x) => x.documentId === d.documentId)?.documentType;
     if (type !== "INVOICE" && type !== "QUOTE") continue;
     for (const line of linesOf(d.text, d.documentId)) {
-      if (LABELS.notALineItem.test(line.text)) continue;
+      if (LABELS.notALineItem.test(line.text) || LABELS.subtotal.test(line.text) || LABELS.vatLine.test(line.text) || LABELS.total.test(line.text)) continue;
       const amounts = parseCurrencyAmounts(line.text);
       const amt = amounts.at(-1);
       if (!amt) continue;
-      const description = line.text.slice(0, amt.index).replace(/[\s:.–-]+$/, "").trim();
+      const before = line.text.slice(0, amt.index).replace(/[\s:.–-]+$/, "").trim();
+      const priced = LABELS.priced.exec(before);
+      const description = priced ? priced[1] : before;
       if (description.length < 3) continue;
+      const unitPrice = priced ? parseCurrencyAmounts(priced[4]).at(-1) : undefined;
       lineItems.push({
         description: description.slice(0, 200),
         amount: formatAmount(amt.amount),
         currency: amt.currency,
         documentId: d.documentId,
         evidence: [ev(line)],
+        quantity: priced ? priced[2].replace(",", ".") : "",
+        unit: priced ? priced[3] : "",
+        unitPrice: unitPrice ? formatAmount(unitPrice.amount) : "",
+        vatRate: "",
       });
       if (lineItems.length >= 40) break;
     }
@@ -222,6 +238,30 @@ export function mockAnalysis(input: AnalyzeInput): ModelAnalysis {
       rationale: `${DEMO_SIMULATION_NOTICE} Regelbasierte Auswertung von ${input.documents.length} Dokument(en) anhand fester Muster — keine Modellinferenz. Fehlende Angaben und Widersprüche ergeben sich aus den Regelprüfungen.`,
     },
     draftResponse,
+  };
+}
+
+const EMPTY_INVOICE: ModelAnalysis["documents"][number]["invoice"] = { number: "", issuerUid: "", iban: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" };
+
+/** Header and totals of an invoice or quote, by fixed patterns (no inference). */
+function invoiceHeader(text: string): ModelAnalysis["documents"][number]["invoice"] {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lastAmount = (line: string | undefined) => {
+    const a = line ? parseCurrencyAmounts(line).at(-1) : undefined;
+    return a ? formatAmount(a.amount) : "";
+  };
+  const net = lines.find((l) => LABELS.subtotal.test(l));
+  // The VAT line states a rate and an amount ("MWST-Nr. CHE-…" in the header does not).
+  const vat = lines.find((l) => LABELS.vatLine.test(l) && LABELS.rate.test(l) && parseCurrencyAmounts(l).length > 0);
+  const gross = [...lines].reverse().find((l) => LABELS.total.test(l) && !LABELS.subtotal.test(l));
+  return {
+    number: LABELS.invoiceNumber.exec(text)?.[1] ?? "",
+    issuerUid: LABELS.uid.exec(text)?.[0] ?? "",
+    iban: LABELS.iban.exec(text)?.[0] ?? "",
+    netTotal: lastAmount(net),
+    vatRate: vat ? (LABELS.rate.exec(vat)?.[1]?.replace(",", ".") ?? "") : "",
+    vatAmount: lastAmount(vat),
+    grossTotal: lastAmount(gross),
   };
 }
 

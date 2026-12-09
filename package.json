@@ -23,7 +23,7 @@
     "test:mutation": "dotenv -e .env.test -- tsx scripts/security-mutations.ts",
     "format": "prettier --write .",
     "ai:benchmark": "dotenv -e .env.test -- tsx scripts/ai-benchmark.ts",
-    "invoice:benchmark": "tsx scripts/invoice-benchmark.ts",
+    "invoice:benchmark": "dotenv -e .env.test -- tsx scripts/invoice-benchmark.ts",
     "demo:scenario": "dotenv -e .env -- tsx scripts/demo-scenario.ts"
   },
   "dependencies": {
