@@ -5,7 +5,7 @@ import { buildSourceIndex, quoteSupports, verifyValue } from "@/ai/analysis/veri
 import { removeContactData, removeDecisionStatements } from "@/ai/analysis/guardrails";
 import { assembleAnalysis, stricter } from "@/ai/analysis/pipeline";
 import { MODEL_ANALYSIS_JSON_SCHEMA, modelAnalysisSchema, type GuardrailEvent, type ModelAnalysis } from "@/ai/analysis/schema";
-import { buildDataPrompt, claimFormText, claimFormValueLines, type PromptInput } from "@/ai/analysis/prompts";
+import { buildDataPrompt, claimFormText, claimFormValueLines, SYSTEM_PROMPT_V2, type PromptInput } from "@/ai/analysis/prompts";
 import type { CheckContext } from "@/ai/analysis/checks";
 
 const input: PromptInput = {
@@ -164,6 +164,24 @@ describe("Evidence verification", () => {
     expect(verifyValue("date", "2026-02-03", [{ source: "CLAIM_FORM", documentId: null, quote: "Schadentag: 2026-02-03" }], index).verification).toBe("UNVERIFIED");
   });
 
+  // Live run (Claude Sonnet 5.5): the damage cause was translated into German
+  // while the quote stayed Italian/French; a translation is not evidence.
+  it("does not accept a translated value as supported by a quote in the original language", () => {
+    const fr: PromptInput = { ...input, claim: { ...input.claim, description: "Dommage de parking : pare-chocs arrière enfoncé au retour, auteur inconnu." } };
+    const frIndex = buildSourceIndex(fr);
+    const quote = [{ source: "CLAIM_FORM" as const, documentId: null, quote: "pare-chocs arrière enfoncé au retour, auteur inconnu" }];
+    expect(verifyValue("text", "hintere Stossstange eingedrückt, Verursacher unbekannt", quote, frIndex).verification).toBe("MISMATCH");
+    expect(verifyValue("text", "pare-chocs arrière enfoncé", quote, frIndex).verification).toBe("VERIFIED");
+  });
+
+  it("accepts a quote only if it appears word for word in the source", () => {
+    // Same words, one changed: not found, whatever the value.
+    expect(verifyValue("amount", "2450.00", [{ source: "DOCUMENT", documentId: "d1", quote: "Gesamttotal CHF 2'450.00" }], index).verification).toBe("UNVERIFIED");
+    expect(verifyValue("text", "Lackierung", [{ source: "DOCUMENT", documentId: "d1", quote: "Lackierung komplett CHF 600.00" }], index).verification).toBe("UNVERIFIED");
+    // Typographic variants of the same characters are the same text.
+    expect(verifyValue("amount", "2450.00", [{ source: "DOCUMENT", documentId: "d1", quote: "total   chf 2’450.00" }], index).verification).toBe("VERIFIED");
+  });
+
   it("does not let a canton be inferred from a town name", () => {
     expect(quoteSupports("canton", "BE", "3011 Bern")).toBe(true); // the canton name is literally there
     expect(quoteSupports("canton", "ZH", "8400 Winterthur")).toBe(false);
@@ -309,6 +327,14 @@ describe("Claim form text", () => {
 
   it("gives the simulation value-only lines that are each part of the form text", () => {
     for (const line of claimFormValueLines(input).split("\n").filter(Boolean)) expect(claimFormText(input)).toContain(line);
+  });
+});
+
+describe("Prompt language rules", () => {
+  it("tells the model to keep extracted values in the language and wording of their source", () => {
+    expect(SYSTEM_PROMPT_V2).toMatch(/Extracted values keep the language and wording of their source/);
+    expect(SYSTEM_PROMPT_V2).toMatch(/Never translate or rephrase them/);
+    expect(SYSTEM_PROMPT_V2).toMatch(/\(not the extracted values\) in German/);
   });
 });
 

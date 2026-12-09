@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { generateCases, PLACES, VARIANTS } from "@/ai/benchmark/cases";
-import { parseCurrencyAmounts } from "@/ai/analysis/swiss-formats";
+import { parseCurrencyAmounts, parseDates } from "@/ai/analysis/swiss-formats";
 import { aggregate, scoreCase } from "@/ai/benchmark/score";
 import { mockAnalysis } from "@/ai/mock-provider";
 import { assembleAnalysis } from "@/ai/analysis/pipeline";
@@ -48,6 +48,52 @@ describe("benchmark cases", () => {
       const vatRappen = Math.round(vatLine!.a! * 100);
       expect(vatRappen, `${c.id}: ${vatLine!.l}`).toBe(Math.round((netRappen * 81) / 1000));
       expect(Math.round(total.a! * 100), `${c.id}: ${total.l}`).toBe(netRappen + vatRappen);
+    }
+  });
+
+  // Live run (Claude Sonnet 5.5): a purchase receipt dated months before the
+  // theft named the incident location and the policy, with a 2026 number.
+  const docDate = (doc: { lines: string[] }) => parseDates(doc.lines[1])[0];
+
+  it("gives purchase receipts of stolen items no incident location and no policy number", () => {
+    const receipts = invoices.filter(({ c }) => c.scenario === "bike");
+    expect(receipts.length).toBeGreaterThan(0);
+    for (const { c, doc } of receipts) {
+      expect(docDate(doc) < c.claim.incidentDate.slice(0, 10), c.id).toBe(true);
+      const text = doc.lines.join("\n");
+      expect(text, c.id).not.toMatch(/Schadenort|Lieu du sinistre|Luogo del sinistro/);
+      if (c.policy) expect(text, c.id).not.toContain(c.policy.policyNumber);
+      expect(c.truth.fields.policyNumber === null || c.documents.slice(1).some((d) => d.lines.join(" ").includes(c.truth.fields.policyNumber!)), c.id).toBe(true);
+    }
+  });
+
+  it("numbers every invoice and quote with the year of its own date", () => {
+    for (const { c, doc } of invoices) {
+      const number = /(\d{4})-\d{3}\b/.exec(doc.lines[1]);
+      expect(number?.[1], `${c.id}: ${doc.lines[1]}`).toBe(docDate(doc).slice(0, 4));
+    }
+  });
+
+  it("places the issuer in the same language region as the incident", () => {
+    const langOf = new Map(PLACES.map((p) => [`${p.plz} ${p.town}`, p.lang]));
+    for (const { c, doc } of invoices) expect(langOf.get(/, (\d{4} .+)$/.exec(doc.lines[0])![1]), c.id).toBe(c.lang);
+  });
+
+  it("states every built-in contradiction as an expected finding", () => {
+    const has = (c: (typeof cases)[number], code: string) => c.truth.findingCodes.includes(code);
+    for (const c of cases) {
+      const main = c.documents[0];
+      const before = !["bike", "burglary", "travel"].includes(c.scenario) && main.type !== "INVENTORY" && docDate(main) < c.claim.incidentDate.slice(0, 10);
+      if (c.variant === "amount-mismatch") expect(has(c, "AMOUNT_MISMATCH") && c.truth.hasInconsistency, c.id).toBe(true);
+      if (c.variant === "date-mismatch") expect(has(c, "DATE_MISMATCH") && c.truth.hasInconsistency, c.id).toBe(true);
+      if (before && main.type === "INVOICE") expect(has(c, "DOCUMENT_BEFORE_INCIDENT"), c.id).toBe(true);
+      if (before && main.type === "QUOTE") expect(c.truth.hasInconsistency, c.id).toBe(true);
+      // Any contradiction raises the expectation above a standard review.
+      if (c.truth.hasInconsistency || before) expect(c.truth.expectedAction, c.id).not.toBe("REVIEW_STANDARD");
+    }
+    // Cases without a built-in problem stay clean.
+    for (const c of cases.filter((c) => c.variant === "clean")) {
+      expect([c.truth.findingCodes, c.truth.missingCodes, c.truth.hasInconsistency, c.truth.expectedAction], c.id).toEqual([[], [], false, "REVIEW_STANDARD"]);
     }
   });
 
