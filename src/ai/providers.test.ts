@@ -177,6 +177,17 @@ describe("AnthropicProvider", () => {
     expect(inline(schema)).toEqual(toAnthropicSchema(MODEL_ANALYSIS_JSON_SCHEMA));
   });
 
+  // Anthropic compiles the schema into a grammar with a size limit the API does
+  // not publish: a schema with unit, vatRate, issuerUid and iban as model fields
+  // was refused ("compiled grammar is too large") on 9.12.2026; this shape was
+  // accepted. Adding model fields needs a live check (one request, max_tokens 50).
+  it("keeps the model schema at the shape verified against the live API", () => {
+    const s = MODEL_ANALYSIS_JSON_SCHEMA.properties;
+    expect(Object.keys(s.lineItems.items.properties)).toEqual(["description", "amount", "currency", "documentId", "evidence", "quantity", "unitPrice"]);
+    expect(Object.keys(s.documents.items.properties.invoice.properties)).toEqual(["number", "netTotal", "vatRate", "vatAmount", "grossTotal"]);
+    expect(Object.keys(s.extraction.properties)).toHaveLength(10);
+  });
+
   it("sends AI_EFFORT as the effort level when set", () => {
     const body = new AnthropicProvider("sk-ant-test", "claude-opus-5-5", undefined, "low").buildBody(input);
     expect(body.output_config.effort).toBe("low");

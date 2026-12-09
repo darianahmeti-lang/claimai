@@ -8,6 +8,7 @@ import type { InvoiceCase, InvoiceDocument } from "@/ai/benchmark/invoice-cases"
 import type { ClaimAnalysis } from "@/ai/analysis/schema";
 import type { CheckContext } from "@/ai/analysis/checks";
 import { parseRappen as parseAmount, parseRateBp } from "@/domain/invoice/money";
+import { printedIdentifiers } from "@/ai/analysis/invoice-audit";
 
 /**
  * Runs the invoice audit on one case and scores it against the case's
@@ -201,11 +202,12 @@ export function auditFromAnalysis(c: InvoiceCase, analysis: ClaimAnalysis): { ru
     const text = c.invoice.text.join("\n");
     const alnum = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
     const printed = (v: string) => (v && alnum(text).includes(alnum(v)) ? v : null);
+    const ids = printedIdentifiers(text);
     invoiceRules.push(
       ...crossCheckQrBill(
         {
-          issuerUid: printed(inv.invoice.issuerUid),
-          iban: printed(inv.invoice.iban),
+          issuerUid: ids.issuerUid,
+          iban: ids.iban,
           invoiceNumber: printed(inv.invoice.number),
           documentDate: inv.dateVerification === "VERIFIED" ? inv.documentDate : null,
           grossRappen: parseAmount(inv.invoice.grossTotal),
@@ -216,9 +218,10 @@ export function auditFromAnalysis(c: InvoiceCase, analysis: ClaimAnalysis): { ru
       ).map((f) => f.rule),
     );
   }
+  const printedIds = printedIdentifiers(c.invoice.text.join("\n"));
   const identity: InvoiceIdentity = {
-    issuerUid: inv?.invoice.issuerUid || null,
-    iban: inv?.invoice.iban || null,
+    issuerUid: printedIds.issuerUid,
+    iban: printedIds.iban,
     invoiceNumber: inv?.invoice.number || null,
     paymentReference: qr?.ok ? qr.data.reference : null,
     grossRappen: inv ? parseAmount(inv.invoice.grossTotal) : null,

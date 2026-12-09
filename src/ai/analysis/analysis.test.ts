@@ -38,7 +38,7 @@ const input: PromptInput = {
   ],
 };
 
-const NO_INVOICE = { number: "", issuerUid: "", iban: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" };
+const NO_INVOICE = { number: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" };
 
 function emptyField() {
   return { value: null, evidence: [] };

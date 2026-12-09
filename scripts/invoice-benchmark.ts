@@ -4,7 +4,7 @@
  *
  *   npm run invoice:benchmark                                   # rules only: engine on the cases' own data, no AI
  *   npm run invoice:benchmark -- --provider mock                # full chain with the demo simulation (no model)
- *   AI_API_KEY=… npm run invoice:benchmark -- --provider anthropic --model claude-sonnet-5-5 --cases 5
+ *   AI_API_KEY=… npm run invoice:benchmark -- --provider anthropic --model claude-sonnet-5-5 --cases 5 [--offset 11]
  *
  * With a provider, the model reads the printed text of each quote and
  * invoice, the analysis pipeline checks its figures with the deterministic
@@ -36,7 +36,8 @@ function makeProvider(name: string): AIProvider {
 
 async function main() {
   const providerName = arg("provider");
-  const cases = generateInvoiceCases(36).slice(0, Number(arg("cases") ?? 36));
+  const offset = Number(arg("offset") ?? 0);
+  const cases = generateInvoiceCases(36).slice(offset, offset + Number(arg("cases") ?? 36));
   const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 1000) / 10} %`);
   const results: { c: (typeof cases)[number]; run: AuditRun }[] = [];
   const latencies: number[] = [];

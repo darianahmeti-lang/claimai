@@ -103,9 +103,7 @@ export const modelAnalysisSchema = z.object({
         evidence: z.array(evidenceSchema).max(2),
         // As printed on the line; "" when the line does not state it.
         quantity: text(16).default(""),
-        unit: text(16).default(""),
         unitPrice: text(32).default(""),
-        vatRate: text(8).default(""),
       }),
     )
     .max(40),
@@ -121,14 +119,12 @@ export const modelAnalysisSchema = z.object({
         invoice: z
           .object({
             number: text(64),
-            issuerUid: text(32),
-            iban: text(42),
             netTotal: text(32),
             vatRate: text(8),
             vatAmount: text(32),
             grossTotal: text(32),
           })
-          .default({ number: "", issuerUid: "", iban: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" }),
+          .default({ number: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" }),
       }),
     )
     .max(30),
@@ -301,7 +297,7 @@ export const MODEL_ANALYSIS_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["description", "amount", "currency", "documentId", "evidence", "quantity", "unit", "unitPrice", "vatRate"],
+        required: ["description", "amount", "currency", "documentId", "evidence", "quantity", "unitPrice"],
         properties: {
           description: { type: "string" },
           amount: { type: "string" },
@@ -309,9 +305,7 @@ export const MODEL_ANALYSIS_JSON_SCHEMA = {
           documentId: { type: ["string", "null"] },
           evidence: { type: "array", items: jsonEvidence },
           quantity: { type: "string" },
-          unit: { type: "string" },
           unitPrice: { type: "string" },
-          vatRate: { type: "string" },
         },
       },
     },
@@ -330,11 +324,9 @@ export const MODEL_ANALYSIS_JSON_SCHEMA = {
           invoice: {
             type: "object",
             additionalProperties: false,
-            required: ["number", "issuerUid", "iban", "netTotal", "vatRate", "vatAmount", "grossTotal"],
+            required: ["number", "netTotal", "vatRate", "vatAmount", "grossTotal"],
             properties: {
               number: { type: "string" },
-              issuerUid: { type: "string" },
-              iban: { type: "string" },
               netTotal: { type: "string" },
               vatRate: { type: "string" },
               vatAmount: { type: "string" },

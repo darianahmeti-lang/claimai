@@ -43,8 +43,6 @@ const LABELS = {
   subtotal: /^(?:zwischensumme|nettobetrag|total netto|sous-total|subtotale|imponibile)\b/i,
   vatLine: /^(?:mwst|mehrwertsteuer|tva|iva)\b/i,
   invoiceNumber: /(?:rechnung|offerte|facture|devis|fattura|preventivo)\s+(?:nr\.?|n°|n\.)\s*([A-Z0-9][A-Z0-9./-]*)/i,
-  uid: /CHE[-\s]?\d{3}[.\s]?\d{3}[.\s]?\d{3}/i,
-  iban: /\b(?:CH|LI)\d{2}(?:\s?[0-9A-Z]{4}){4}\s?[0-9A-Z]\b/,
   rate: /(\d{1,2}(?:[.,]\d{1,2})?)\s?%/,
   /** "Arbeit Monteur 2.5 h à CHF 115.00" (the text before the line total). */
   priced: /^(.*?\S)\s+(\d+(?:[.,]\d{1,3})?)\s+([^\s\d][^\s]{0,9})\s+(?:à|a|x|×|@)\s+((?:CHF|Fr\.?)\s*[\d'’]+(?:[.,]\d{1,2})?)$/i,
@@ -191,9 +189,7 @@ export function mockAnalysis(input: AnalyzeInput): ModelAnalysis {
         documentId: d.documentId,
         evidence: [ev(line)],
         quantity: priced ? priced[2].replace(",", ".") : "",
-        unit: priced ? priced[3] : "",
         unitPrice: unitPrice ? formatAmount(unitPrice.amount) : "",
-        vatRate: "",
       });
       if (lineItems.length >= 40) break;
     }
@@ -241,7 +237,7 @@ export function mockAnalysis(input: AnalyzeInput): ModelAnalysis {
   };
 }
 
-const EMPTY_INVOICE: ModelAnalysis["documents"][number]["invoice"] = { number: "", issuerUid: "", iban: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" };
+const EMPTY_INVOICE: ModelAnalysis["documents"][number]["invoice"] = { number: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" };
 
 /** Header and totals of an invoice or quote, by fixed patterns (no inference). */
 function invoiceHeader(text: string): ModelAnalysis["documents"][number]["invoice"] {
@@ -256,8 +252,6 @@ function invoiceHeader(text: string): ModelAnalysis["documents"][number]["invoic
   const gross = [...lines].reverse().find((l) => LABELS.total.test(l) && !LABELS.subtotal.test(l));
   return {
     number: LABELS.invoiceNumber.exec(text)?.[1] ?? "",
-    issuerUid: LABELS.uid.exec(text)?.[0] ?? "",
-    iban: LABELS.iban.exec(text)?.[0] ?? "",
     netTotal: lastAmount(net),
     vatRate: vat ? (LABELS.rate.exec(vat)?.[1]?.replace(",", ".") ?? "") : "",
     vatAmount: lastAmount(vat),

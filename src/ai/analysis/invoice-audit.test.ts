@@ -23,14 +23,14 @@ const input: PromptInput = {
 };
 const found = (quote: string) => [{ source: "DOCUMENT" as const, documentId: "inv", quote, found: true }];
 const line = (description: string, amount: string, quote: string, extra: Partial<ClaimAnalysis["lineItems"][number]> = {}) =>
-  ({ description, amount, currency: "CHF", documentId: "inv", evidence: found(quote), verification: "VERIFIED", quantity: "", unit: "", unitPrice: "", vatRate: "", ...extra }) as ClaimAnalysis["lineItems"][number];
+  ({ description, amount, currency: "CHF", documentId: "inv", evidence: found(quote), verification: "VERIFIED", quantity: "", unitPrice: "", ...extra }) as ClaimAnalysis["lineItems"][number];
 const doc = (invoice: Partial<ClaimAnalysis["documents"][number]["invoice"]> = {}) =>
-  [{ documentId: "inv", documentType: "INVOICE", documentDate: "2026-04-01", readable: true, summary: "Rechnung", filename: "rechnung.pdf", dateVerification: "VERIFIED", invoice: { number: "2026-308", issuerUid: "", iban: "", netTotal: "672.50", vatRate: "8.1", vatAmount: "54.47", grossTotal: "726.97", ...invoice } }] as ClaimAnalysis["documents"];
+  [{ documentId: "inv", documentType: "INVOICE", documentDate: "2026-04-01", readable: true, summary: "Rechnung", filename: "rechnung.pdf", dateVerification: "VERIFIED", invoice: { number: "2026-308", netTotal: "672.50", vatRate: "8.1", vatAmount: "54.47", grossTotal: "726.97", ...invoice } }] as ClaimAnalysis["documents"];
 
 describe("invoice audit in the analysis", () => {
   const lines = [
-    line("Arbeit Sanitärmonteur", "172.50", "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50", { quantity: "1.5", unit: "h", unitPrice: "115.00" }),
-    line("Bautrockner Miete", "500.00", "Bautrockner Miete 5 Tag à CHF 90.00 CHF 500.00", { quantity: "5", unit: "Tag", unitPrice: "90.00" }),
+    line("Arbeit Sanitärmonteur", "172.50", "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50", { quantity: "1.5", unitPrice: "115.00" }),
+    line("Bautrockner Miete", "500.00", "Bautrockner Miete 5 Tag à CHF 90.00 CHF 500.00", { quantity: "5", unitPrice: "90.00" }),
   ];
 
   it("checks the figures the model read and cites the line", () => {
@@ -55,6 +55,13 @@ describe("invoice audit in the analysis", () => {
     const { findings, audit } = auditInvoices(unconfirmed, doc({ netTotal: "999.00" }), input);
     expect(findings.map((f) => f.code)).not.toContain("NET_SUM_MISMATCH");
     expect(audit.documents[0]).toMatchObject({ checkedLines: 1, totalLines: 2 });
+  });
+
+  it("reads unit, UID and IBAN deterministically, not from the model", () => {
+    const withIds = { ...input, documents: [{ ...input.documents[0], text: `${text}\nMWST-Nr. CHE-123.456.789 MWST\nIBAN CH93 0076 2011 6238 5295 7` }] };
+    const { findings } = auditInvoices(lines, doc(), withIds);
+    expect(findings.map((f) => f.code)).toContain("UID_INVALID"); // check digit of 789 is wrong
+    expect(findings.map((f) => f.code)).not.toContain("IBAN_INVALID");
   });
 
   it("treats an unread VAT line as unknown, not as zero", () => {

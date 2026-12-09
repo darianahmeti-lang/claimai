@@ -59,9 +59,10 @@ manuell zuordnen». Unter 0.45 wird nicht zugeordnet.
 ## Einbindung in die KI-Analyse
 
 Prompt `claim-analysis-v2.2`: Das Modell liest je Position zusätzlich
-Menge, Einheit, Einzelpreis und MWST-Satz und je Rechnung/Offerte
-Rechnungsnummer, UID, IBAN, Zwischensumme, MWST-Satz, MWST-Betrag und Total
-– wörtlich wie gedruckt, ohne zu rechnen oder zu korrigieren. Fehlende
+Menge und Einzelpreis und je Rechnung/Offerte Rechnungsnummer,
+Zwischensumme, MWST-Satz, MWST-Betrag und Total – wörtlich wie gedruckt,
+ohne zu rechnen oder zu korrigieren. Einheit (aus dem bestätigten Zitat),
+UID und IBAN (per Muster aus dem Text) liest ClaimAI selbst. Fehlende
 Angaben sind leer (keine `null`, damit das Schema unter Anthropics Grenze
 von 16 Union-Feldern bleibt).
 
@@ -108,7 +109,26 @@ der QR-Inhalt kommt aus einem simulierten Decoder. Mit der Demo-Simulation
 (feste Muster, kein Modell) ergibt die Kette 100 % Precision/Recall, 0
 Fehlalarme, 12/12 Vergleiche und 630/630 korrekt gelesene Zahlen – das
 prüft die Kette, nicht ein Modell. Beide Werte sind als Unit-Tests
-festgehalten. Der Lauf mit einem echten Modell steht aus (Kosten, Freigabe).
+festgehalten.
+
+**Live-Probeläufe mit Claude Sonnet 5.5** (9.12.2026, synthetische Fälle,
+je 5 Fälle – Proben, keine Aussage über das ganze Fallset):
+
+| Lauf | Fälle | Ergebnis | Zahlen korrekt gelesen | Tokens Ein/Aus | Kosten ca. |
+|---|---|---|---|---|---|
+| Rechnungen | INV-001–005 (sauber, Rundung, Positions-, Summen-, MWST-Fehler) | 4/4 Fehler gefunden, 0 Fehlalarme | 65/65 | 26'174 / 20'114 | USD 0.25 |
+| Offerte ↔ Rechnung | INV-012–016 (unverändert, umformuliert, Menge, Preis, neue Position) | 5/5 Vergleiche exakt, 0 Fehlalarme | 133/133 | 27'740 / 25'061 | USD 0.31 |
+
+Latenz je Fall 20–40 s, weil die ganze Schadenanalyse (Zusammenfassung,
+Antwortentwurf usw.) mitläuft; davon entfallen rund 4'000 Ausgabe-Tokens
+auf Text, den eine reine Rechnungsprüfung nicht braucht.
+
+Ein erster Live-Lauf scheiterte (HTTP 400, «compiled grammar is too
+large»): Das Antwortschema mit Einheit, MWST je Position, UID und IBAN als
+Modellfeldern war für Anthropics Structured Outputs zu gross. UID und IBAN
+werden seither per festem Muster aus dem Text gelesen (zuverlässiger als
+ein Modell), die Einheit aus dem bestätigten Zitat. Ein Test hält die live
+geprüfte Schemaform fest.
 
 ## Grenzen (bekannt)
 

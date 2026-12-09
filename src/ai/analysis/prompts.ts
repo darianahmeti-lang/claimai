@@ -77,10 +77,11 @@ NORMALISED FORMATS
   claimant's vehicle. canton only if the canton is named or abbreviated in a source — never derived from a town or postal code.
 - claimedAmount is the total amount the claimant asks for, as stated in the claim form or a document. Cite the claim form
   AND the document that states a total (invoice, quote), if both exist; if they differ, also report an INCONSISTENCY.
-  lineItems are the individual positions of invoices or quotes: amount is the position total; also give quantity and unit
-  as printed (e.g. "2.5", "h"), unitPrice (normalised amount) and vatRate (e.g. "8.1") where the line states them, else "".
-- documents[].invoice, for invoices and quotes only (all "" otherwise): number, issuerUid (CHE-…), iban, netTotal (subtotal
-  before VAT), vatRate, vatAmount and grossTotal (total payable), as printed and normalised; "" for anything not printed.
+  lineItems are the individual positions of invoices or quotes: amount is the position total; also give quantity as
+  printed (e.g. "2.5") and unitPrice (normalised amount) where the line states them, else "".
+- documents[].invoice, for invoices and quotes only (all "" otherwise): number (invoice or quote number), netTotal
+  (subtotal before VAT), vatRate (e.g. "8.1"), vatAmount and grossTotal (total payable), as printed and normalised;
+  "" for anything not printed.
 - Copy every figure exactly as printed, even if it looks wrong. Never compute, correct or complete a figure: ClaimAI
   recalculates invoices itself, and a corrected figure would hide the error it must find.
 

@@ -45,13 +45,26 @@ type Lines = ClaimAnalysis["lineItems"];
 type Docs = ClaimAnalysis["documents"];
 
 const SUM_RULES = new Set(["NET_SUM_MISMATCH", "GROSS_SUM_MISMATCH"]);
-const alnum = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 function numberIn(text: string, value: string): boolean {
   const n = value.trim();
   if (!/^\d+(?:[.,]\d+)?$/.test(n)) return false;
   const variants = [n, n.replace(".", ","), n.replace(",", ".")];
   return variants.some((v) => new RegExp(String.raw`(^|[^\d.,])${v.replace(/[.,]/g, "[.,]")}(?![\d])`).test(text));
+}
+
+/** The unit word right after a quantity in a quote ("2.5 h", "18,5 m²"). */
+function unitAfter(quote: string, quantity: string): string | null {
+  const q = quantity.replace(/[.,]/g, "[.,]");
+  const m = new RegExp(String.raw`(?:^|[^\d.,])${q}\s*([A-Za-zÀ-ÿ²³][A-Za-zÀ-ÿ²³.]{0,9})`).exec(quote);
+  return m ? m[1].replace(/\.$/, "") : null;
+}
+
+/** UID (CHE-…) and IBAN as printed in a document's text, found by their format. */
+export function printedIdentifiers(text: string): { issuerUid: string | null; iban: string | null } {
+  const uid = /CHE[-\s]?\d{3}[.\s]?\d{3}[.\s]?\d{3}/i.exec(text)?.[0] ?? null;
+  const iban = /\b(?:CH|LI)\d{2}(?:\s?[0-9A-Z]{4}){4}\s?[0-9A-Z]\b/.exec(text)?.[0] ?? null;
+  return { issuerUid: uid && normalizeUid(uid) ? uid : null, iban: iban && normalizeIban(iban) ? iban : null };
 }
 
 function rateIn(text: string, rate: string): number | null {
@@ -92,13 +105,14 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       if (li.verification !== "VERIFIED") continue;
       const found = (li.evidence as VerifiedEvidence[]).filter((e) => e.found);
       const quotes = found.map((e) => e.quote);
+      const quantity = li.quantity && quotes.some((q) => numberIn(q, li.quantity)) ? li.quantity.replace(",", ".") : null;
       lines.push({
         description: li.description,
         totalRappen: parseRappen(li.amount),
-        quantity: li.quantity && quotes.some((q) => numberIn(q, li.quantity)) ? li.quantity.replace(",", ".") : null,
-        unit: li.unit || null,
+        quantity,
+        // The unit is read from the confirmed quote itself: the word right after the quantity.
+        unit: quantity ? quotes.map((q) => unitAfter(q, quantity)).find((u) => u !== null) ?? null : null,
         unitPriceRappen: li.unitPrice && quotes.some((q) => quoteSupports("amount", li.unitPrice, q)) ? parseRappen(li.unitPrice) : null,
-        vatRateBp: li.vatRate ? quotes.map((q) => rateIn(q, li.vatRate)).find((x) => x !== null) ?? null : null,
       });
       evidenceOf.push(found);
     }
@@ -123,10 +137,8 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
     };
     const audit = [
       ...checkInvoiceArithmetic(data).filter((f) => complete || !SUM_RULES.has(f.rule)),
-      ...checkIssuerIdentifiers({
-        issuerUid: inv.issuerUid && normalizeUid(inv.issuerUid) && alnum(text).includes(alnum(inv.issuerUid)) ? inv.issuerUid : null,
-        iban: inv.iban && normalizeIban(inv.iban) && alnum(text).includes(alnum(inv.iban)) ? inv.iban : null,
-      }),
+      // UID and IBAN are read from the text by their fixed format, not by the model.
+      ...checkIssuerIdentifiers(printedIdentifiers(text)),
     ];
     for (const f of audit) {
       if (f.severity === "INFO") continue;
