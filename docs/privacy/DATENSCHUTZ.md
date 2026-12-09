@@ -119,6 +119,7 @@ Registrierung und Einladungen gesperrt. Tests: `retention-cleanup.integration`,
 | Private Ablage, Zugriff nur über kurzlebige signierte URLs oder Streaming nach Berechtigungsprüfung | umgesetzt | Download-Route; `document-preview` (E2E) |
 | Vorschau im Browser nur PDF/JPEG/PNG, mit eigener CSP | umgesetzt | `document-preview` (E2E) |
 | Verschlüsselung der Ablage im Ruhezustand | **Betrieb** | Bucket-Verschlüsselung beim Cloud-Anbieter |
+| Fingerabdrücke von Rechnungen (UID/IBAN des Rechnungsstellers + Rechnungsnummer, normalisiert) für die Suche nach doppelt eingereichten Rechnungen: kein Dokumentinhalt, nur im eigenen Mandanten abgeglichen, gelöschte Fälle ausgenommen, mit Dokument bzw. Fall gelöscht (Kaskade) | umgesetzt | `InvoiceFingerprint`; `invoice-duplicates.integration`; Mutationen `I1`–`I3` |
 
 ## 8. KI
 

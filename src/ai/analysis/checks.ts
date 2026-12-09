@@ -20,6 +20,11 @@ export interface CheckContext {
   duplicatesInOtherClaims: { documentId: string; filename: string; otherClaimNumber: string }[];
   /** Groups of documents of this claim with identical content. */
   duplicatesWithinClaim: { documentIds: string[]; filenames: string[] }[];
+  /**
+   * Invoices of this claim whose issuer and number match an invoice already
+   * held in another claim of the same tenant (by text, not by file).
+   */
+  duplicateInvoicesInOtherClaims?: { documentId: string; filename: string; otherClaimNumber: string; strength: "STRONG" | "POSSIBLE"; reasons: string[] }[];
   skippedDocuments: ClaimAnalysis["skippedDocuments"];
 }
 
@@ -201,6 +206,28 @@ export function runChecks(analysis: AnalysisCore, ctx: CheckContext): { findings
   if (amount !== null && amount > HIGH_AMOUNT_CHF && (claim.currency === "CHF" || ex.claimedAmount.currency === "CHF")) {
     findings.push(rule("HIGH_AMOUNT", "ANOMALY", "LOW", "Der Betrag liegt über CHF 10'000; die interne Kompetenzordnung beachten."));
   }
+  // The same invoice (issuer + number) in another claim, also as a different
+  // file. A byte-identical upload is already reported above.
+  const sameFile = new Set(ctx.duplicatesInOtherClaims.map((d) => d.documentId));
+  for (const dup of ctx.duplicateInvoicesInOtherClaims ?? []) {
+    if (sameFile.has(dup.documentId)) continue;
+    findings.push(
+      dup.strength === "STRONG"
+        ? rule(
+            "DUPLICATE_INVOICE_OTHER_CLAIM",
+            "ANOMALY",
+            "HIGH",
+            `Die Rechnung «${dup.filename}» wurde bereits in Fall ${dup.otherClaimNumber} eingereicht (${dup.reasons.join("; ")}). Prüfen, ob dieselbe Leistung zweimal geltend gemacht wird.`,
+          )
+        : rule(
+            "POSSIBLE_DUPLICATE_INVOICE_OTHER_CLAIM",
+            "ANOMALY",
+            "MEDIUM",
+            `Eine Rechnung mit ${dup.reasons.join("; ")} wie «${dup.filename}» liegt in Fall ${dup.otherClaimNumber}. Prüfen, ob es dieselbe Rechnung ist.`,
+          ),
+    );
+  }
+
   // Identical uploads repeat their positions by nature; count each content once.
   const copies = new Set(ctx.duplicatesWithinClaim.flatMap((g) => g.documentIds.slice(1)));
   // A quote lists the same positions as the invoice that follows it: that is
@@ -272,5 +299,5 @@ export function runChecks(analysis: AnalysisCore, ctx: CheckContext): { findings
 }
 
 /** Rule codes that send a claim to a specialist unit, whatever the model said. */
-export const REFER_CODES = new Set(["DUPLICATE_DOCUMENT_OTHER_CLAIM"]);
+export const REFER_CODES = new Set(["DUPLICATE_DOCUMENT_OTHER_CLAIM", "DUPLICATE_INVOICE_OTHER_CLAIM"]);
 

@@ -7,3 +7,4 @@ export * from "@/domain/invoice/validate";
 export * from "@/domain/invoice/duplicates";
 export * from "@/domain/invoice/compare";
 export * from "@/domain/invoice/consistency";
+export * from "@/domain/invoice/text-identity";
