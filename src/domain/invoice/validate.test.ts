@@ -103,6 +103,12 @@ describe("invoice arithmetic", () => {
     expect(f[0].nextStep).toContain("zweimal erbracht");
   });
 
+  it("does not treat unknown VAT as no VAT when checking the total", () => {
+    expect(rules(invoice({ vat: undefined }))).toEqual([]);
+    expect(rules(invoice({ vat: [], grossRappen: 82250 }))).toEqual([]); // invoice without VAT
+    expect(rules(invoice({ vat: [], grossRappen: 88912 }))).toEqual(["GROSS_TOTAL_MISMATCH"]);
+  });
+
   it("skips checks it cannot do instead of guessing missing figures", () => {
     expect(checkInvoiceArithmetic({ lines: [{ description: "Pauschale" }] })).toEqual([]);
     expect(checkInvoiceArithmetic({ lines: [{ description: "Arbeit", quantity: "2", unitPriceRappen: 10000 }], netRappen: 20000 })).toEqual([]);

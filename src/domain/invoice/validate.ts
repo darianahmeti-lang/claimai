@@ -104,8 +104,9 @@ export function checkInvoiceArithmetic(invoice: InvoiceData): AuditFinding[] {
     }
   }
 
-  // 5. net + VAT (+ rounding) = gross; 5-Rappen rounding is normal in Switzerland
-  if (!invoice.pricesIncludeVat && invoice.netRappen != null && invoice.grossRappen != null && vatLines.every((v) => v.amountRappen != null)) {
+  // 5. net + VAT (+ rounding) = gross; 5-Rappen rounding is normal in Switzerland.
+  // Only when the VAT is known: an unread VAT line is not "no VAT".
+  if (!invoice.pricesIncludeVat && invoice.vat !== undefined && invoice.netRappen != null && invoice.grossRappen != null && vatLines.every((v) => v.amountRappen != null)) {
     const computed = invoice.netRappen + vatLines.reduce((s, v) => s + (v.amountRappen ?? 0), 0) + (invoice.roundingRappen ?? 0);
     const diff = invoice.grossRappen - computed;
     if (diff !== 0) {
