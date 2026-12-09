@@ -53,7 +53,7 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/jobs/handlers/invoice-duplicates.integration.test.ts"],
   },
   {
-    id: "F1-finding-review-tenant",
+    id: "R1-finding-review-tenant",
     protects: "A finding can be reviewed only within the caller's tenant",
     file: "src/services/finding-review-service.ts",
     find: `where: { id: runId, claimId, tenantId, claim: { deletedAt: null } }`,
@@ -61,7 +61,7 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/services/finding-review.integration.test.ts"],
   },
   {
-    id: "F2-finding-review-deleted",
+    id: "R2-finding-review-deleted",
     protects: "Findings of a deleted claim cannot be reviewed",
     file: "src/services/finding-review-service.ts",
     find: `where: { id: runId, claimId, tenantId, claim: { deletedAt: null } }`,
@@ -69,7 +69,7 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/services/finding-review.integration.test.ts"],
   },
   {
-    id: "F3-finding-review-reason",
+    id: "R3-finding-review-reason",
     protects: "Dismissing a finding needs a reason",
     file: "src/services/finding-review-service.ts",
     find: `if (input.decision === "DISMISSED" && !reason) {`,

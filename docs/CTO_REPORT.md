@@ -36,9 +36,10 @@ Begründung:
 | [#33](https://github.com/darianahmeti-lang/claimai/pull/33) | **Rechnungs-Benchmark** (36 Fälle), QR ↔ gedruckte Rechnung | #32 | grün |
 | [#34](https://github.com/darianahmeti-lang/claimai/pull/34) | **Einbindung in die KI-Analyse**, Prüfansicht, Demo-Fall | #31 (+#32/#33) | siehe PR |
 | [#35](https://github.com/darianahmeti-lang/claimai/pull/35) | **Doppelte Rechnungen über Fälle hinweg** (Migration, mandantengetrennt) | #34 | siehe PR |
-| #36 | **Prüfbericht** (druckbar / PDF), MWST-Prüfung ohne gedruckte Zwischensumme | #35 | siehe PR |
+| [#36](https://github.com/darianahmeti-lang/claimai/pull/36) | **Prüfbericht** (druckbar / PDF), MWST-Prüfung ohne gedruckte Zwischensumme | #35 | grün |
+| #37 | **Befunde einzeln bestätigen / verwerfen** (Migration, auditiert) | #36 | siehe PR |
 
-Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 (danach jeweils Basis auf
+Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 → #37 (danach jeweils Basis auf
 `main` umstellen).
 
 ### Neue Funktionen
@@ -63,6 +64,10 @@ Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 (danach j
   Ergebnis, Rechnungsprüfung, Befunden samt Fundstellen, offenen Fragen,
   Grenzen und dem Hinweis «keine Entscheidung»; nur für Mitarbeitende,
   jedes Öffnen im Audit-Log.
+- **Befunde bestätigen/verwerfen:** je Befund, Verwerfen nur mit
+  Begründung, jede Änderung im Audit-Log, im Prüfbericht ausgewiesen
+  («2 bestätigt, 1 verworfen, 0 offen»). Grundlage für Statistik «welche
+  Regel wird oft verworfen» und damit für gezieltes Nachschärfen.
 - **MWST-Prüfung ohne Zwischensumme:** Positionen = Total − MWST → netto,
   MWST wird nachgerechnet; Positionen = Total → «inkl. MWST». Sonst nichts
   hergeleitet.
@@ -86,9 +91,10 @@ Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 (danach j
 
 | Prüfung | Ergebnis |
 |---|---|
-| Unit + Integration (Stand #36) | 677/677 |
+| Unit + Integration (Stand #37) | 680/680 |
 | E2E Prüfbericht (Inhalt, Audit-Log, Druckansicht, Kunde 404, fremder Mandant 404) | bestanden; Gegenprobe ohne Kundensperre → rot |
-| Sicherheits-Mutationstests | 64/64 (neu: Mandantenfilter, gelöschte Fälle, Selbsttreffer bei Rechnungsduplikaten) |
+| E2E Befunde bestätigen/verwerfen (UI, Begründung, Bericht, Leserolle 403) | bestanden |
+| Sicherheits-Mutationstests | 67/67 (neu: Mandantenfilter, gelöschte Fälle, Selbsttreffer bei Rechnungsduplikaten; Befund-Bewertung) |
 | Migrationen | 13 auf leerer Datenbank angewendet, keine Abweichung zum Schema |
 | Typecheck / Lint | ok / 0 Fehler (8 Warnungen, unverändert) |
 | Produktionsbuild + Demo-Szenario im Build | ok, Ansicht per Screenshot kontrolliert |
@@ -123,8 +129,10 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
   Layout oder bestätigte Vision-Werte mit Kennzeichnung.
 - **QR-Code-Bild** wird noch nicht dekodiert (Inhalt wird geprüft, wenn
   vorhanden); Entscheid über eine Bibliothek offen.
-- **Befunde bestätigen/verwerfen** einzeln – fehlt. Prüfbericht als
-  druckbare Seite vorhanden (PDF über den Browser, kein Serverversand).
+- Prüfbericht als druckbare Seite (PDF über den Browser, kein
+  Serverversand); kein automatischer Versand an Dritte.
+- Auswertung «häufig verworfene Regeln» ist vorbereitet (Regelcode wird
+  gespeichert), aber noch keine Ansicht dafür.
 - **Referenzpreise** (ist der Stundenansatz marktüblich?) – bewusst nicht
   gebaut; nur über Partner/Datenlizenz sinnvoll.
 - Synonyme ohne gemeinsame Wörter werden nicht zugeordnet (als «neu /
@@ -137,8 +145,9 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
 ## 6. Was als Nächstes den grössten Mehrwert schafft
 
 1. **PRs #29–#35 freigeben und mergen** (Reihenfolge oben).
-2. **Befunde einzeln bestätigen/verwerfen** (fliesst in den Prüfbericht
-   und in die Benchmark-Rückmeldung).
+2. **Regel-Qualität sichtbar machen:** Ansicht «häufig verworfene Befunde
+   je Regel» für Admins – zeigt im Pilot, wo die Prüfung nachgeschärft
+   werden muss.
 3. **Schlanker Extraktionsaufruf** nur für Rechnungen, mit Kostenmessung
    (Sonnet 5.5 vs. Haiku 5.5 auf dem Rechnungs-Benchmark).
 4. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines

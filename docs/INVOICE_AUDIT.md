@@ -93,6 +93,10 @@ Ergebnis, Rechnungsprüfung, Befunde mit Fundstellen, offene Fragen und
 Grenzen auf einer druckbaren Seite zusammen («Drucken / als PDF
 speichern» im Browser, ohne zusätzliche Bibliothek); jedes Öffnen wird
 im Audit-Log als `DATA_EXPORTED` (`kind: CLAIM_REPORT`) erfasst.
+Jeder Befund lässt sich einzeln **bestätigen oder (mit Begründung)
+verwerfen** (`FindingReview`, Audit `AI_FINDING_REVIEWED`); Analyse,
+Empfehlung und Fall bleiben unverändert. Der Regelcode wird mitgespeichert,
+damit häufig verworfene Regeln sichtbar werden.
 Gescannte Rechnungen ohne Textebene werden noch nicht nachgerechnet.
 
 ## Doppelte Rechnungen über Fälle hinweg
