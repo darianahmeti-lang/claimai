@@ -37,16 +37,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const active = memberships.find((m) => m.tenantId === requested) ?? memberships[0];
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-slate-50 print:block print:bg-white">
       <a
         href="#inhalt"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:shadow"
       >
         Zum Inhalt springen
       </a>
-      <AppSidebar role={active.role} tenantName={active.tenant.name} />
+      <div className="print:hidden">
+        <AppSidebar role={active.role} tenantName={active.tenant.name} />
+      </div>
       {/* min-w-0: lets wide content (tables) scroll inside the page instead of widening it. */}
       <div className="flex min-w-0 flex-1 flex-col">
+        <div className="print:hidden">
         <TopBar
           user={session.user}
           tenants={memberships.map((m) => ({ id: m.tenantId, name: m.tenant.name, role: m.role }))}
@@ -54,6 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           role={active.role}
           tenantName={active.tenant.name}
         />
+        </div>
         {/* Outside production the environment holds seeded, synthetic
             records only — real customer data is refused at write time by
             the production gate. Saying so in the shell means a demo can
@@ -64,7 +68,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             Keine echten Kundendaten.
           </div>
         )}
-        <main id="inhalt" tabIndex={-1} className="min-w-0 flex-1 p-4 focus:outline-none md:p-6">{children}</main>
+        <main id="inhalt" tabIndex={-1} className="min-w-0 flex-1 p-4 focus:outline-none md:p-6 print:p-0">{children}</main>
       </div>
     </div>
   );

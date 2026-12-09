@@ -36,8 +36,9 @@ Begründung:
 | [#33](https://github.com/darianahmeti-lang/claimai/pull/33) | **Rechnungs-Benchmark** (36 Fälle), QR ↔ gedruckte Rechnung | #32 | grün |
 | [#34](https://github.com/darianahmeti-lang/claimai/pull/34) | **Einbindung in die KI-Analyse**, Prüfansicht, Demo-Fall | #31 (+#32/#33) | siehe PR |
 | [#35](https://github.com/darianahmeti-lang/claimai/pull/35) | **Doppelte Rechnungen über Fälle hinweg** (Migration, mandantengetrennt) | #34 | siehe PR |
+| #36 | **Prüfbericht** (druckbar / PDF), MWST-Prüfung ohne gedruckte Zwischensumme | #35 | siehe PR |
 
-Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 (danach jeweils Basis auf
+Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 (danach jeweils Basis auf
 `main` umstellen).
 
 ### Neue Funktionen
@@ -58,6 +59,13 @@ Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 (danach jeweils B
   Datei): Fingerabdruck aus UID/IBAN + Rechnungsnummer, ohne KI gelesen,
   nur im eigenen Mandanten abgeglichen; Befund «hoch», Vorschlag «an
   Spezialisten». Additive Migration `InvoiceFingerprint`.
+- **Prüfbericht** je Fall: eine druckbare Seite («als PDF speichern») mit
+  Ergebnis, Rechnungsprüfung, Befunden samt Fundstellen, offenen Fragen,
+  Grenzen und dem Hinweis «keine Entscheidung»; nur für Mitarbeitende,
+  jedes Öffnen im Audit-Log.
+- **MWST-Prüfung ohne Zwischensumme:** Positionen = Total − MWST → netto,
+  MWST wird nachgerechnet; Positionen = Total → «inkl. MWST». Sonst nichts
+  hergeleitet.
 - **In der KI-Analyse:** Rechnungsfelder im Prompt v2.2, Befunde in der
   Befundliste, Abschnitt «Rechnungsprüfung» in der Prüfansicht,
   sechster Demo-Fall.
@@ -71,12 +79,15 @@ Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 (danach jeweils B
 - Testdaten mit Widersprüchen (PLZ/Ort, MWST-Rundung, Kaufquittungen).
 - `DUPLICATE_LINE_ITEM` meldete Offerten-Positionen als Doppelverrechnung.
 - Neue npm-Sicherheitshinweise (cross-spawn kritisch) – Lockfile aktualisiert.
+- Rechnung ohne Zwischensumme mit falscher MWST (8.1 % auf CHF 1'372.50
+  als CHF 30.20) blieb ohne Befund – im eigenen E2E-Fall bemerkt, behoben.
 
 ## 3. Tests und Benchmarks (tatsächlich gelaufen)
 
 | Prüfung | Ergebnis |
 |---|---|
-| Unit + Integration (Stand #35) | 674/674 |
+| Unit + Integration (Stand #36) | 677/677 |
+| E2E Prüfbericht (Inhalt, Audit-Log, Druckansicht, Kunde 404, fremder Mandant 404) | bestanden; Gegenprobe ohne Kundensperre → rot |
 | Sicherheits-Mutationstests | 64/64 (neu: Mandantenfilter, gelöschte Fälle, Selbsttreffer bei Rechnungsduplikaten) |
 | Migrationen | 13 auf leerer Datenbank angewendet, keine Abweichung zum Schema |
 | Typecheck / Lint | ok / 0 Fehler (8 Warnungen, unverändert) |
@@ -112,7 +123,8 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
   Layout oder bestätigte Vision-Werte mit Kennzeichnung.
 - **QR-Code-Bild** wird noch nicht dekodiert (Inhalt wird geprüft, wenn
   vorhanden); Entscheid über eine Bibliothek offen.
-- **Befunde bestätigen/verwerfen** einzeln, **PDF-Prüfbericht** – fehlen.
+- **Befunde bestätigen/verwerfen** einzeln – fehlt. Prüfbericht als
+  druckbare Seite vorhanden (PDF über den Browser, kein Serverversand).
 - **Referenzpreise** (ist der Stundenansatz marktüblich?) – bewusst nicht
   gebaut; nur über Partner/Datenlizenz sinnvoll.
 - Synonyme ohne gemeinsame Wörter werden nicht zugeordnet (als «neu /
@@ -125,8 +137,8 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
 ## 6. Was als Nächstes den grössten Mehrwert schafft
 
 1. **PRs #29–#35 freigeben und mergen** (Reihenfolge oben).
-2. **Befunde bestätigen/verwerfen + PDF-Prüfbericht** – macht das Ergebnis
-   im Alltag nutzbar und weitergebbar.
+2. **Befunde einzeln bestätigen/verwerfen** (fliesst in den Prüfbericht
+   und in die Benchmark-Rückmeldung).
 3. **Schlanker Extraktionsaufruf** nur für Rechnungen, mit Kostenmessung
    (Sonnet 5.5 vs. Haiku 5.5 auf dem Rechnungs-Benchmark).
 4. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines

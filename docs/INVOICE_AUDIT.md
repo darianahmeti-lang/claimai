@@ -74,12 +74,25 @@ hat, wird weggelassen und die betroffene Prüfung übersprungen. Wurden
 nicht alle Positionen bestätigt, werden sie nicht gegen die Zwischensumme
 summiert; eine nicht gelesene MWST gilt als unbekannt, nicht als null.
 
+Steht **keine Zwischensumme** auf der Rechnung, zeigen die bestätigten
+Positionen, wie sie gerechnet ist – ebenfalls nur aus gedruckten Zahlen:
+Ergeben sie genau «Total minus MWST», sind es Nettopreise, und die MWST
+wird auf ihrer Summe nachgerechnet. Ergeben sie genau das Total, ist die
+MWST darin enthalten (Prüfung als «inkl. MWST»). Passt keines von beiden,
+fehlt eine Position oder ist eine nicht bestätigt, wird nichts hergeleitet
+und keine MWST geprüft.
+
 Befunde erscheinen als Regelbefunde in der Analyse und können die
 Empfehlung nur verschärfen. Liegen Offerte und Rechnung vor, werden sie
 verglichen: geänderte und neue Positionen als Hinweis (tief), Mehrkosten
 über 10 % gegenüber der Offerte als Widerspruch (mittel,
 `ESTIMATE_EXCEEDED`). Die Prüfansicht zeigt einen Abschnitt
 «Rechnungsprüfung» (nachgerechnete Positionen, Gegenüberstellung).
+Der **Prüfbericht** (`/app/claims/[id]/bericht`, nur Mitarbeitende) fasst
+Ergebnis, Rechnungsprüfung, Befunde mit Fundstellen, offene Fragen und
+Grenzen auf einer druckbaren Seite zusammen («Drucken / als PDF
+speichern» im Browser, ohne zusätzliche Bibliothek); jedes Öffnen wird
+im Audit-Log als `DATA_EXPORTED` (`kind: CLAIM_REPORT`) erfasst.
 Gescannte Rechnungen ohne Textebene werden noch nicht nachgerechnet.
 
 ## Doppelte Rechnungen über Fälle hinweg

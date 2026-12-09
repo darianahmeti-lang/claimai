@@ -98,4 +98,35 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
   await expect(page.getByText(/Entscheidung gespeichert/)).toBeVisible();
 
   await page.screenshot({ path: "test-results/ai-analysis-panel.png", fullPage: true });
+
+  // The audit report: same results on one printable page, opening it is logged.
+  await page.getByRole("link", { name: "Prüfbericht" }).click();
+  await expect(page).toHaveURL(new RegExp(`/app/claims/${claim.id}/bericht$`));
+  await expect(page.getByRole("heading", { name: `Schadenfall ${claim.claimNumber}` })).toBeVisible();
+  await expect(page.getByText("keine Entscheidung", { exact: false })).toBeVisible();
+  await expect(page.getByText("Prüfung mit besonderem Augenmerk")).toBeVisible();
+  await expect(page.getByText(/Einschätzung der Sachbearbeitung: abweichend eingeschätzt/)).toBeVisible();
+  await expect(page.getByText(/Gemeldet sind CHF 1800.00, belegt sind CHF 1402.70/)).toBeVisible();
+  await expect(page.getByText("rechnung-sanitaer.pdf").first()).toBeVisible();
+  // No subtotal on the invoice: the lines add up to total minus VAT, so the VAT is recomputed on them.
+  await expect(page.getByText(/MWST 8.1 % auf CHF 1.372.50 ergibt CHF 111.17, ausgewiesen sind CHF 30.20/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Drucken / als PDF speichern" })).toBeVisible();
+  const logged = await prisma.auditLog.findFirst({ where: { tenantId: tenant.tenantId, action: "DATA_EXPORTED", targetId: claim.id } });
+  expect(logged?.metadata).toMatchObject({ kind: "CLAIM_REPORT" });
+  await page.screenshot({ path: "test-results/claim-report.png", fullPage: true });
+
+  // Printed, the app's navigation is not on the page.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("button", { name: "Drucken / als PDF speichern" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Zurück zum Fall" })).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+
+  // Another insurer's staff cannot open it.
+  const other = await onboardTenant(baseURL, prisma, "ai-v2-other");
+  const otherApi = await clientForUser(baseURL, prisma, other.adminUserId);
+  const otherToken = (await otherApi.storageState()).cookies.find((c) => c.name === "claimai_session")!.value;
+  await page.context().clearCookies();
+  await page.context().addCookies([{ name: "claimai_session", value: otherToken, domain, path: "/" }]);
+  const foreign = await page.goto(`/app/claims/${claim.id}/bericht`);
+  expect(foreign?.status()).toBe(404);
 });
