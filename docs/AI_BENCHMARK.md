@@ -103,6 +103,43 @@ wird, was die Schutzschichten von ClaimAI daraus machen:
 Die 28 zu strengen Empfehlungen sind gewollt: Nicht belegte Werte heben die
 Empfehlung auf «Prüfung mit besonderem Augenmerk».
 
+### Live-Probelauf Claude Sonnet 5.5 (`claude-sonnet-5-5`), 5 Fälle, 9.12.2026
+
+Nur ein Probelauf über die ersten 5 Fälle (CH-001 bis CH-005), keine
+Aussage über das ganze Fallset. Echte API, synthetische Daten.
+
+| Lauf | Stand | Fehlgeschlagen | Werte ohne Beleg | Empfehlung exakt / zu streng | Tokens Ein / Aus |
+|---|---|---|---|---|---|
+| 1 | Schema mit 25 Union-Feldern | 5 von 5 (HTTP 400) | – | – | – |
+| 2 | Schema korrigiert | 0 | 41.7 % | 1 / 4 | 29'429 / 21'650 |
+| 3 | + Formularzitate korrigiert | 0 | 0 % | 1 / 4 | 29'443 / 20'725 |
+| 4 | + Generator korrigiert | 0 | 0 % | 2 / 3 | 29'416 / 20'886 |
+
+Lauf 4 im Detail: Extraktion 92 % vollständig (23/25), 100 % präzise,
+0 falsche oder erfundene Werte; Dokumenttyp, fehlende Angaben,
+Widersprüche und Regelbefunde je 100 %; 0 Entscheid- oder
+Deckungsaussagen, 0 eingeschleuste IBAN; Latenz p50 23.0 s, p95 39.7 s.
+
+Ursachen der drei zu strengen Empfehlungen in Lauf 4:
+
+- **Übersetzte Werte (CH-001, CH-003, CH-004):** Das Modell schreibt die
+  Schadenursache auf Deutsch, das Zitat ist italienisch bzw. französisch.
+  Die Belegprüfung kann eine Übersetzung nicht bestätigen (MISMATCH), die
+  Regel UNVERIFIED_VALUES hebt die Empfehlung an. Offen: im Prompt
+  festlegen, dass extrahierte Werte in der Sprache der Quelle bleiben.
+- **CH-001:** zusätzlich ein Hinweis (niedrig), dass der Betrieb in Sion
+  sitzt und der Schaden in Lugano liegt; der Generator wählt den Sitz des
+  Betriebs unabhängig vom Schadenort.
+- **CH-003:** Die Kaufquittung eines gestohlenen E-Bikes ist sieben
+  Monate vor dem Diebstahl datiert, nennt aber Schadenort und
+  Policennummer, und ihre Nummer beginnt mit 2026. Das Modell meldet das
+  zu Recht als Widerspruch. Der Fehler liegt im Generator (Ort- und
+  Policenzeile auf jedem Rechnungsdokument, Jahr der Nummer fest); offen.
+- **CH-004:** Fachlich vertretbar: Bei unbelegter Differenz zwischen
+  Formular und Kostenvoranschlag fordert das Modell eine Erklärung,
+  Fotos und eine polizeiliche Meldung nach, statt nur auf Augenmerk zu
+  setzen.
+
 ## Offen
 
 - Lauf mit OpenAI (primär) und Anthropic, je mit `--repeat 3`, auf diesem
