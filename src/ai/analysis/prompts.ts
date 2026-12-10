@@ -26,6 +26,8 @@ export interface PromptDocument {
   /** Pages or the photo itself, sent to vision-capable models. */
   images: { mimeType: "image/png" | "image/jpeg"; base64: string; page: number | null }[];
   truncated: boolean;
+  /** Swiss QR Code payload read from the file (not shown to the model; used by the invoice audit). */
+  qrBillPayload?: string | null;
 }
 
 export interface PromptInput {

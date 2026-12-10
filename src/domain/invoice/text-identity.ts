@@ -1,5 +1,6 @@
 import { normalizeIban, normalizeUid } from "@/domain/invoice/identifiers";
 import { invoiceFingerprints, type Fingerprint, type InvoiceIdentity } from "@/domain/invoice/duplicates";
+import { parseQrBill } from "@/domain/invoice/qr-bill";
 
 /**
  * Identity of an invoice read from its text by fixed formats, without AI:
@@ -37,3 +38,31 @@ export function invoiceFingerprintsFromText(text: string): Fingerprint[] {
   const identity = invoiceIdentityFromText(text);
   return identity ? invoiceFingerprints(identity) : [];
 }
+
+/**
+ * Fingerprints from the invoice's Swiss QR Code: payment reference, account,
+ * amount and (Swico) invoice number, UID and date. Works for photos and scans
+ * too, where there is no text layer to read the invoice number from.
+ */
+export function invoiceFingerprintsFromQr(payload: string | null | undefined): Fingerprint[] {
+  if (!payload) return [];
+  const parsed = parseQrBill(payload);
+  if (!parsed.ok) return [];
+  const qr = parsed.data;
+  return invoiceFingerprints({
+    iban: qr.iban,
+    paymentReference: qr.reference,
+    invoiceNumber: qr.billing?.invoiceNumber ?? null,
+    issuerUid: qr.billing?.uid ?? null,
+    grossRappen: qr.amountRappen,
+    documentDate: qr.billing?.invoiceDate ?? null,
+  });
+}
+
+/** All fingerprints of a document, from its text and its QR code, without duplicates. */
+export function documentFingerprints(text: string, qrBillPayload: string | null | undefined): Fingerprint[] {
+  const byKey = new Map<string, Fingerprint>();
+  for (const f of [...invoiceFingerprintsFromText(text), ...invoiceFingerprintsFromQr(qrBillPayload)]) if (!byKey.has(f.key)) byKey.set(f.key, f);
+  return [...byKey.values()];
+}
+

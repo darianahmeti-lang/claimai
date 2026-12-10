@@ -472,6 +472,8 @@ model Document {
   extractionVersion  String?
   ocrProvider        String?
   extractedText      String?
+  // Payload of the Swiss QR Code (payment part), read from the file at upload; null if there is none.
+  qrBillPayload     String?
 
   rejectionReason    String?
 

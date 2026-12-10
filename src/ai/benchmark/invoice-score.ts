@@ -7,7 +7,7 @@ import type { InvoiceData } from "@/domain/invoice/types";
 import type { InvoiceCase, InvoiceDocument } from "@/ai/benchmark/invoice-cases";
 import type { ClaimAnalysis } from "@/ai/analysis/schema";
 import type { CheckContext } from "@/ai/analysis/checks";
-import { parseRappen as parseAmount, parseRateBp } from "@/domain/invoice/money";
+import { parseRappen as parseAmount } from "@/domain/invoice/money";
 import { printedIdentifiers } from "@/ai/analysis/invoice-audit";
 
 /**
@@ -171,6 +171,8 @@ export function invoiceCaseContext(c: InvoiceCase): CheckContext {
         text: d.text.join("\n"),
         images: [],
         truncated: false,
+        // What the QR reader returns for the file (src/ai/analysis/qr-reader.ts; tested on rendered PDFs and photos).
+        qrBillPayload: d.kind === "INVOICE" ? d.qrPayload : null,
       })),
     },
     reportedAt: new Date("2026-01-03T09:00:00Z"),
@@ -194,30 +196,10 @@ export function auditFromAnalysis(c: InvoiceCase, analysis: Pick<ClaimAnalysis, 
   const docAudit = (kind: "quote" | "invoice") => audit?.documents.find((d) => d.documentId === id(kind));
   const doc = (kind: "quote" | "invoice") => analysis.documents.find((d) => d.documentId === id(kind));
 
-  // The QR code is read by a decoder, not the model: check its data against what the model read as printed.
+  // QR code against the printed invoice happens inside the audit (invoice-audit.ts), as in the product.
   const inv = doc("invoice");
   const invoiceRules = (docAudit("invoice")?.findings ?? []).map((f) => f.rule);
   const qr = c.invoice.qrPayload ? parseQrBill(c.invoice.qrPayload) : null;
-  if (qr?.ok && inv) {
-    const text = c.invoice.text.join("\n");
-    const alnum = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const printed = (v: string) => (v && alnum(text).includes(alnum(v)) ? v : null);
-    const ids = printedIdentifiers(text);
-    invoiceRules.push(
-      ...crossCheckQrBill(
-        {
-          issuerUid: ids.issuerUid,
-          iban: ids.iban,
-          invoiceNumber: printed(inv.invoice.number),
-          documentDate: inv.dateVerification === "VERIFIED" ? inv.documentDate : null,
-          grossRappen: parseAmount(inv.invoice.grossTotal),
-          currency: "CHF",
-          vatRatesBp: inv.invoice.vatRate ? [parseRateBp(inv.invoice.vatRate)].filter((x): x is number => x !== null) : [],
-        },
-        qr.data,
-      ).map((f) => f.rule),
-    );
-  }
   const printedIds = printedIdentifiers(c.invoice.text.join("\n"));
   const identity: InvoiceIdentity = {
     issuerUid: printedIds.issuerUid,

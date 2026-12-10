@@ -1,5 +1,6 @@
 import { checkInvoiceArithmetic } from "@/domain/invoice/validate";
-import { checkIssuerIdentifiers } from "@/domain/invoice/consistency";
+import { checkIssuerIdentifiers, crossCheckQrBill } from "@/domain/invoice/consistency";
+import { parseQrBill } from "@/domain/invoice/qr-bill";
 import { compareEstimateWithInvoice, type ComparisonResult } from "@/domain/invoice/compare";
 import { formatRappen, parseRappen, parseRateBp } from "@/domain/invoice/money";
 import type { AuditFinding, InvoiceData, InvoiceLine } from "@/domain/invoice/types";
@@ -29,6 +30,18 @@ export interface InvoiceAuditDocument {
   totalLines: number;
   /** Net, VAT and gross total all confirmed in the text. */
   totalsChecked: boolean;
+  /** The invoice's Swiss QR Code, read from the file without AI; null if it has none. */
+  qrBill?: {
+    valid: boolean;
+    iban: string | null;
+    isQrIban: boolean;
+    amountRappen: number | null;
+    currency: string | null;
+    reference: string | null;
+    creditorName: string | null;
+    /** Which printed values it could be compared with (only values confirmed in the text). */
+    comparedWith: ("amount" | "account" | "invoiceNumber" | "uid" | "date" | "vat")[];
+  } | null;
   findings: AuditFinding[];
 }
 
@@ -82,6 +95,69 @@ function pricingBasis(lines: InvoiceLine[], vatRappen: number, grossRappen: numb
   if (vatRappen > 0 && sum === grossRappen - vatRappen) return "NET";
   if (sum === grossRappen) return "GROSS";
   return null;
+}
+
+const alnum = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * The invoice's QR code against what the invoice prints. Only printed values
+ * confirmed in the text take part: a figure the model misread is left out,
+ * never compared. A code that is not a valid Swiss QR-bill is reported.
+ */
+function qrBillAudit(
+  payload: string | null,
+  ctx: { text: string; doc: Docs[number]; ids: { issuerUid: string | null; iban: string | null }; gross: number | null; rate: number | null; documentDate: string | null },
+): { summary: NonNullable<InvoiceAuditDocument["qrBill"]>; findings: AuditFinding[] } | null {
+  if (!payload) return null;
+  const parsed = parseQrBill(payload);
+  if (!parsed.ok) {
+    return {
+      summary: { valid: false, iban: null, isQrIban: false, amountRappen: null, currency: null, reference: null, creditorName: null, comparedWith: [] },
+      findings: [
+        {
+          rule: "QR_BILL_INVALID",
+          severity: "LOW",
+          lineIndex: null,
+          expectedRappen: null,
+          actualRappen: null,
+          differenceRappen: null,
+          confidence: "DETERMINISTIC",
+          message: `Der QR-Code der Rechnung entspricht nicht dem Swiss-QR-Standard: ${parsed.errors[0] ?? "unbekannter Fehler"}`,
+          nextStep: "Zahlungsdaten nicht aus diesem QR-Code übernehmen; korrekte QR-Rechnung beim Rechnungssteller anfordern.",
+        },
+      ],
+    };
+  }
+  const qr = parsed.data;
+  const hasChf = /\bCHF\b/.test(ctx.text);
+  const hasEur = /\bEUR\b/.test(ctx.text);
+  const printedNumber = ctx.doc.invoice.number && alnum(ctx.text).includes(alnum(ctx.doc.invoice.number)) ? ctx.doc.invoice.number : null;
+  const printed = {
+    issuerUid: ctx.ids.issuerUid,
+    iban: ctx.ids.iban,
+    invoiceNumber: printedNumber,
+    documentDate: ctx.documentDate,
+    grossRappen: ctx.gross,
+    currency: hasChf !== hasEur ? (hasChf ? "CHF" : "EUR") : null,
+    vatRatesBp: ctx.rate !== null ? [ctx.rate] : [],
+  };
+  const comparedWith: NonNullable<InvoiceAuditDocument["qrBill"]>["comparedWith"] = [];
+  if (printed.grossRappen !== null && qr.amountRappen !== null) comparedWith.push("amount");
+  if (printed.iban) comparedWith.push("account");
+  if (qr.billing?.invoiceNumber && printed.invoiceNumber) comparedWith.push("invoiceNumber");
+  if (qr.billing?.uid && printed.issuerUid) comparedWith.push("uid");
+  if (qr.billing?.invoiceDate && printed.documentDate) comparedWith.push("date");
+  if (qr.billing?.vat.length && printed.vatRatesBp.length) comparedWith.push("vat");
+  return {
+    summary: { valid: true, iban: qr.iban, isQrIban: qr.isQrIban, amountRappen: qr.amountRappen, currency: qr.currency, reference: qr.reference, creditorName: qr.creditor.name || null, comparedWith },
+    findings: crossCheckQrBill(printed, qr),
+  };
+}
+
+/** The printed line a QR finding refers to (account, UID or invoice number). */
+function qrEvidenceLine(rule: string, lines: string[], ids: { issuerUid: string | null; iban: string | null }, number: string): string | undefined {
+  const needle = rule === "QR_IBAN_MISMATCH" ? ids.iban : rule === "QR_UID_MISMATCH" ? ids.issuerUid : rule === "QR_INVOICE_NUMBER_MISMATCH" ? number : null;
+  return needle ? lines.find((l) => alnum(l).includes(alnum(needle))) : undefined;
 }
 
 function finding(f: AuditFinding, documentId: string, evidence: VerifiedEvidence[]): Finding {
@@ -147,16 +223,22 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       vat: rate !== null ? [{ rateBp: rate, amountRappen: vatAmount, ...(pricing === "GROSS" ? { baseRappen: gross } : {}) }] : undefined,
       grossRappen: gross,
     };
+    const ids = printedIdentifiers(text);
     const audit = [
       ...checkInvoiceArithmetic(data).filter((f) => complete || !SUM_RULES.has(f.rule)),
       // UID and IBAN are read from the text by their fixed format, not by the model.
-      ...checkIssuerIdentifiers(printedIdentifiers(text)),
+      ...checkIssuerIdentifiers(ids),
     ];
+    const qr = doc.documentType === "INVOICE" ? qrBillAudit(input.documents.find((d) => d.documentId === doc.documentId)?.qrBillPayload ?? null, { text, doc, ids, gross, rate, documentDate: data.documentDate ?? null }) : null;
+    if (qr) audit.push(...qr.findings);
     for (const f of audit) {
       if (f.severity === "INFO") continue;
       const lineEvidence = f.lineIndex !== null ? evidenceOf[f.lineIndex] ?? [] : [];
-      const amountLine = f.actualRappen !== null ? rawLines.find((l) => quoteSupports("amount", formatRappen(f.actualRappen!, "").trim(), l)) : undefined;
-      const evidence = lineEvidence.length ? lineEvidence : amountLine ? [{ source: "DOCUMENT" as const, documentId: doc.documentId, quote: amountLine.slice(0, 300), found: true }] : [];
+      // For a QR finding the printed side is the evidence (the QR content is in the message).
+      const printedAmount = f.rule.startsWith("QR_") ? f.expectedRappen : f.actualRappen;
+      const amountLine = printedAmount !== null ? rawLines.find((l) => quoteSupports("amount", formatRappen(printedAmount, "").trim(), l)) : undefined;
+      const printedLine = amountLine ?? (f.rule.startsWith("QR_") ? qrEvidenceLine(f.rule, rawLines, ids, doc.invoice.number) : undefined);
+      const evidence = lineEvidence.length ? lineEvidence : printedLine ? [{ source: "DOCUMENT" as const, documentId: doc.documentId, quote: printedLine.slice(0, 300), found: true }] : [];
       findings.push(finding(f, doc.documentId, evidence));
     }
     auditDocs.push({
@@ -166,6 +248,7 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       checkedLines: lines.length,
       totalLines: own.length,
       totalsChecked: (net !== null || pricing !== null) && gross !== null && (rate === null || vatAmount !== null),
+      qrBill: qr?.summary ?? null,
       findings: audit,
     });
   }
