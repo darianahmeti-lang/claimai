@@ -1,6 +1,6 @@
 import type { AIProvider, AnalyzeInput, ProviderResult } from "@/ai/provider";
 import type { Evidence, ModelAnalysis } from "@/ai/analysis/schema";
-import { claimFormText } from "@/ai/analysis/prompts";
+import { claimFormValueLines } from "@/ai/analysis/prompts";
 import {
   cantonMentions,
   formatAmount,
@@ -102,7 +102,7 @@ function postalAndMunicipality(text: string): { postalCode: string; municipality
 
 export function mockAnalysis(input: AnalyzeInput): ModelAnalysis {
   const { claim } = input;
-  const formLines = linesOf(claimFormText(input), null);
+  const formLines = linesOf(claimFormValueLines(input), null);
   const docLines = input.documents.flatMap((d) => linesOf(d.text, d.documentId));
   const formDate = claim.incidentDate.slice(0, 10);
 
