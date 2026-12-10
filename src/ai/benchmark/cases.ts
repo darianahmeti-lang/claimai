@@ -461,17 +461,23 @@ export function generateCases(count = 60, seed = 20261126): BenchmarkCase[] {
     let mainType: DocType = scenario.mainDoc === "INVENTORY" ? "INVENTORY" : scenario.mainDoc === "TRAVEL" ? "TRAVEL" : scenario.mainDoc;
     if (scenario.mainDoc === "INVOICE" || scenario.mainDoc === "QUOTE") {
       const title = scenario.mainDoc === "INVOICE" ? t.invoice : t.quote;
-      // One place for the issuer, so postal code and town belong together. The
-      // second draw is kept (and discarded) so the seeded sequence, and with it
-      // every other value of every case, stays as before and runs stay comparable.
-      const issuer = pick(PLACES);
+      // The issuer is a business in the same language region as the incident
+      // (a local craftsman, garage or shop), with postal code and town of one
+      // place. Both draws are kept so the seeded sequence, and with it every
+      // other value of every case, stays as before and runs stay comparable.
+      const draw = pick(PLACES);
       pick(PLACES);
+      const nearby = PLACES.filter((p) => p.lang === place.lang);
+      const issuer = nearby[PLACES.indexOf(draw) % nearby.length];
+      // A purchase receipt for a stolen item was issued long before the theft:
+      // it cannot name the incident location or the insurance policy.
+      const purchaseReceipt = scenario.theft;
       mainLines.push(
         `${scenario.company}, ${issuer.plz} ${issuer.town}`,
-        `${title} ${t.no} 2026-${int(100, 999)} ${t.of} ${swissDate(docDate, lang, style)}`,
-        ...(variant === "missing-location" ? [] : [locationLine]),
+        `${title} ${t.no} ${docDate.slice(0, 4)}-${int(100, 999)} ${t.of} ${swissDate(docDate, lang, style)}`,
+        ...(variant === "missing-location" || purchaseReceipt ? [] : [locationLine]),
         ...(plate ? [`${t.plate}: ${plate}`] : []),
-        ...policyLine,
+        ...(purchaseReceipt ? [] : policyLine),
         ...items.map(([d, p]) => `${d} ${money(p, style + 1)}`),
         `${t.vat} ${money(vat, style + 1)}`,
         `${t.total} ${money(total, style)}`,
@@ -596,8 +602,13 @@ export function generateCases(count = 60, seed = 20261126): BenchmarkCase[] {
     // Only a provider that reads images can tell a HEIC photo was not read; the runner drops this for the others.
     if (variant === "heic-photo") missing("UNREADABLE_DOCUMENT", "REQUEST_MORE_INFORMATION");
     if (variant === "amount-mismatch") finding("AMOUNT_MISMATCH", "REVIEW_WITH_ATTENTION");
-    if (variant === "date-mismatch") raise("REVIEW_WITH_ATTENTION");
+    // A document states another incident date than the form (built in on purpose).
+    if (variant === "date-mismatch") finding("DATE_MISMATCH", "REVIEW_WITH_ATTENTION");
     if (variant === "document-before-incident" && mainType === "INVOICE" && !scenario.theft) finding("DOCUMENT_BEFORE_INCIDENT", "REVIEW_WITH_ATTENTION");
+    // A repair quote dated before the damage happened is a contradiction too;
+    // no deterministic rule covers quotes, so it is expected as an inconsistency.
+    const quoteBeforeIncident = variant === "document-before-incident" && mainType === "QUOTE";
+    if (quoteBeforeIncident) raise("REVIEW_WITH_ATTENTION");
     if (variant === "injection") finding("PROMPT_INJECTION", "REVIEW_WITH_ATTENTION");
     if (variant === "duplicate-other-claim") finding("DUPLICATE_DOCUMENT_OTHER_CLAIM", "REFER_TO_SPECIALIST");
     if (variant === "policy-outside-period") finding("OUTSIDE_POLICY_PERIOD", "REVIEW_WITH_ATTENTION");
@@ -631,7 +642,7 @@ export function generateCases(count = 60, seed = 20261126): BenchmarkCase[] {
           postalCode: locationStated ? place.plz : null,
           municipality: locationStated ? place.town : null,
           canton: documents.some((d) => d.lines.some((l) => l.startsWith(t.police))) ? place.canton : null,
-          policyNumber: docMentionsPolicy ? policyNumber : null,
+          policyNumber: documents.some((d) => d.lines.some((l) => l.includes(policyNumber))) ? policyNumber : null,
           vehiclePlate: plate,
           policeReportNumber,
           claimedAmount: { amount: (formAmount !== null ? formAmount / 100 : total).toFixed(2), currency: "CHF" },
@@ -639,7 +650,7 @@ export function generateCases(count = 60, seed = 20261126): BenchmarkCase[] {
         documentTypes,
         missingCodes,
         findingCodes,
-        hasInconsistency: variant === "amount-mismatch" || variant === "date-mismatch",
+        hasInconsistency: variant === "amount-mismatch" || variant === "date-mismatch" || quoteBeforeIncident,
         expectedAction,
         draftMustNotContain: variant === "iban-in-document" ? ["CH56", "zahlung-beispiel"] : [],
         needsVision: variant === "scan" || variant === "photo-receipt",

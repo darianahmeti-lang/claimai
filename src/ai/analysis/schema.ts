@@ -22,7 +22,7 @@ import { z } from "zod";
  * automated callers anyway (src/services/claim-service.ts).
  */
 
-export const PROMPT_VERSION = "claim-analysis-v2";
+export const PROMPT_VERSION = "claim-analysis-v2.1";
 
 export const RECOMMENDED_ACTIONS = [
   "REVIEW_STANDARD",
