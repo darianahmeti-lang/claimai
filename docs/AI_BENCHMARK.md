@@ -169,3 +169,10 @@ Erwartung, nicht die Daten; die Erwartungen wurden nicht angepasst:
 - Ergänzung um anonymisierte, freigegebene Realfälle eines Pilotkunden
   (andere Layouts, Handschrift, schlechte Scans); die synthetischen Fälle
   sind sauber gesetzt und eher zu einfach.
+
+## Modellvergleich Rechnungsextraktion (10.12.2026)
+
+Nur Extraktion, Sonnet 5.5 vs. Haiku 5.5, 36 synthetische Rechnungsfälle:
+beide 726/726 Werte, 0 erfunden; Haiku 14-mal günstiger je Fall. Bericht,
+Grenzen und Empfehlung: [INVOICE_EXTRACTION_MODEL_COMPARISON.md](INVOICE_EXTRACTION_MODEL_COMPARISON.md).
+

@@ -106,6 +106,7 @@ nie aus Request-Daten.
 | S18 Produktions-Gate (https, CORS, Proxy-Hops) | `config.test` | `P7-https-app-url`, `P7-trusted-proxy-hops` |
 | Doppelte Rechnungen über Fälle: nur im Mandanten, ohne gelöschte Fälle, nie mit sich selbst | `invoice-duplicates.integration` | `I1`–`I3` |
 | Befunde bestätigen/verwerfen: nur im Mandanten, nicht bei gelöschten Fällen, Verwerfen nur mit Begründung; Nur-Lese-Rollen 403 | `finding-review.integration`, E2E `ai-analysis` | `R1`–`R3` |
+| Rechnungsextraktion: Bewertung je Wert (richtig/falsch/fehlend/zusätzlich/erfunden), perfekter Leser = 100 % und erwartete Befunde, Budgetsperre, Anfrage ohne Zusammenfassung/Empfehlung | `extraction-score` | – |
 | Prüfqualität (Bewertungen je Regel): nur im Mandanten, ohne gelöschte Fälle; Viewer 404 | `finding-review-stats.integration`, E2E `ai-analysis` | `Q1`–`Q2` |
 | Prüfbericht: nur Mitarbeitende, Kunde und fremder Mandant 404, Öffnen im Audit-Log | E2E `ai-analysis`, `portal-scope` | – |
 

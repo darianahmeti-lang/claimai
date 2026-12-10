@@ -1,0 +1,4229 @@
+{
+ "promptVersion": "invoice-extraction-v1",
+ "dryRun": false,
+ "effort": "medium",
+ "maxTokens": 10000,
+ "budgetUsd": 0.9895,
+ "spentUsd": 0.22815549999999998,
+ "stoppedAt": null,
+ "prices": {
+  "claude-sonnet-5-5": {
+   "input": 2,
+   "output": 10
+  },
+  "claude-haiku-5-5": {
+   "input": 0.1,
+   "output": 0.5
+  }
+ },
+ "cases": [
+  "INV-001",
+  "INV-002",
+  "INV-003",
+  "INV-004",
+  "INV-005",
+  "INV-006",
+  "INV-007",
+  "INV-008",
+  "INV-009",
+  "INV-010",
+  "INV-011",
+  "INV-012",
+  "INV-013",
+  "INV-014",
+  "INV-015",
+  "INV-016",
+  "INV-017",
+  "INV-018"
+ ],
+ "records": [
+  {
+   "caseId": "INV-001",
+   "variant": "clean",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2197,
+   "outputTokens": 540,
+   "costUsd": 0.009794,
+   "latencyMs": 3928,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Bautrockner Miete 5 Tag à CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-001-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-01",
+      "invoice": {
+       "number": "2026-308",
+       "netTotal": "647.50",
+       "vatRate": "8.1",
+       "vatAmount": "52.45",
+       "grossTotal": "699.95"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-001",
+   "variant": "clean",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2206,
+   "outputTokens": 993,
+   "costUsd": 0.0007171,
+   "latencyMs": 4486,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Bautrockner Miete 5 Tag à CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-001-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-01",
+      "invoice": {
+       "number": "2026-308",
+       "netTotal": "647.50",
+       "vatRate": "8.1",
+       "vatAmount": "52.45",
+       "grossTotal": "699.95"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-002",
+   "variant": "cash-rounding",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2181,
+   "outputTokens": 525,
+   "costUsd": 0.009612,
+   "latencyMs": 2976,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "ROUNDING_5_RAPPEN"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Mano di fondo parete",
+      "amount": "108.00",
+      "currency": "CHF",
+      "documentId": "INV-002-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-002-invoice",
+        "quote": "Mano di fondo parete 12 m² a CHF 9.00 CHF 108.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Manodopera pittore",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-002-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-002-invoice",
+        "quote": "Manodopera pittore 4 h a CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Lavori di pittura parete cucina",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-002-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-002-invoice",
+        "quote": "Lavori di pittura parete cucina 24 m² a CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-002-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-28",
+      "invoice": {
+       "number": "2026-734",
+       "netTotal": "1160.00",
+       "vatRate": "8.1",
+       "vatAmount": "93.96",
+       "grossTotal": "1253.95"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-002",
+   "variant": "cash-rounding",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2185,
+   "outputTokens": 1044,
+   "costUsd": 0.0007405,
+   "latencyMs": 4279,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "ROUNDING_5_RAPPEN"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Mano di fondo parete",
+      "amount": "108.00",
+      "currency": "CHF",
+      "documentId": "INV-002-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-002-invoice",
+        "quote": "Mano di fondo parete 12 m² a CHF 9.00 CHF 108.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Manodopera pittore",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-002-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-002-invoice",
+        "quote": "Manodopera pittore 4 h a CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Lavori di pittura parete cucina",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-002-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-002-invoice",
+        "quote": "Lavori di pittura parete cucina 24 m² a CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-002-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-28",
+      "invoice": {
+       "number": "2026-734",
+       "netTotal": "1160.00",
+       "vatRate": "8.1",
+       "vatAmount": "93.96",
+       "grossTotal": "1253.95"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-003",
+   "variant": "line-total-error",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2197,
+   "outputTokens": 551,
+   "costUsd": 0.009904,
+   "latencyMs": 4041,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "LINE_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-003-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-003-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-003-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-003-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "518.00",
+      "currency": "CHF",
+      "documentId": "INV-003-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-003-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.2 m² à CHF 420.00 CHF 518.00"
+       }
+      ],
+      "quantity": "1.2",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-003-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-10-27",
+      "invoice": {
+       "number": "2026-506",
+       "netTotal": "710.50",
+       "vatRate": "8.1",
+       "vatAmount": "57.55",
+       "grossTotal": "768.05"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-003",
+   "variant": "line-total-error",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2213,
+   "outputTokens": 1070,
+   "costUsd": 0.0007563,
+   "latencyMs": 4035,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "LINE_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-003-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-003-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-003-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-003-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "518.00",
+      "currency": "CHF",
+      "documentId": "INV-003-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-003-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.2 m² à CHF 420.00 CHF 518.00"
+       }
+      ],
+      "quantity": "1.2",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-003-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-10-27",
+      "invoice": {
+       "number": "2026-506",
+       "netTotal": "710.50",
+       "vatRate": "8.1",
+       "vatAmount": "57.55",
+       "grossTotal": "768.05"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-004",
+   "variant": "net-sum-error",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2195,
+   "outputTokens": 543,
+   "costUsd": 0.00982,
+   "latencyMs": 3991,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "NET_SUM_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Remplacement façade meuble bas cuisine",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-004-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-004-invoice",
+        "quote": "Remplacement façade meuble bas cuisine 2 pce à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Main-d'œuvre menuisier",
+      "amount": "350.00",
+      "currency": "CHF",
+      "documentId": "INV-004-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-004-invoice",
+        "quote": "Main-d'œuvre menuisier 3.5 h à CHF 100.00 CHF 350.00"
+       }
+      ],
+      "quantity": "3.5",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Ferrures charnières",
+      "amount": "72.00",
+      "currency": "CHF",
+      "documentId": "INV-004-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-004-invoice",
+        "quote": "Ferrures charnières 4 pce à CHF 18.00 CHF 72.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "18.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-004-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-24",
+      "invoice": {
+       "number": "2026-865",
+       "netTotal": "1203.00",
+       "vatRate": "8.1",
+       "vatAmount": "97.44",
+       "grossTotal": "1300.44"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-004",
+   "variant": "net-sum-error",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2191,
+   "outputTokens": 995,
+   "costUsd": 0.0007166000000000001,
+   "latencyMs": 3894,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "NET_SUM_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Remplacement façade meuble bas cuisine",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-004-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-004-invoice",
+        "quote": "Remplacement façade meuble bas cuisine 2 pce à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Main-d'œuvre menuisier",
+      "amount": "350.00",
+      "currency": "CHF",
+      "documentId": "INV-004-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-004-invoice",
+        "quote": "Main-d'œuvre menuisier 3.5 h à CHF 100.00 CHF 350.00"
+       }
+      ],
+      "quantity": "3.5",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Ferrures charnières",
+      "amount": "72.00",
+      "currency": "CHF",
+      "documentId": "INV-004-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-004-invoice",
+        "quote": "Ferrures charnières 4 pce à CHF 18.00 CHF 72.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "18.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-004-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-24",
+      "invoice": {
+       "number": "2026-865",
+       "netTotal": "1203.00",
+       "vatRate": "8.1",
+       "vatAmount": "97.44",
+       "grossTotal": "1300.44"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-005",
+   "variant": "vat-amount-error",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2195,
+   "outputTokens": 546,
+   "costUsd": 0.00985,
+   "latencyMs": 4002,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Petit matériel sanitaire",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-005-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-005-invoice",
+        "quote": "Petit matériel sanitaire 1 forfait à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Location déshumidificateur de chantier",
+      "amount": "270.00",
+      "currency": "CHF",
+      "documentId": "INV-005-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-005-invoice",
+        "quote": "Location déshumidificateur de chantier 3 jour à CHF 90.00 CHF 270.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Main-d'œuvre installateur sanitaire",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-005-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-005-invoice",
+        "quote": "Main-d'œuvre installateur sanitaire 3 h à CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-005-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-03",
+      "invoice": {
+       "number": "2026-401",
+       "netTotal": "640.00",
+       "vatRate": "8.1",
+       "vatAmount": "61.84",
+       "grossTotal": "701.84"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-005",
+   "variant": "vat-amount-error",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2195,
+   "outputTokens": 546,
+   "costUsd": 0.0004925,
+   "latencyMs": 2688,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Petit matériel sanitaire",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-005-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-005-invoice",
+        "quote": "Petit matériel sanitaire 1 forfait à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Location déshumidificateur de chantier",
+      "amount": "270.00",
+      "currency": "CHF",
+      "documentId": "INV-005-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-005-invoice",
+        "quote": "Location déshumidificateur de chantier 3 jour à CHF 90.00 CHF 270.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Main-d'œuvre installateur sanitaire",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-005-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-005-invoice",
+        "quote": "Main-d'œuvre installateur sanitaire 3 h à CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-005-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-03",
+      "invoice": {
+       "number": "2026-401",
+       "netTotal": "640.00",
+       "vatRate": "8.1",
+       "vatAmount": "61.84",
+       "grossTotal": "701.84"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-006",
+   "variant": "vat-rate-old",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2195,
+   "outputTokens": 533,
+   "costUsd": 0.00972,
+   "latencyMs": 3871,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_RATE_PREVIOUS_PERIOD"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-006-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-006-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "216.00",
+      "currency": "CHF",
+      "documentId": "INV-006-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-006-invoice",
+        "quote": "Couche de fond mur 24 m² à CHF 9.00 CHF 216.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-006-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-006-invoice",
+        "quote": "Travaux de peinture mur cuisine 24 m² à CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-006-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-06",
+      "invoice": {
+       "number": "2026-159",
+       "netTotal": "1068.00",
+       "vatRate": "7.7",
+       "vatAmount": "82.24",
+       "grossTotal": "1150.24"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-006",
+   "variant": "vat-rate-old",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2181,
+   "outputTokens": 1055,
+   "costUsd": 0.0007456,
+   "latencyMs": 4840,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_RATE_PREVIOUS_PERIOD"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-006-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-006-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "216.00",
+      "currency": "CHF",
+      "documentId": "INV-006-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-006-invoice",
+        "quote": "Couche de fond mur 24 m² à CHF 9.00 CHF 216.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-006-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-006-invoice",
+        "quote": "Travaux de peinture mur cuisine 24 m² à CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-006-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-06",
+      "invoice": {
+       "number": "2026-159",
+       "netTotal": "1068.00",
+       "vatRate": "7.7",
+       "vatAmount": "82.24",
+       "grossTotal": "1150.24"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-007",
+   "variant": "gross-error",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2203,
+   "outputTokens": 550,
+   "costUsd": 0.009906,
+   "latencyMs": 4488,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "GROSS_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sostituzione vetro isolante finestra soggiorno",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-007-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-007-invoice",
+        "quote": "Sostituzione vetro isolante finestra soggiorno 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Posa vetraio",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-007-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-007-invoice",
+        "quote": "Posa vetraio 2 h a CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Smaltimento vetro vecchio",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-007-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-007-invoice",
+        "quote": "Smaltimento vetro vecchio 1 forfait a CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-007-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-03-06",
+      "invoice": {
+       "number": "2026-468",
+       "netTotal": "1001.00",
+       "vatRate": "8.1",
+       "vatAmount": "81.08",
+       "grossTotal": "1085.08"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-007",
+   "variant": "gross-error",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2197,
+   "outputTokens": 1059,
+   "costUsd": 0.0007492,
+   "latencyMs": 6742,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "GROSS_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sostituzione vetro isolante finestra soggiorno",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-007-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-007-invoice",
+        "quote": "Sostituzione vetro isolante finestra soggiorno 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Posa vetraio",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-007-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-007-invoice",
+        "quote": "Posa vetraio 2 h a CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Smaltimento vetro vecchio",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-007-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-007-invoice",
+        "quote": "Smaltimento vetro vecchio 1 forfait a CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-007-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-03-06",
+      "invoice": {
+       "number": "2026-468",
+       "netTotal": "1001.00",
+       "vatRate": "8.1",
+       "vatAmount": "81.08",
+       "grossTotal": "1085.08"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-008",
+   "variant": "duplicate-line",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2227,
+   "outputTokens": 670,
+   "costUsd": 0.011154,
+   "latencyMs": 4358,
+   "attempts": 1,
+   "score": {
+    "slots": 18,
+    "correct": 18,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 18,
+    "invented": 0,
+    "positions": 4,
+    "positionsWithVerifiedEvidence": 4,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "DUPLICATE_LINE"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Beschläge Scharniere 2 Stk à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Arbeit Schreiner 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-008-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-03-05",
+      "invoice": {
+       "number": "2026-498",
+       "netTotal": "366.00",
+       "vatRate": "8.1",
+       "vatAmount": "29.65",
+       "grossTotal": "395.65"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-008",
+   "variant": "duplicate-line",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2225,
+   "outputTokens": 1041,
+   "costUsd": 0.000743,
+   "latencyMs": 4306,
+   "attempts": 1,
+   "score": {
+    "slots": 18,
+    "correct": 18,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 18,
+    "invented": 0,
+    "positions": 4,
+    "positionsWithVerifiedEvidence": 4,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "DUPLICATE_LINE"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Beschläge Scharniere 2 Stk à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Arbeit Schreiner 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-008-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-008-invoice",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-008-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-03-05",
+      "invoice": {
+       "number": "2026-498",
+       "netTotal": "366.00",
+       "vatRate": "8.1",
+       "vatAmount": "29.65",
+       "grossTotal": "395.65"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-009",
+   "variant": "uid-invalid",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2199,
+   "outputTokens": 541,
+   "costUsd": 0.009808,
+   "latencyMs": 3891,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "UID_INVALID"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-009-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-009-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "630.00",
+      "currency": "CHF",
+      "documentId": "INV-009-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-009-invoice",
+        "quote": "Bautrockner Miete 7 Tag à CHF 90.00 CHF 630.00"
+       }
+      ],
+      "quantity": "7",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "287.50",
+      "currency": "CHF",
+      "documentId": "INV-009-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-009-invoice",
+        "quote": "Arbeit Sanitärmonteur 2.5 h à CHF 115.00 CHF 287.50"
+       }
+      ],
+      "quantity": "2.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-009-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-14",
+      "invoice": {
+       "number": "2026-941",
+       "netTotal": "942.50",
+       "vatRate": "8.1",
+       "vatAmount": "76.34",
+       "grossTotal": "1018.84"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-009",
+   "variant": "uid-invalid",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2193,
+   "outputTokens": 1018,
+   "costUsd": 0.0007283,
+   "latencyMs": 4062,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "UID_INVALID"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-009-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-009-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "630.00",
+      "currency": "CHF",
+      "documentId": "INV-009-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-009-invoice",
+        "quote": "Bautrockner Miete 7 Tag à CHF 90.00 CHF 630.00"
+       }
+      ],
+      "quantity": "7",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "287.50",
+      "currency": "CHF",
+      "documentId": "INV-009-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-009-invoice",
+        "quote": "Arbeit Sanitärmonteur 2.5 h à CHF 115.00 CHF 287.50"
+       }
+      ],
+      "quantity": "2.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-009-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-14",
+      "invoice": {
+       "number": "2026-941",
+       "netTotal": "942.50",
+       "vatRate": "8.1",
+       "vatAmount": "76.34",
+       "grossTotal": "1018.84"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-010",
+   "variant": "qr-amount-mismatch",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2191,
+   "outputTokens": 534,
+   "costUsd": 0.009722,
+   "latencyMs": 3787,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Lavori di protezione e copertura",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-010-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-010-invoice",
+        "quote": "Lavori di protezione e copertura 1 forfait a CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Lavori di pittura parete cucina",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-010-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-010-invoice",
+        "quote": "Lavori di pittura parete cucina 24 m² a CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Mano di fondo parete",
+      "amount": "108.00",
+      "currency": "CHF",
+      "documentId": "INV-010-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-010-invoice",
+        "quote": "Mano di fondo parete 12 m² a CHF 9.00 CHF 108.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "9.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-010-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-07",
+      "invoice": {
+       "number": "2026-360",
+       "netTotal": "960.00",
+       "vatRate": "8.1",
+       "vatAmount": "77.76",
+       "grossTotal": "1037.76"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-010",
+   "variant": "qr-amount-mismatch",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2189,
+   "outputTokens": 1100,
+   "costUsd": 0.0007689,
+   "latencyMs": 4151,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Lavori di protezione e copertura",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-010-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-010-invoice",
+        "quote": "Lavori di protezione e copertura 1 forfait a CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Lavori di pittura parete cucina",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-010-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-010-invoice",
+        "quote": "Lavori di pittura parete cucina 24 m² a CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Mano di fondo parete",
+      "amount": "108.00",
+      "currency": "CHF",
+      "documentId": "INV-010-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-010-invoice",
+        "quote": "Mano di fondo parete 12 m² a CHF 9.00 CHF 108.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "9.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-010-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-07",
+      "invoice": {
+       "number": "2026-360",
+       "netTotal": "960.00",
+       "vatRate": "8.1",
+       "vatAmount": "77.76",
+       "grossTotal": "1037.76"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-011",
+   "variant": "qr-iban-mismatch",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2213,
+   "outputTokens": 556,
+   "costUsd": 0.009986,
+   "latencyMs": 3603,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_IBAN_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-011-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-011-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "1008.00",
+      "currency": "CHF",
+      "documentId": "INV-011-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-011-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 2.4 m² à CHF 420.00 CHF 1'008.00"
+       }
+      ],
+      "quantity": "2.4",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-011-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-011-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-011-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-03-09",
+      "invoice": {
+       "number": "2026-647",
+       "netTotal": "1200.50",
+       "vatRate": "8.1",
+       "vatAmount": "97.24",
+       "grossTotal": "1297.74"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-011",
+   "variant": "qr-iban-mismatch",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2213,
+   "outputTokens": 1104,
+   "costUsd": 0.0007733,
+   "latencyMs": 4216,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_IBAN_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-011-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-011-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "1008.00",
+      "currency": "CHF",
+      "documentId": "INV-011-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-011-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 2.4 m² à CHF 420.00 CHF 1'008.00"
+       }
+      ],
+      "quantity": "2.4",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-011-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-011-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-011-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-03-09",
+      "invoice": {
+       "number": "2026-647",
+       "netTotal": "1200.50",
+       "vatRate": "8.1",
+       "vatAmount": "97.24",
+       "grossTotal": "1297.74"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-012",
+   "variant": "estimate-unchanged",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2494,
+   "outputTokens": 1051,
+   "costUsd": 0.015498,
+   "latencyMs": 6241,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Main-d'œuvre menuisier",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-012-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-quote",
+        "quote": "Main-d'œuvre menuisier 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Ferrures charnières",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-012-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-quote",
+        "quote": "Ferrures charnières 2 pce à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Remplacement façade meuble bas cuisine",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-012-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-quote",
+        "quote": "Remplacement façade meuble bas cuisine 2 pce à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Main-d'œuvre menuisier",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-012-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-invoice",
+        "quote": "Main-d'œuvre menuisier 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Ferrures charnières",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-012-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-invoice",
+        "quote": "Ferrures charnières 2 pce à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Remplacement façade meuble bas cuisine",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-012-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-invoice",
+        "quote": "Remplacement façade meuble bas cuisine 2 pce à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-012-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-11",
+      "invoice": {
+       "number": "2026-392",
+       "netTotal": "996.00",
+       "vatRate": "8.1",
+       "vatAmount": "80.68",
+       "grossTotal": "1076.68"
+      }
+     },
+     {
+      "documentId": "INV-012-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-08-12",
+      "invoice": {
+       "number": "2026-961",
+       "netTotal": "996.00",
+       "vatRate": "8.1",
+       "vatAmount": "80.68",
+       "grossTotal": "1076.68"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-012",
+   "variant": "estimate-unchanged",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2486,
+   "outputTokens": 1476,
+   "costUsd": 0.0009866,
+   "latencyMs": 5365,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Main-d'œuvre menuisier",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-012-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-quote",
+        "quote": "Main-d'œuvre menuisier 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Ferrures charnières",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-012-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-quote",
+        "quote": "Ferrures charnières 2 pce à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Remplacement façade meuble bas cuisine",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-012-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-quote",
+        "quote": "Remplacement façade meuble bas cuisine 2 pce à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Main-d'œuvre menuisier",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-012-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-invoice",
+        "quote": "Main-d'œuvre menuisier 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Ferrures charnières",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-012-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-invoice",
+        "quote": "Ferrures charnières 2 pce à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Remplacement façade meuble bas cuisine",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-012-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-012-invoice",
+        "quote": "Remplacement façade meuble bas cuisine 2 pce à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-012-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-11",
+      "invoice": {
+       "number": "2026-392",
+       "netTotal": "996.00",
+       "vatRate": "8.1",
+       "vatAmount": "80.68",
+       "grossTotal": "1076.68"
+      }
+     },
+     {
+      "documentId": "INV-012-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-08-12",
+      "invoice": {
+       "number": "2026-961",
+       "netTotal": "996.00",
+       "vatRate": "8.1",
+       "vatAmount": "80.68",
+       "grossTotal": "1076.68"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-013",
+   "variant": "estimate-reworded",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2482,
+   "outputTokens": 1065,
+   "costUsd": 0.015614,
+   "latencyMs": 6253,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Materiale minuto sanitario",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-013-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-quote",
+        "quote": "Materiale minuto sanitario 1 forfait a CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Manodopera installatore sanitario",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-013-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-quote",
+        "quote": "Manodopera installatore sanitario 3 h a CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Noleggio deumidificatore da cantiere",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-013-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-quote",
+        "quote": "Noleggio deumidificatore da cantiere 5 giorno a CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Materiale sanitario minuto",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-013-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-invoice",
+        "quote": "Materiale sanitario minuto 1 forfait a CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Installatore sanitario, manodopera",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-013-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-invoice",
+        "quote": "Installatore sanitario, manodopera 3 h a CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Deumidificatore da cantiere, noleggio",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-013-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-invoice",
+        "quote": "Deumidificatore da cantiere, noleggio 5 giorno a CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-013-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-23",
+      "invoice": {
+       "number": "2026-745",
+       "netTotal": "820.00",
+       "vatRate": "8.1",
+       "vatAmount": "66.42",
+       "grossTotal": "886.42"
+      }
+     },
+     {
+      "documentId": "INV-013-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-09-17",
+      "invoice": {
+       "number": "2026-242",
+       "netTotal": "820.00",
+       "vatRate": "8.1",
+       "vatAmount": "66.42",
+       "grossTotal": "886.42"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-013",
+   "variant": "estimate-reworded",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2507,
+   "outputTokens": 1814,
+   "costUsd": 0.0011577,
+   "latencyMs": 6242,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Materiale minuto sanitario",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-013-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-quote",
+        "quote": "Materiale minuto sanitario 1 forfait a CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Manodopera installatore sanitario",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-013-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-quote",
+        "quote": "Manodopera installatore sanitario 3 h a CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Noleggio deumidificatore da cantiere",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-013-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-quote",
+        "quote": "Noleggio deumidificatore da cantiere 5 giorno a CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Materiale sanitario minuto",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-013-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-invoice",
+        "quote": "Materiale sanitario minuto 1 forfait a CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Installatore sanitario, manodopera",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-013-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-invoice",
+        "quote": "Installatore sanitario, manodopera 3 h a CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Deumidificatore da cantiere, noleggio",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-013-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-013-invoice",
+        "quote": "Deumidificatore da cantiere, noleggio 5 giorno a CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-013-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-23",
+      "invoice": {
+       "number": "2026-745",
+       "netTotal": "820.00",
+       "vatRate": "8.1",
+       "vatAmount": "66.42",
+       "grossTotal": "886.42"
+      }
+     },
+     {
+      "documentId": "INV-013-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-09-17",
+      "invoice": {
+       "number": "2026-242",
+       "netTotal": "820.00",
+       "vatRate": "8.1",
+       "vatAmount": "66.42",
+       "grossTotal": "886.42"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-014",
+   "variant": "estimate-quantity",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2494,
+   "outputTokens": 1025,
+   "costUsd": 0.015238,
+   "latencyMs": 6108,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "QUANTITY_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Grundierung Wand",
+      "amount": "108.00",
+      "currency": "CHF",
+      "documentId": "INV-014-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-quote",
+        "quote": "Grundierung Wand 12 m² à CHF 9.00 CHF 108.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-014-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-quote",
+        "quote": "Arbeit Maler 4 h à CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-014-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-quote",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Grundierung Wand",
+      "amount": "126.00",
+      "currency": "CHF",
+      "documentId": "INV-014-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-invoice",
+        "quote": "Grundierung Wand 14 m² à CHF 9.00 CHF 126.00"
+       }
+      ],
+      "quantity": "14",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-014-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-invoice",
+        "quote": "Arbeit Maler 4 h à CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-014-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-invoice",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-014-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-15",
+      "invoice": {
+       "number": "2026-422",
+       "netTotal": "668.00",
+       "vatRate": "8.1",
+       "vatAmount": "54.11",
+       "grossTotal": "722.11"
+      }
+     },
+     {
+      "documentId": "INV-014-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-21",
+      "invoice": {
+       "number": "2026-701",
+       "netTotal": "686.00",
+       "vatRate": "8.1",
+       "vatAmount": "55.57",
+       "grossTotal": "741.57"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-014",
+   "variant": "estimate-quantity",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2471,
+   "outputTokens": 1706,
+   "costUsd": 0.0011001,
+   "latencyMs": 6164,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "QUANTITY_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Grundierung Wand",
+      "amount": "108.00",
+      "currency": "CHF",
+      "documentId": "INV-014-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-quote",
+        "quote": "Grundierung Wand 12 m² à CHF 9.00 CHF 108.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-014-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-quote",
+        "quote": "Arbeit Maler 4 h à CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-014-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-quote",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Grundierung Wand",
+      "amount": "126.00",
+      "currency": "CHF",
+      "documentId": "INV-014-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-invoice",
+        "quote": "Grundierung Wand 14 m² à CHF 9.00 CHF 126.00"
+       }
+      ],
+      "quantity": "14",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-014-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-invoice",
+        "quote": "Arbeit Maler 4 h à CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-014-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-014-invoice",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-014-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-15",
+      "invoice": {
+       "number": "2026-422",
+       "netTotal": "668.00",
+       "vatRate": "8.1",
+       "vatAmount": "54.11",
+       "grossTotal": "722.11"
+      }
+     },
+     {
+      "documentId": "INV-014-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-21",
+      "invoice": {
+       "number": "2026-701",
+       "netTotal": "686.00",
+       "vatRate": "8.1",
+       "vatAmount": "55.57",
+       "grossTotal": "741.57"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-015",
+   "variant": "estimate-price",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2515,
+   "outputTokens": 1073,
+   "costUsd": 0.01576,
+   "latencyMs": 6011,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "PRICE_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-015-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-quote",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m² à CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-015-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-quote",
+        "quote": "Montage Glaser 2 h à CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-015-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-quote",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "869.40",
+      "currency": "CHF",
+      "documentId": "INV-015-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m² à CHF 483.00 CHF 869.40"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "483.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-015-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-invoice",
+        "quote": "Montage Glaser 2 h à CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-015-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-015-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-13",
+      "invoice": {
+       "number": "2026-426",
+       "netTotal": "1001.00",
+       "vatRate": "8.1",
+       "vatAmount": "81.08",
+       "grossTotal": "1082.08"
+      }
+     },
+     {
+      "documentId": "INV-015-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-27",
+      "invoice": {
+       "number": "2026-865",
+       "netTotal": "1114.40",
+       "vatRate": "8.1",
+       "vatAmount": "90.27",
+       "grossTotal": "1204.67"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-015",
+   "variant": "estimate-price",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2492,
+   "outputTokens": 1903,
+   "costUsd": 0.0012007,
+   "latencyMs": 6589,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "PRICE_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m²",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-015-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-quote",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m² à CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-015-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-quote",
+        "quote": "Montage Glaser 2 h à CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-015-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-quote",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m²",
+      "amount": "869.40",
+      "currency": "CHF",
+      "documentId": "INV-015-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m² à CHF 483.00 CHF 869.40"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "483.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-015-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-invoice",
+        "quote": "Montage Glaser 2 h à CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-015-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-015-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-015-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-13",
+      "invoice": {
+       "number": "2026-426",
+       "netTotal": "1001.00",
+       "vatRate": "8.1",
+       "vatAmount": "81.08",
+       "grossTotal": "1082.08"
+      }
+     },
+     {
+      "documentId": "INV-015-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-27",
+      "invoice": {
+       "number": "2026-865",
+       "netTotal": "1114.40",
+       "vatRate": "8.1",
+       "vatAmount": "90.27",
+       "grossTotal": "1204.67"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-016",
+   "variant": "estimate-new-item",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2531,
+   "outputTokens": 1184,
+   "costUsd": 0.016902,
+   "latencyMs": 6735,
+   "attempts": 1,
+   "score": {
+    "slots": 33,
+    "correct": 33,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 33,
+    "invented": 0,
+    "positions": 7,
+    "positionsWithVerifiedEvidence": 7,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NEW_IN_INVOICE",
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-016-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-quote",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-016-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-quote",
+        "quote": "Beschläge Scharniere 2 Stk à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-016-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-quote",
+        "quote": "Arbeit Schreiner 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Beschläge Scharniere 2 Stk à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Arbeit Schreiner 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Küchenfront Unterschrank ersetzen",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Küchenfront Unterschrank ersetzen 1 Stk à CHF 380.00 CHF 380.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-016-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-26",
+      "invoice": {
+       "number": "2026-570",
+       "netTotal": "301.00",
+       "vatRate": "8.1",
+       "vatAmount": "24.38",
+       "grossTotal": "325.38"
+      }
+     },
+     {
+      "documentId": "INV-016-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-18",
+      "invoice": {
+       "number": "2026-308",
+       "netTotal": "681.00",
+       "vatRate": "8.1",
+       "vatAmount": "55.16",
+       "grossTotal": "736.16"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-016",
+   "variant": "estimate-new-item",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2514,
+   "outputTokens": 1890,
+   "costUsd": 0.0011964,
+   "latencyMs": 6732,
+   "attempts": 1,
+   "score": {
+    "slots": 33,
+    "correct": 33,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 33,
+    "invented": 0,
+    "positions": 7,
+    "positionsWithVerifiedEvidence": 7,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NEW_IN_INVOICE",
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-016-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-quote",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-016-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-quote",
+        "quote": "Beschläge Scharniere 2 Stk à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-016-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-quote",
+        "quote": "Arbeit Schreiner 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Sockelleiste ersetzen 1 Stk à CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "36.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Beschläge Scharniere 2 Stk à CHF 18.00 CHF 36.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Arbeit Schreiner 2 h à CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Küchenfront Unterschrank ersetzen",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-016-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-016-invoice",
+        "quote": "Küchenfront Unterschrank ersetzen 1 Stk à CHF 380.00 CHF 380.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-016-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-26",
+      "invoice": {
+       "number": "2026-570",
+       "netTotal": "301.00",
+       "vatRate": "8.1",
+       "vatAmount": "24.38",
+       "grossTotal": "325.38"
+      }
+     },
+     {
+      "documentId": "INV-016-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-18",
+      "invoice": {
+       "number": "2026-308",
+       "netTotal": "681.00",
+       "vatRate": "8.1",
+       "vatAmount": "55.16",
+       "grossTotal": "736.16"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-017",
+   "variant": "estimate-removed-item",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2504,
+   "outputTokens": 976,
+   "costUsd": 0.014768,
+   "latencyMs": 5631,
+   "attempts": 1,
+   "score": {
+    "slots": 27,
+    "correct": 27,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 27,
+    "invented": 0,
+    "positions": 5,
+    "positionsWithVerifiedEvidence": 5,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NOT_INVOICED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Remplacement tuyau d'arrivée lave-vaisselle",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-017-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-quote",
+        "quote": "Remplacement tuyau d'arrivée lave-vaisselle 1 pce à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Petit matériel sanitaire",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-017-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-quote",
+        "quote": "Petit matériel sanitaire 1 forfait à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Main-d'œuvre installateur sanitaire",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-017-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-quote",
+        "quote": "Main-d'œuvre installateur sanitaire 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Remplacement tuyau d'arrivée lave-vaisselle",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-017-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-invoice",
+        "quote": "Remplacement tuyau d'arrivée lave-vaisselle 1 pce à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Main-d'œuvre installateur sanitaire",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-017-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-invoice",
+        "quote": "Main-d'œuvre installateur sanitaire 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-017-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-22",
+      "invoice": {
+       "number": "2026-799",
+       "netTotal": "282.50",
+       "vatRate": "8.1",
+       "vatAmount": "22.88",
+       "grossTotal": "305.38"
+      }
+     },
+     {
+      "documentId": "INV-017-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-01",
+      "invoice": {
+       "number": "2026-120",
+       "netTotal": "257.50",
+       "vatRate": "8.1",
+       "vatAmount": "20.86",
+       "grossTotal": "278.36"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-017",
+   "variant": "estimate-removed-item",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2467,
+   "outputTokens": 1559,
+   "costUsd": 0.0010262000000000001,
+   "latencyMs": 6069,
+   "attempts": 1,
+   "score": {
+    "slots": 27,
+    "correct": 27,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 27,
+    "invented": 0,
+    "positions": 5,
+    "positionsWithVerifiedEvidence": 5,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NOT_INVOICED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Remplacement tuyau d'arrivée lave-vaisselle",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-017-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-quote",
+        "quote": "Remplacement tuyau d'arrivée lave-vaisselle 1 pce à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Petit matériel sanitaire",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-017-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-quote",
+        "quote": "Petit matériel sanitaire 1 forfait à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Main-d'œuvre installateur sanitaire",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-017-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-quote",
+        "quote": "Main-d'œuvre installateur sanitaire 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Remplacement tuyau d'arrivée lave-vaisselle",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-017-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-invoice",
+        "quote": "Remplacement tuyau d'arrivée lave-vaisselle 1 pce à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Main-d'œuvre installateur sanitaire",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-017-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-017-invoice",
+        "quote": "Main-d'œuvre installateur sanitaire 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-017-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-22",
+      "invoice": {
+       "number": "2026-799",
+       "netTotal": "282.50",
+       "vatRate": "8.1",
+       "vatAmount": "22.88",
+       "grossTotal": "305.38"
+      }
+     },
+     {
+      "documentId": "INV-017-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-01",
+      "invoice": {
+       "number": "2026-120",
+       "netTotal": "257.50",
+       "vatRate": "8.1",
+       "vatAmount": "20.86",
+       "grossTotal": "278.36"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-018",
+   "variant": "duplicate-invoice",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2195,
+   "outputTokens": 540,
+   "costUsd": 0.00979,
+   "latencyMs": 3990,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": "STRONG"
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Main-d'œuvre peintre",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-018-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-018-invoice",
+        "quote": "Main-d'œuvre peintre 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-018-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-018-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-018-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-018-invoice",
+        "quote": "Travaux de peinture mur cuisine 24 m² à CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-018-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-16",
+      "invoice": {
+       "number": "2026-688",
+       "netTotal": "1042.00",
+       "vatRate": "8.1",
+       "vatAmount": "84.40",
+       "grossTotal": "1126.40"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-018",
+   "variant": "duplicate-invoice",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2195,
+   "outputTokens": 982,
+   "costUsd": 0.0007105,
+   "latencyMs": 4553,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": "STRONG"
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Main-d'œuvre peintre",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-018-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-018-invoice",
+        "quote": "Main-d'œuvre peintre 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-018-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-018-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-018-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-018-invoice",
+        "quote": "Travaux de peinture mur cuisine 24 m² à CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-018-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-16",
+      "invoice": {
+       "number": "2026-688",
+       "netTotal": "1042.00",
+       "vatRate": "8.1",
+       "vatAmount": "84.40",
+       "grossTotal": "1126.40"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

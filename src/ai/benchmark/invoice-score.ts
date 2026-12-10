@@ -188,7 +188,7 @@ export interface ExtractionScore {
 }
 
 /** Audit result and extraction accuracy of an analysis of this case. */
-export function auditFromAnalysis(c: InvoiceCase, analysis: ClaimAnalysis): { run: AuditRun; extraction: ExtractionScore } {
+export function auditFromAnalysis(c: InvoiceCase, analysis: Pick<ClaimAnalysis, "invoiceAudit" | "documents" | "lineItems">): { run: AuditRun; extraction: ExtractionScore } {
   const id = (kind: "quote" | "invoice") => `${c.id}-${kind}`;
   const audit = analysis.invoiceAudit;
   const docAudit = (kind: "quote" | "invoice") => audit?.documents.find((d) => d.documentId === id(kind));
