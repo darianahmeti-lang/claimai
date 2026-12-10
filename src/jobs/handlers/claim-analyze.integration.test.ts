@@ -25,6 +25,9 @@ describe("handleClaimAnalyze (integration): re-running analysis", () => {
 
   afterAll(async () => {
     await prisma.aIRun.deleteMany({ where: { tenantId } });
+    await prisma.document.deleteMany({ where: { tenantId } });
+    await prisma.claimStatusHistory.deleteMany({ where: { claim: { tenantId } } });
+    await prisma.auditLog.deleteMany({ where: { tenantId } });
     await prisma.claim.deleteMany({ where: { tenantId } });
     await prisma.customer.deleteMany({ where: { tenantId } });
     await prisma.tenant.deleteMany({ where: { id: tenantId } });
@@ -67,8 +70,30 @@ describe("handleClaimAnalyze (integration): re-running analysis", () => {
     expect(secondRun.output).not.toBeNull();
 
     const afterSecondRun = await prisma.claim.findUniqueOrThrow({ where: { id: claim.id } });
-    expect(afterSecondRun.status).toBe("NEEDS_INFORMATION"); // unchanged, not corrupted
+    expect(afterSecondRun.status).toBe("NEEDS_INFORMATION"); // still missing information
     expect(afterSecondRun.aiStatus).toBe("COMPLETED");
+  });
+
+  it("moves a claim waiting for information on to review once the missing details and documents are there", async () => {
+    const { claim } = await createClaim(
+      tenantId,
+      { firstName: "Nach", lastName: "Reicher", email: `reanalyze-${crypto.randomUUID()}@example.invalid`, claimType: "Haushalt", incidentDate: "2026-03-01T00:00:00.000Z", description: "Wasserschaden Küche." },
+      { source: "API" },
+    );
+    await handleClaimAnalyze({ claimId: claim.id, tenantId });
+    expect((await prisma.claim.findUniqueOrThrow({ where: { id: claim.id } })).status).toBe("NEEDS_INFORMATION");
+
+    // The claimant supplies place, amount and the invoice.
+    const text = ["Sanitär Beispiel AG, 8400 Winterthur", "Rechnung Nr. 2026-77 vom 05.03.2026", "Schadenort: Bahnhofstrasse 1, 8400 Winterthur", "Arbeit Sanitärmonteur 2 h à CHF 115.00 CHF 230.00", "Zwischensumme CHF 230.00", "MWST 8.1% CHF 18.63", "Total CHF 248.63"].join("\n");
+    await prisma.claim.update({ where: { id: claim.id }, data: { location: "Bahnhofstrasse 1, 8400 Winterthur", amountCents: 24863 } });
+    await prisma.document.create({
+      data: { tenantId, claimId: claim.id, storageKey: `test/${crypto.randomUUID()}`, originalFilename: "rechnung.pdf", sanitizedFilename: "rechnung.pdf", mimeType: "application/pdf", size: text.length, checksumSha256: crypto.randomUUID(), scanStatus: "CLEAN", processingStatus: "COMPLETED", extractedText: text },
+    });
+    await handleClaimAnalyze({ claimId: claim.id, tenantId });
+    const after = await prisma.claim.findUniqueOrThrow({ where: { id: claim.id } });
+    expect(after.status).toBe("AI_REVIEW");
+    const history = await prisma.claimStatusHistory.findMany({ where: { claimId: claim.id }, orderBy: { createdAt: "asc" }, select: { toStatus: true } });
+    expect(history.map((h) => h.toStatus).slice(-3)).toEqual(["NEEDS_INFORMATION", "PROCESSING", "AI_REVIEW"]);
   });
 });
 

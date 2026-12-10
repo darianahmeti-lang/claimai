@@ -61,7 +61,10 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
   if (!claim) return;
 
   await prisma.claim.update({ where: { id: claim.id }, data: { aiStatus: "PROCESSING" } });
-  if (claim.status === "RECEIVED") {
+  // A claim waiting for information goes back to processing when it is analysed
+  // again (typically after documents were added); if information is still
+  // missing, the result puts it back to NEEDS_INFORMATION.
+  if (claim.status === "RECEIVED" || claim.status === "NEEDS_INFORMATION") {
     await transitionClaimStatus(claim.tenantId, claim.id, "PROCESSING", { reason: null, actorUserId: null });
   }
 
