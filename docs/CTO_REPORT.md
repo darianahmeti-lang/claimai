@@ -1,160 +1,156 @@
-# CTO-Bericht: Rechnungsprüfung als Produktkern
+# CTO-Bericht ClaimAI
 
-Stand 9.12.2026. Arbeit ohne Rückfragen im Auftrag «technischer Mitgründer».
-Alles auf Feature-Branches mit Pull Requests; **nichts gemergt**, kein
-Deployment, nur synthetische Daten, KI-Aufrufe nur als kleine Proben
-(insgesamt rund USD 1.75 an Anthropic-Kosten, siehe unten; dazu USD 0.47
-für den freigegebenen Modellvergleich vom 10.12.).
+Stand 10.12.2026. `main` = `29c68c2` (PR #40); offen: PR #41 (Audit-Korrekturen,
+Strategie, dieser Bericht). Nur synthetische Daten, kein Deployment (der
+Deploy-Workflow überspringt alle Deploy-Schritte, solange keine AWS-Rolle
+konfiguriert ist; ein Push auf `main` ist ein CI-Lauf).
 
-## 1. Ausgangslage und Entscheid
+## 1. Statusübersicht
 
-ClaimAI war eine solide Plattform für Schadenmeldung und KI-Vorprüfung
-(Mandanten, Rollen, Upload, Scan, Audit, Tests), aber der Kern, für den
-Schweizer Sachversicherer zahlen würden – **Rechnungen und Offerten von
-Handwerkern prüfen** –, fehlte fast ganz (Audit Phase A).
+Begriffe: **implementiert** = Code vorhanden; **getestet** = automatische Tests
+bestehen (Unit/Integration/E2E); **in `main`** = gemergt und CI auf `main` grün;
+**produktiv** = in Betrieb bei einem Kunden. **Produktiv ist nichts** – es gibt
+noch keine Produktionsumgebung und keine Kunden.
 
-Entscheid: Was sich rechnen oder per Prüfziffer prüfen lässt, prüft ClaimAI
-**deterministisch und ohne KI**; die KI liest nur die Zahlen aus dem
-Dokument, und gerechnet wird nur mit Zahlen, die wörtlich dort stehen.
-Begründung:
-- **Kundennutzen:** jeder Befund ist nachrechenbar (erwartet, ausgewiesen,
-  Differenz, nächster Schritt) – das ist, was eine Schadenabteilung
-  akzeptiert und intern vertreten kann.
-- **Kosten/Marge:** die Prüfung selbst kostet nichts pro Aufruf (36 Fälle
-  in ~20 ms); bezahlt wird nur das Lesen.
-- **Risiko:** keine erfundenen Befunde aus Modellfehlern; falsch gelesene
-  Zahlen fallen heraus statt Fehlalarme zu erzeugen.
-- **Differenzierung:** spezifisch Schweiz (MWST-Sätze versioniert, UID,
-  QR-Rechnung inkl. Swico S1, CHF/5-Rappen, DE/FR/IT).
-
-## 2. Was entstanden ist
-
-| PR | Inhalt | Basis | CI |
+| Funktion (Rechnungsprüfungsprozess) | implementiert | getestet | in `main` |
 |---|---|---|---|
-| [#29](https://github.com/darianahmeti-lang/claimai/pull/29) | Anthropic-Schema-Grenze, Formularzitate, Generator, npm-Audit | main | grün |
-| [#31](https://github.com/darianahmeti-lang/claimai/pull/31) | Werte in Quellsprache (Prompt v2.1), widerspruchsfreie Testdaten | #29 | grün |
-| [#32](https://github.com/darianahmeti-lang/claimai/pull/32) | **Prüf-Engine** `src/domain/invoice` | main | grün |
-| [#33](https://github.com/darianahmeti-lang/claimai/pull/33) | **Rechnungs-Benchmark** (36 Fälle), QR ↔ gedruckte Rechnung | #32 | grün |
-| [#34](https://github.com/darianahmeti-lang/claimai/pull/34) | **Einbindung in die KI-Analyse**, Prüfansicht, Demo-Fall | #31 (+#32/#33) | siehe PR |
-| [#35](https://github.com/darianahmeti-lang/claimai/pull/35) | **Doppelte Rechnungen über Fälle hinweg** (Migration, mandantengetrennt) | #34 | siehe PR |
-| [#36](https://github.com/darianahmeti-lang/claimai/pull/36) | **Prüfbericht** (druckbar / PDF), MWST-Prüfung ohne gedruckte Zwischensumme | #35 | grün |
-| [#37](https://github.com/darianahmeti-lang/claimai/pull/37) | **Befunde einzeln bestätigen / verwerfen** (Migration, auditiert) | #36 | grün |
-| [#38](https://github.com/darianahmeti-lang/claimai/pull/38) | **Prüfqualität:** bestätigte/verworfene Befunde je Regel | #37 | siehe PR |
-| #39 | **Modellvergleich Rechnungsextraktion** Sonnet 5.5 vs. Haiku 5.5 (live, USD 0.47) | #38 | siehe PR |
+| 1. Sicherer Upload (Typprüfung, Malware-Scan, Mandant) | ja | ja | ja |
+| 2. Dokumenttyp erkennen (Rechnung, Offerte, …) | ja (KI) | ja | ja |
+| 3./4. Rechnungsdaten extrahieren, jede Angabe mit Fundstelle | ja | ja | ja |
+| 5. Positionen, Mengen, Einzelpreise | ja | ja | ja |
+| 6. Positionen und Totale nachrechnen (Rappen, ohne KI) | ja | ja | ja |
+| 7. Schweizer MWST (versionierte Sätze, auch ohne gedruckte Zwischensumme) | ja | ja | ja |
+| 8. QR-Code aus PDF/Scan/Foto lesen und mit dem Druck abgleichen | ja | ja | ja (#40) |
+| 9. Doppelte Rechnungen über Fälle (Text und QR-Code, auch Fotos) | ja | ja | ja (#35, #40) |
+| 10. Offerte ↔ Schlussrechnung | ja | ja | ja |
+| 11. Befunde nachvollziehbar (erwartet/ausgewiesen/Fundstelle) | ja | ja | ja |
+| 12. Befunde einzeln bestätigen/verwerfen | ja | ja | ja (#37) |
+| 13. Prüfbericht (Druck/PDF über den Browser) | ja | ja | ja (#36) |
+| Prüfqualität je Regel | ja | ja | ja (#38) |
+| Haiku-Extraktion (eigener, schlanker Aufruf) | ja | ja (live gemessen) | Code in `main` (#39), **nicht in der Pipeline** |
+| Status nach Nachreichen von Belegen | ja | ja | PR #41 |
+| PDF-Rendering mit fester Breite (Schutz vor Riesenseiten) | ja | ja | PR #41 |
 
-Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 → #37 → #38 → #39 (danach jeweils Basis auf
-`main` umstellen).
+Der ganze Prozess 1–13 ist als **ein** E2E-Test abgedeckt
+(`e2e/invoice-audit-flow.spec.ts`): Upload über die Oberfläche → QR-Code beim
+Upload gelesen → Analyse → QR-Konto weicht ab → «An Fachstelle übergeben» →
+Nachrechnen, Offertenvergleich → Befunde bestätigen/verwerfen → Prüfbericht →
+dieselbe Rechnung als Handyfoto in einem zweiten Fall als Duplikat erkannt.
 
-### Neue Funktionen
-- **Rechenprüfung** in Rappen ohne Fliesskommazahlen: Menge × Preis,
-  Positionssumme, MWST-Satz am Rechnungsdatum (versioniert 2011/2018/2024,
-  ESTV), MWST-Betrag, Total, 5-Rappen-Rundung, identische Positionen.
-- **Schweizer Kennungen:** UID (Modulo 11), IBAN, QR-IBAN, QR-Referenz,
-  Creditor Reference.
-- **QR-Rechnung:** Inhalt des Swiss QR Code samt Swico-S1-Daten
-  (Rechnungsnummer, Datum, UID, MWST) und Abgleich mit der gedruckten
-  Rechnung – anderes Konto im QR-Code = Befund «hoch».
-- **Doppelt eingereichte Rechnungen:** Fingerabdrücke (Referenz,
-  Rechnungssteller + Nummer, Konto + Betrag + Datum).
-- **Offerte ↔ Rechnung:** Zuordnung auch bei anderer Formulierung (DE/FR/IT),
-  unklare Zuordnungen gehen an die Sachbearbeitung, Mehrkosten > 10 % als
-  Befund.
-- **Doppelt eingereichte Rechnung in einem anderen Fall** (auch als andere
-  Datei): Fingerabdruck aus UID/IBAN + Rechnungsnummer, ohne KI gelesen,
-  nur im eigenen Mandanten abgeglichen; Befund «hoch», Vorschlag «an
-  Spezialisten». Additive Migration `InvoiceFingerprint`.
-- **Prüfbericht** je Fall: eine druckbare Seite («als PDF speichern») mit
-  Ergebnis, Rechnungsprüfung, Befunden samt Fundstellen, offenen Fragen,
-  Grenzen und dem Hinweis «keine Entscheidung»; nur für Mitarbeitende,
-  jedes Öffnen im Audit-Log.
-- **Befunde bestätigen/verwerfen:** je Befund, Verwerfen nur mit
-  Begründung, jede Änderung im Audit-Log, im Prüfbericht ausgewiesen
-  («2 bestätigt, 1 verworfen, 0 offen»). Grundlage für Statistik «welche
-  Regel wird oft verworfen» und damit für gezieltes Nachschärfen.
-- **Prüfqualität:** je Regel bestätigt/verworfen der letzten 90 Tage mit
-  den letzten Begründungen; Regeln mit vielen verworfenen Befunden werden
-  markiert. Macht im Pilot messbar, wo die Prüfung danebenliegt.
-- **MWST-Prüfung ohne Zwischensumme:** Positionen = Total − MWST → netto,
-  MWST wird nachgerechnet; Positionen = Total → «inkl. MWST». Sonst nichts
-  hergeleitet.
-- **In der KI-Analyse:** Rechnungsfelder im Prompt v2.2, Befunde in der
-  Befundliste, Abschnitt «Rechnungsprüfung» in der Prüfansicht,
-  sechster Demo-Fall.
+## 2. Integrierte PRs (10.12.2026)
 
-### Korrigierte Fehler (gefunden durch echte Läufe)
-- Anthropic lehnte jede Analyse ab (16-Union-Grenze; später «Grammatik zu
-  gross») – Schema umgebaut, live geprüft, Form per Test fixiert.
-- Korrekte Formularzitate galten als «nicht belegt» (Text ohne
-  Beschriftungen in der Prüfung).
-- Übersetzte Werte (Prompt verlangt jetzt Quellsprache).
-- Testdaten mit Widersprüchen (PLZ/Ort, MWST-Rundung, Kaufquittungen).
-- `DUPLICATE_LINE_ITEM` meldete Offerten-Positionen als Doppelverrechnung.
-- Neue npm-Sicherheitshinweise (cross-spawn kritisch) – Lockfile aktualisiert.
-- Rechnung ohne Zwischensumme mit falscher MWST (8.1 % auf CHF 1'372.50
-  als CHF 30.20) blieb ohne Befund – im eigenen E2E-Fall bemerkt, behoben.
+| PR | Inhalt | Merge-Commit |
+|---|---|---|
+| #29 | Anthropic-Kompatibilität (Schema-Grenzen, Formularzitate) | `f2087b2` |
+| #31 | Werte in Originalsprache, widerspruchsfreie Testdaten | `81d0720` |
+| #32 | Deterministische Rechnungs-Prüf-Engine | `3ada1f6` |
+| #33 | Rechnungs-Benchmark, QR ↔ Druck | `4fea7a2` |
+| #34 | Rechnungsprüfung in der KI-Analyse | `abb4d3e` |
+| #35 | Doppelte Rechnungen über Fälle | `511bd12` |
+| #36 | Prüfbericht, MWST ohne Zwischensumme | `ea82f2b` |
+| #37 | Befunde bestätigen/verwerfen | `c693cec` |
+| #38 | Prüfqualität | `aba1eb5` |
+| #39 | Modellvergleich Sonnet/Haiku | `cbce29f` |
+| #40 | QR-Code echter Rechnungen, Duplikate über QR, Datenschutz-Fix | `29c68c2` |
 
-## 3. Tests und Benchmarks (tatsächlich gelaufen)
+Vorgehen: Reihenfolge lokal simuliert (Ergebnis bitgleich mit dem geprüften
+Stand von #39), Basis je PR auf `main`, Merge-Commit nur auf den geprüften
+Commit. Bei #34 meldete GitHub einen Konflikt (zwei Merge-Basen); `main` wurde
+per Merge-Commit in den Branch geholt, CI abgewartet. #30 war ein Doppel von
+#31 und wurde mit Hinweis geschlossen. CI auf `main` nach #39 und #40 grün.
+
+## 3. Tests (lokal, Stand PR #41)
 
 | Prüfung | Ergebnis |
 |---|---|
-| Unit + Integration (Stand #38) | 682/682 |
-| E2E Prüfbericht (Inhalt, Audit-Log, Druckansicht, Kunde 404, fremder Mandant 404) | bestanden; Gegenprobe ohne Kundensperre → rot |
-| E2E Befunde bestätigen/verwerfen (UI, Begründung, Bericht, Leserolle 403) | bestanden |
-| Sicherheits-Mutationstests | 69/69 (neu: Mandantenfilter, gelöschte Fälle, Selbsttreffer bei Rechnungsduplikaten; Befund-Bewertung; Prüfqualität) |
-| Migrationen | 13 auf leerer Datenbank angewendet, keine Abweichung zum Schema |
-| Typecheck / Lint | ok / 0 Fehler (8 Warnungen, unverändert) |
-| Produktionsbuild + Demo-Szenario im Build | ok, Ansicht per Screenshot kontrolliert |
-| Rechnungs-Benchmark, Regeln (36 Fälle, ohne KI) | Precision/Recall 100 %, 0 Fehlalarme, 12/12 Vergleiche, 2/2 Duplikate |
-| Rechnungs-Benchmark, Kette mit Simulation (36) | 100 % / 100 %, 0 Fehlalarme, 630/630 Zahlen |
-| **Live Sonnet 5.5, Rechnungen (5)** | 4/4 Fehler, 0 Fehlalarme, 65/65 Zahlen, ~USD 0.25 |
-| **Live Sonnet 5.5, Offerte ↔ Rechnung (5)** | 5/5 Vergleiche exakt, 0 Fehlalarme, 133/133 Zahlen, ~USD 0.31 |
-| **Live Extraktion Sonnet 5.5 vs. Haiku 5.5 (36 Fälle)** | beide 726/726 Werte, 0 erfunden, 146/146 Belege, Engine 100 %/100 %, 0 Fehlalarme; USD 0.0118 vs. 0.00085 je Fall; USD 0.47 total ([Bericht](INVOICE_EXTRACTION_MODEL_COMPARISON.md)) |
-| Schadenfall-Benchmark live (5, Prompt v2.1) | 0 Fehlalarme, Empfehlung exakt 3/5 (2 Auslegungsfragen offen) |
+| Unit + Integration | 700/700 |
+| Sicherheits-Mutationstests | 70/70 |
+| E2E (Playwright, ganzes Paket) | 122/122 |
+| Migrationen auf leerer Datenbank | 15/15, kein Drift zum Schema |
+| Typecheck / Lint | ok / 0 Fehler (8 bestehende Warnungen) |
+| Produktionsbuild | ok |
+| Rechnungs-Benchmark (36 Fälle, Regeln) | Precision/Recall 100 %, 0 Fehlalarme |
 
-Die Live-Werte sind **Proben mit je 5 synthetischen Fällen**, keine
-Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
+## 4. KI-Genauigkeit und Kosten pro Rechnung
 
-## 4. Wirtschaftliche Wirkung (Einschätzung, nicht gemessen)
+Live gemessen (10.12., 36 synthetische Fälle, nur Extraktion, gleiche
+Einstellungen, Bericht `docs/INVOICE_EXTRACTION_MODEL_COMPARISON.md`):
 
-- **Verkaufsargument:** «Jede Handwerkerrechnung nachgerechnet und mit der
-  Offerte verglichen, jede Zahl mit Fundstelle» ist konkret, vorführbar
-  (Demo-Fall 6) und für Schadenleiter sofort verständlich.
-- **Kosten pro Prüfung:** volle Analyse mit Sonnet 5.5 rund USD 0.05 je
-  Fall. Gemessen (10.12., 36 synthetische Fälle): nur Auslesen mit Sonnet
-  USD 0.0118, mit Haiku 5.5 USD 0.00085 je Fall – bei gleicher Genauigkeit
-  auf diesen Fällen. Gilt für Text-PDFs; reale Rechnungen im Pilot messen.
-- **Marge:** die Prüflogik selbst skaliert praktisch kostenlos; Kosten
-  entstehen nur beim Lesen.
-- Keine Aussagen zu Einsparungen beim Kunden: dafür braucht es einen Pilot
-  mit echten (anonymisierten) Rechnungen und Vergleich zur heutigen Prüfung.
+| | Sonnet 5.5 | Haiku 5.5 |
+|---|---|---|
+| Werte richtig | 726/726 | 726/726 |
+| erfunden / fehlend | 0 / 0 | 0 / 0 |
+| Kosten pro Fall (Auslesen) | USD 0.0118 | USD 0.00085 |
+| Latenz p50 | 4.0 s | 4.6 s |
 
-## 5. Offene Punkte und Risiken
+Volle Analyse (Zusammenfassung, Befunde, Antwortentwurf) mit Sonnet: ca.
+USD 0.05 pro Fall. Grenze: synthetische, sauber gesetzte Text-PDFs –
+Deckeneffekt, Scans und schwierige Layouts nicht gemessen. Ausgegeben für
+KI-Tests insgesamt: ca. USD 1.75 (Proben 9.12.) + USD 0.47 (Vergleich 10.12.).
 
-- **Gescannte Rechnungen** (ohne Textebene) werden nicht nachgerechnet –
-  heute nur Text-PDFs. Für Kunden mit vielen Scans braucht es OCR mit
-  Layout oder bestätigte Vision-Werte mit Kennzeichnung.
-- QR-Code: wird gelesen (PDF, Scan, Foto) und abgeglichen; noch nicht
-  gegen die offiziellen Testfälle von SIX/Swico geprüft.
-- Prüfbericht als druckbare Seite (PDF über den Browser, kein
-  Serverversand); kein automatischer Versand an Dritte.
-- Prüfqualität zählt nur bewertete Befunde; wie viele Befunde unbewertet
-  bleiben, zeigt sie noch nicht.
-- **Referenzpreise** (ist der Stundenansatz marktüblich?) – bewusst nicht
-  gebaut; nur über Partner/Datenlizenz sinnvoll.
-- Synonyme ohne gemeinsame Wörter werden nicht zugeordnet (als «neu /
-  nicht verrechnet» ausgewiesen).
-- Datenstandort: Anthropic meldet die Verarbeitung als «global»; vor echten
-  Daten klären (siehe Bedrock Zürich / Vertrag).
-- Zwei Auslegungsfragen aus dem Schadenfall-Benchmark (Kaufpreis als
-  Forderung bei Diebstahl; Empfehlung bei unbelegter Betragsdifferenz).
+## 5. Performance
 
-## 6. Was als Nächstes den grössten Mehrwert schafft
+- Prüf-Engine: 36 Fälle in ca. 20 ms (ohne KI).
+- QR-Code lesen: ca. 0.25–0.5 s pro PDF-Seite, im Extraktions-Job (asynchron).
+- PDF-Seiten werden mit fester Breite gerendert (900 px für die KI, 1200/1800
+  px für den QR-Code), unabhängig von der deklarierten Seitengrösse.
 
-1. **PRs #29–#38 freigeben und mergen** (Reihenfolge oben).
-2. **Haiku-Extraktion einbauen** (mit Rückfall auf Sonnet bei unbelegten
-   Werten) und im Pilot im Schattenbetrieb gegen Sonnet messen – Ergebnis
-   des Vergleichs in [INVOICE_EXTRACTION_MODEL_COMPARISON.md](INVOICE_EXTRACTION_MODEL_COMPARISON.md).
-3. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines
-   Schadenregulierers; erst daran Genauigkeit und Nutzen messen – die
-   Prüfqualität zeigt dann direkt, welche Regeln nachgeschärft werden
-   müssen.
+## 6. Sicherheit und Datenschutz
+
+Im Audit nach der Integration gefunden und behoben:
+1. **Begründungen beim Verwerfen eines Befunds** blieben beim endgültigen
+   Löschen eines Falls im Audit-Log (#40, Mutation D18).
+2. **PDF mit Riesenseite** konnte beim Rendern den Worker für alle Mandanten
+   stilllegen (#41).
+3. **Fall blieb auf «Info benötigt»** nach Nachreichen der Belege und fehlte
+   damit in der Prüf-Warteschlange (#41).
+
+Geprüft ohne Befund: Mandantentrennung der neuen Abfragen (Mutationen R1–R3,
+Q1–Q2, I1–I3), Rollen (Kunde/Viewer/fremder Mandant 404/403 auf Bericht,
+Prüfqualität, Bewertung), CSRF für alle neuen POST-Routen (Middleware),
+QR-Inhalt nur für Mitarbeitende, in Logs geschwärzt.
+Offen: externer Penetrationstest; Datenstandort der KI (heute «global»).
+
+## 7. Offene Probleme
+
+- Haiku-Extraktion ist gemessen, aber nicht in der Analyse-Pipeline; Rückfall
+  auf Sonnet noch nicht gebaut.
+- Gescannte Rechnungen ohne Textebene: QR-Code wird gelesen, Positionen werden
+  aber nicht nachgerechnet (Werte aus Bildern sind nicht gegen Text prüfbar).
+- Nur ein MWST-Satz pro Rechnung im Extraktionsschema; Rabatte und
+  Teilrechnungen nicht speziell behandelt.
+- QR-Rechnung/Swico nicht gegen die offiziellen SIX/Swico-Testfälle geprüft.
+- Lokale E2E-Läufe: Der Rate-Limiter (5 Einladungen/15 min pro IP) zählt im
+  Speicher des Dev-Servers; bei vielen Läufen Server neu starten.
+
+## 8. Kommerzielles Potenzial (Einschätzung, nicht gemessen)
+
+Siehe `docs/sales/STRATEGIE_RECHNUNGSPRUEFUNG.md`. Kern: deterministische,
+Schweiz-spezifische Rechnungsprüfung mit Fundstellen; Schutz vor
+umgeleiteten Zahlungen und Doppelabrechnung; Kosten pro Rechnung unter einem
+Rappen (Haiku) → Preis pro Rechnung plus Plattformgebühr mit hoher Marge.
+Keine Kunden, keine gemessenen Einsparungen – erst im Pilot belegbar.
+
+## 9. Nächste Schritte (priorisiert)
+
+1. **Haiku-Extraktion mit Sonnet-Rückfall in die Pipeline** und Messung auf
+   schwierigeren Rechnungen (Layouts, Scans, Fotos, Sprachen) – braucht ein
+   kleines freigegebenes KI-Budget.
+2. **Pilotfähigkeit:** Messung «Zeit pro Rechnung», Import anonymisierter
+   Rechnungen, Auswertung für den Kunden.
+3. Mehrere MWST-Sätze, Rabatte, Teilrechnungen.
+4. Rechnungseingang per E-Mail/API für Massenprüfung.
+
+## 10. Übergabe für die nächste Sitzung
+
+- Arbeit auf Feature-Branches, PR gegen `main`, Merge-Commits (keine Squash),
+  nichts mit Force-Push. GitHub nur über `gh api` (REST).
+- Lokal: `service postgresql start; redis-server --daemonize yes`; Postgres-
+  Passwort `postgres` setzen; Tests `npx dotenv -e .env.test -- npx vitest run`,
+  Mutationen `npm run test:mutation` (braucht sauberen Arbeitsbaum),
+  E2E mit laufendem Worker (`npx tsx scripts/worker.ts`) und
+  `npx playwright test`. `.env.test` enthält Werte mit Leerzeichen – beim
+  `source` die LEGAL_*-Variablen separat setzen.
+- Benchmarks: `npm run invoice:benchmark [-- --provider mock]`,
+  `npm run invoice:extraction-compare -- --dry-run` (ohne Kosten).
+- Lockfile nur minimal ändern (lokales npm 10 entfernt `libc`-Felder).
