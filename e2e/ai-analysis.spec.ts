@@ -124,6 +124,7 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
   const amountRuleRow = page.getByTestId("rule-quality-row").filter({ hasText: "AMOUNT_MISMATCH" }).filter({ hasNotText: "VAT_" });
   await expect(amountRuleRow).toContainText("Restbetrag folgt mit Offerte Küchenfront.");
   await expect(page.getByTestId("rule-quality-row").filter({ hasText: "VAT_AMOUNT_MISMATCH" })).toBeVisible();
+  await page.screenshot({ path: "test-results/review-quality.png", fullPage: true });
   await page.goBack();
 
   // The audit report: same results on one printable page, opening it is logged.

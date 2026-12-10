@@ -96,7 +96,10 @@ im Audit-Log als `DATA_EXPORTED` (`kind: CLAIM_REPORT`) erfasst.
 Jeder Befund lässt sich einzeln **bestätigen oder (mit Begründung)
 verwerfen** (`FindingReview`, Audit `AI_FINDING_REVIEWED`); Analyse,
 Empfehlung und Fall bleiben unverändert. Der Regelcode wird mitgespeichert,
-damit häufig verworfene Regeln sichtbar werden.
+damit häufig verworfene Regeln sichtbar werden: Die Seite **Prüfqualität**
+(`/app/pruefqualitaet`, Admin, Manager, Auditor) zeigt je Regel bestätigt,
+verworfen, Anteil und die letzten Begründungen der letzten 90 Tage und
+markiert Regeln ab 3 Bewertungen mit mindestens 50 % verworfen.
 Gescannte Rechnungen ohne Textebene werden noch nicht nachgerechnet.
 
 ## Doppelte Rechnungen über Fälle hinweg
