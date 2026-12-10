@@ -93,7 +93,7 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/services/finding-review-stats.integration.test.ts"],
   },
   {
-    id: "D9-finding-review-reason-removed",
+    id: "D10-finding-review-reason-removed",
     protects: "Reasons for dismissing a finding are removed with the claim",
     file: "src/jobs/handlers/retention-cleanup.ts",
     find: `const AI_RUN_ACTIONS_WITH_REASON = ["AI_DECISION_OVERRIDDEN", "AI_FINDING_REVIEWED"];`,
