@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireTenantContext } from "@/server/tenant-context";
-import { findingReviewStats } from "@/services/finding-review-stats";
+import { findingReviewStats, reviewWindowStart } from "@/services/finding-review-stats";
 
 /**
  * Prüfqualität: per rule, how often handlers confirmed or dismissed its
@@ -13,8 +13,7 @@ const WATCH = { minReviews: 3, permille: 500 };
 export default async function ReviewQualityPage() {
   const ctx = await requireTenantContext();
   if (!["TENANT_ADMIN", "MANAGER", "AUDITOR"].includes(ctx.membership.role)) notFound();
-  const since = new Date(Date.now() - DAYS * 24 * 3600 * 1000);
-  const rows = await findingReviewStats(ctx.tenant.id, since);
+  const rows = await findingReviewStats(ctx.tenant.id, reviewWindowStart(DAYS));
   const total = rows.reduce((s, r) => s + r.confirmed + r.dismissed, 0);
 
   return (

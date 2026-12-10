@@ -121,8 +121,8 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
 
   // Prüfqualität: the dismissal shows up per rule, with its reason.
   await page.goto("/app/pruefqualitaet");
-  const amountRow = page.getByTestId("rule-quality-row").filter({ hasText: "AMOUNT_MISMATCH" }).filter({ hasNotText: "VAT_" });
-  await expect(amountRow).toContainText("Restbetrag folgt mit Offerte Küchenfront.");
+  const amountRuleRow = page.getByTestId("rule-quality-row").filter({ hasText: "AMOUNT_MISMATCH" }).filter({ hasNotText: "VAT_" });
+  await expect(amountRuleRow).toContainText("Restbetrag folgt mit Offerte Küchenfront.");
   await expect(page.getByTestId("rule-quality-row").filter({ hasText: "VAT_AMOUNT_MISMATCH" })).toBeVisible();
   await page.goBack();
 

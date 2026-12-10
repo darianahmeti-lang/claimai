@@ -46,3 +46,8 @@ export async function findingReviewStats(tenantId: string, since: Date): Promise
   for (const r of rows.values()) r.dismissedPermille = Math.round((r.dismissed * 1000) / (r.confirmed + r.dismissed));
   return [...rows.values()].sort((a, b) => b.dismissed - a.dismissed || b.dismissedPermille - a.dismissedPermille || (a.code ?? "").localeCompare(b.code ?? ""));
 }
+
+/** Start of a review window of `days` days ending now. */
+export function reviewWindowStart(days: number, now: Date = new Date()): Date {
+  return new Date(now.getTime() - days * 24 * 3600 * 1000);
+}
