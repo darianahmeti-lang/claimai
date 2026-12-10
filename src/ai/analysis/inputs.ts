@@ -1,3 +1,4 @@
+import { renderPdfPagesBounded } from "@/ai/analysis/pdf-render";
 import { config } from "@/lib/config";
 import { logger } from "@/lib/logger";
 import type { PromptDocument } from "@/ai/analysis/prompts";
@@ -58,18 +59,12 @@ export async function photoToImage(buffer: Buffer, mimeType: "image/jpeg" | "ima
   return downscale(buffer);
 }
 
+/** Page width in pixels for the AI: an A4 page at about 1.5x (as before), whatever size the PDF declares. */
+export const PDF_RENDER_WIDTH = 900;
+
 export async function renderPdfPages(buffer: Buffer, maxPages: number): Promise<Image[]> {
-  if (maxPages <= 0) return [];
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ data: new Uint8Array(buffer) });
-  try {
-    const shots = await parser.getScreenshot({ scale: 1.5, imageBuffer: true, imageDataUrl: false, first: maxPages });
-    return shots.pages
-      .filter((p) => p.data && p.data.length)
-      .map((p) => ({ mimeType: "image/png" as const, base64: Buffer.from(p.data).toString("base64"), page: p.pageNumber }));
-  } finally {
-    await parser.destroy();
-  }
+  const pages = await renderPdfPagesBounded(buffer, { width: PDF_RENDER_WIDTH, maxPages });
+  return pages.map((p) => ({ mimeType: "image/png" as const, base64: p.png.toString("base64"), page: p.page }));
 }
 
 export async function prepareDocuments(
