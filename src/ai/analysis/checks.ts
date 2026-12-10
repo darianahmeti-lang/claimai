@@ -299,5 +299,6 @@ export function runChecks(analysis: AnalysisCore, ctx: CheckContext): { findings
 }
 
 /** Rule codes that send a claim to a specialist unit, whatever the model said. */
-export const REFER_CODES = new Set(["DUPLICATE_DOCUMENT_OTHER_CLAIM", "DUPLICATE_INVOICE_OTHER_CLAIM"]);
+// The QR code paying a different account than the invoice prints is a sign of payment diversion.
+export const REFER_CODES = new Set(["DUPLICATE_DOCUMENT_OTHER_CLAIM", "DUPLICATE_INVOICE_OTHER_CLAIM", "QR_IBAN_MISMATCH"]);
 

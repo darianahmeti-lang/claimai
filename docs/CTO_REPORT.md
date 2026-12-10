@@ -133,8 +133,8 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
 - **Gescannte Rechnungen** (ohne Textebene) werden nicht nachgerechnet –
   heute nur Text-PDFs. Für Kunden mit vielen Scans braucht es OCR mit
   Layout oder bestätigte Vision-Werte mit Kennzeichnung.
-- **QR-Code-Bild** wird noch nicht dekodiert (Inhalt wird geprüft, wenn
-  vorhanden); Entscheid über eine Bibliothek offen.
+- QR-Code: wird gelesen (PDF, Scan, Foto) und abgeglichen; noch nicht
+  gegen die offiziellen Testfälle von SIX/Swico geprüft.
 - Prüfbericht als druckbare Seite (PDF über den Browser, kein
   Serverversand); kein automatischer Versand an Dritte.
 - Prüfqualität zählt nur bewertete Befunde; wie viele Befunde unbewertet

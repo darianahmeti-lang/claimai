@@ -102,6 +102,28 @@ verworfen, Anteil und die letzten Begründungen der letzten 90 Tage und
 markiert Regeln ab 3 Bewertungen mit mindestens 50 % verworfen.
 Gescannte Rechnungen ohne Textebene werden noch nicht nachgerechnet.
 
+## QR-Rechnung: Code lesen und mit dem Druck abgleichen
+
+Beim Upload liest der Extraktions-Job den Swiss QR Code direkt aus der Datei,
+ohne KI (`src/ai/analysis/qr-reader.ts`, Bibliothek `jsqr`, Apache-2.0):
+PDF-Seiten werden lokal gerendert (2-fach, zweiter Versuch 3-fach), Fotos in
+Originalauflösung gelesen (die für die KI verkleinerte Kopie verliert kleine
+Codes). Nur Inhalte mit Kennung `SPC` werden übernommen und am Dokument
+gespeichert (`Document.qrBillPayload`, in Logs geschwärzt).
+
+Die Rechnungsprüfung vergleicht den QR-Inhalt mit der gedruckten Rechnung –
+Betrag, Konto, Währung und die Swico-Daten (Rechnungsnummer, UID, Datum,
+MWST) – und zwar nur mit gedruckten Werten, die im Text bestätigt sind; der
+Befund zitiert die gedruckte Zeile. Ein anderes Konto im QR-Code
+(`QR_IBAN_MISMATCH`, hoch) führt zur Empfehlung «An Fachstelle übergeben»:
+das ist das Muster einer umgeleiteten Zahlung. Ein Code, der kein gültiger
+Swiss-QR-Code ist, wird gemeldet (`QR_BILL_INVALID`). Prüfansicht und
+Prüfbericht zeigen, was der QR-Code enthält und womit er abgeglichen wurde.
+
+Zahlungsreferenz, Konto und Swico-Daten des QR-Codes dienen auch als
+Fingerabdruck für doppelte Rechnungen – damit wird eine fotografierte oder
+gescannte Rechnung ohne Textebene in einem anderen Fall wiedererkannt.
+
 ## Doppelte Rechnungen über Fälle hinweg
 
 Beim Analysieren eines Falls liest ClaimAI aus dem Text jeder Rechnung –
@@ -140,7 +162,9 @@ Regel-Benchmark (Engine auf den Sollwerten der Fälle, ohne KI), 9.12.2026:
 
 Das misst nur die Regeln. Mit `-- --provider mock|anthropic|openai` läuft
 die ganze Kette: Das Modell liest den gedruckten Text, die Analyse prüft,
-der QR-Inhalt kommt aus einem simulierten Decoder. Mit der Demo-Simulation
+der QR-Inhalt kommt aus den Falldaten (der echte Leser ist separat auf
+gerenderten PDFs, Scans und Fotos getestet, `qr-reader.test.ts`) und läuft
+durch denselben Abgleich wie im Produkt. Mit der Demo-Simulation
 (feste Muster, kein Modell) ergibt die Kette 100 % Precision/Recall, 0
 Fehlalarme, 12/12 Vergleiche und 630/630 korrekt gelesene Zahlen – das
 prüft die Kette, nicht ein Modell. Beide Werte sind als Unit-Tests
@@ -171,8 +195,10 @@ geprüfte Schemaform fest.
   werden nicht zugeordnet, sondern als neu/nicht verrechnet ausgewiesen.
   Vorgesehen: Zuordnungsvorschlag der KI mit Konfidenz, Bestätigung durch
   die Sachbearbeitung.
-- Das Bild des QR-Codes wird noch nicht gelesen; geprüft wird sein Inhalt.
-  Fürs Dekodieren braucht es eine zusätzliche Bibliothek (Entscheid offen).
+- Der QR-Leser liest einen Swiss-QR-Code pro Dokument (der erste gefundene)
+  aus den ersten drei PDF-Seiten oder aus dem Foto. Sehr kleine, stark
+  verzerrte oder unscharfe Codes können unerkannt bleiben; dann fehlt der
+  Abgleich, es entsteht kein Befund.
 - QR-Rechnung und Swico S1 sind nach den veröffentlichten Regeln umgesetzt
   und mit eigenen Beispielen getestet; vor produktivem Einsatz gegen die
   offiziellen Testfälle von SIX und Swico prüfen.

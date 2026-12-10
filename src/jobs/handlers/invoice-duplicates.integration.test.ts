@@ -5,6 +5,9 @@ import { createClaim } from "@/services/claim-service";
 import { handleClaimAnalyze } from "@/jobs/handlers/claim-analyze";
 import { closeAllQueues } from "@/jobs/queue";
 import { isClaimAnalysisV2 } from "@/ai/analysis/schema";
+import { handleDocumentExtract } from "@/jobs/handlers/document-extract";
+import { getStorageProvider } from "@/storage";
+import { renderTextImage } from "@/ai/benchmark/pdf";
 
 /**
  * The same invoice submitted to a second claim is found by its issuer and
@@ -73,6 +76,36 @@ describe("duplicate invoices across claims (integration)", () => {
     expect(dup?.description).toContain(first.claimNumber);
     expect(analysis.recommendation.action).toBe("REFER_TO_SPECIALIST");
   });
+
+  it("reads the QR code of an uploaded photo and finds the same invoice photographed again for another claim", async () => {
+    const qr = ["SPC", "0200", "1", "CH4431999123000889012", "S", "Maler Beispiel GmbH", "", "", "8001", "Zürich", "CH", "", "", "", "", "", "", "", "1250.40", "CHF", "", "", "", "", "", "", "", "QRR", "210000000003139471430009017", "", "EPD"].join("\n");
+    const photoClaim = async (rotate: number) => {
+      const { claim } = await createClaim(
+        tenantA,
+        { firstName: "Foto", lastName: "Person", email: `dup-${crypto.randomUUID()}@example.invalid`, claimType: "Haushalt", incidentDate: "2026-03-28T00:00:00.000Z", location: "Seefeldstrasse 1, 8008 Zürich", amountCents: 125040, description: "Malerarbeiten (synthetisch)." },
+        { source: "API" },
+      );
+      // A photo of a paper invoice: no text layer, only the QR code identifies it.
+      const photo = await renderTextImage(["Maler Beispiel GmbH", "Rechnung"], { qrPayload: qr, rotate, width: 1600, height: 2200 });
+      const storageKey = `test/${crypto.randomUUID()}`;
+      await getStorageProvider().putObject({ key: storageKey, body: photo.data, contentType: "image/jpeg" });
+      const doc = await prisma.document.create({
+        data: { tenantId: tenantA, claimId: claim.id, storageKey, originalFilename: "foto.jpg", sanitizedFilename: "foto.jpg", mimeType: "image/jpeg", size: photo.data.length, checksumSha256: crypto.createHash("sha256").update(photo.data).digest("hex"), scanStatus: "CLEAN", processingStatus: "PENDING" },
+      });
+      await handleDocumentExtract({ documentId: doc.id, tenantId: tenantA });
+      const stored = await prisma.document.findUniqueOrThrow({ where: { id: doc.id } });
+      expect(stored.processingStatus).toBe("COMPLETED");
+      expect(stored.qrBillPayload).toBe(qr);
+      await handleClaimAnalyze({ claimId: claim.id, tenantId: tenantA });
+      return claim;
+    };
+    const first = await photoClaim(2);
+    expect(await prisma.invoiceFingerprint.count({ where: { tenantId: tenantA, claimId: first.id, key: "REF:210000000003139471430009017" } })).toBe(1);
+    const second = await photoClaim(-3);
+    const dup = (await latest(second.id)).findings.find((f) => f.code === "DUPLICATE_INVOICE_OTHER_CLAIM");
+    expect(dup?.description).toContain(first.claimNumber);
+    expect(dup?.description).toContain("gleiche Zahlungsreferenz");
+  }, 60_000);
 
   it("never matches an invoice of another tenant", async () => {
     const other = await claimWithInvoice(tenantB, invoiceText());

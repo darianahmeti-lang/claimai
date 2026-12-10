@@ -1,4 +1,4 @@
-import type { InvoiceAudit } from "@/ai/analysis/invoice-audit";
+import type { InvoiceAudit, InvoiceAuditDocument } from "@/ai/analysis/invoice-audit";
 import type { ComparisonOutcome } from "@/domain/invoice/compare";
 import { formatRappen } from "@/domain/invoice/money";
 
@@ -17,6 +17,36 @@ const OUTCOME: Record<ComparisonOutcome, { label: string; tone: string }> = {
   UNCLEAR: { label: "Zuordnung unklar", tone: "text-blue-700" },
 };
 
+const COMPARED: Record<NonNullable<InvoiceAuditDocument["qrBill"]>["comparedWith"][number], string> = {
+  amount: "Betrag",
+  account: "Konto",
+  invoiceNumber: "Rechnungsnummer",
+  uid: "UID",
+  date: "Datum",
+  vat: "MWST",
+};
+
+/** What the invoice's Swiss QR Code says, and what it was compared with. */
+export function qrBillText(qr: NonNullable<InvoiceAuditDocument["qrBill"]>): string {
+  if (!qr.valid) return "QR-Code gelesen, aber kein gültiger Swiss-QR-Code.";
+  const parts = [
+    `Konto ${qr.iban}${qr.isQrIban ? " (QR-IBAN)" : ""}`,
+    qr.amountRappen !== null ? `Betrag ${formatRappen(qr.amountRappen, qr.currency ?? "CHF")}` : "ohne Betrag",
+    ...(qr.reference ? [`Referenz ${qr.reference}`] : []),
+    ...(qr.creditorName ? [`Empfänger ${qr.creditorName}`] : []),
+  ];
+  const compared = qr.comparedWith.length ? `abgeglichen mit gedruckter Rechnung: ${qr.comparedWith.map((c) => COMPARED[c]).join(", ")}` : "kein gedruckter Wert zum Abgleich bestätigt";
+  return `QR-Code: ${parts.join(" · ")} — ${compared}.`;
+}
+
+function QrBillLine({ qr }: { qr: NonNullable<InvoiceAuditDocument["qrBill"]> }) {
+  return (
+    <span className="basis-full text-xs text-slate-600" data-testid="qr-bill">
+      {qrBillText(qr)}
+    </span>
+  );
+}
+
 export function InvoiceAuditSection({ audit }: { audit: InvoiceAudit }) {
   const c = audit.comparison;
   return (
@@ -30,6 +60,7 @@ export function InvoiceAuditSection({ audit }: { audit: InvoiceAudit }) {
               {d.checkedLines} von {d.totalLines} Positionen nachgerechnet · Totale {d.totalsChecked ? "geprüft" : "nicht vollständig im Text bestätigt"} ·{" "}
               {d.findings.filter((f) => f.severity !== "INFO").length} Befund(e)
             </span>
+            {d.qrBill && <QrBillLine qr={d.qrBill} />}
           </li>
         ))}
       </ul>

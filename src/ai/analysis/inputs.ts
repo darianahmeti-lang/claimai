@@ -30,6 +30,7 @@ export interface SourceDocument {
   originalFilename: string;
   mimeType: string;
   extractedText: string | null;
+  qrBillPayload?: string | null;
 }
 
 export interface PreparedDocuments {
@@ -113,7 +114,7 @@ export async function prepareDocuments(
       if (isImage && images.length === 0) truncated = true; // over the image budget
     }
 
-    documents.push({ documentId: d.id, filename: d.originalFilename, mimeType: d.mimeType, text, images, truncated });
+    documents.push({ documentId: d.id, filename: d.originalFilename, mimeType: d.mimeType, text, images, truncated, qrBillPayload: d.qrBillPayload ?? null });
   }
   return { documents, skipped };
 }
