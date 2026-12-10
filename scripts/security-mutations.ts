@@ -93,6 +93,14 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/services/finding-review-stats.integration.test.ts"],
   },
   {
+    id: "D9-finding-review-reason-removed",
+    protects: "Reasons for dismissing a finding are removed with the claim",
+    file: "src/jobs/handlers/retention-cleanup.ts",
+    find: `const AI_RUN_ACTIONS_WITH_REASON = ["AI_DECISION_OVERRIDDEN", "AI_FINDING_REVIEWED"];`,
+    replace: `const AI_RUN_ACTIONS_WITH_REASON = ["AI_DECISION_OVERRIDDEN"];`,
+    tests: ["src/jobs/handlers/retention-cleanup.integration.test.ts"],
+  },
+  {
     id: "T1-tenant-memberships",
     protects: "Only active memberships give access to a tenant",
     file: "src/server/tenant-context.ts",

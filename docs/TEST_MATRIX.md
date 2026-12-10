@@ -11,7 +11,7 @@ der Erinnerung.
 |---|---|---|
 | `npm test` | Unit + Integration (Vitest, echte Postgres/Redis) | ~1 min |
 | `npm run test:coverage` | dasselbe mit Abdeckung (`coverage/`) | ~1 min |
-| `npm run test:mutation` | Sicherheits-Mutationstests (69 Mutationen) | ~50 s |
+| `npm run test:mutation` | Sicherheits-Mutationstests (70 Mutationen) | ~50 s |
 | `npx playwright test` | E2E gegen laufenden Server und Worker | ~1,5 min |
 | CI | alles oben + E2E gegen Produktions-Build, Gitleaks, `npm audit`, Docker | ~10 min |
 

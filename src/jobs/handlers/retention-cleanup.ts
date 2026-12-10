@@ -20,8 +20,8 @@ export const EMAIL_EVENT_RETENTION_DAYS = 90;
 export const PLATFORM_AUDIT_RETENTION_DAYS = 365;
 /** Audit actions whose stored free-text reason may name people; the reason is removed with the claim. */
 const AUDIT_ACTIONS_WITH_REASON = ["CLAIM_STATUS_CHANGED", "CLAIM_REOPENED"];
-/** A handler's reason for overriding an AI analysis (recorded against the AI run, with the claim's ID). */
-const AI_OVERRIDE_ACTION = "AI_DECISION_OVERRIDDEN";
+/** A handler's reason for overriding an AI analysis or dismissing one of its findings (recorded against the AI run, with the claim's ID). */
+const AI_RUN_ACTIONS_WITH_REASON = ["AI_DECISION_OVERRIDDEN", "AI_FINDING_REVIEWED"];
 const FREE_TEXT_KEYS = ["reason", "overrideReason"];
 const OPEN_CLAIM = { deletedAt: null, status: { notIn: ["CLOSED" as const, "ARCHIVED" as const, "REJECTED" as const] } };
 const BATCH = 200;
@@ -85,7 +85,7 @@ export async function runRetentionCleanup(now = new Date()): Promise<void> {
             tenantId: tenant.id,
             OR: [
               { targetType: "Claim", targetId: claim.id, action: { in: AUDIT_ACTIONS_WITH_REASON } },
-              { targetType: "AIRun", action: AI_OVERRIDE_ACTION, metadata: { path: ["claimId"], equals: claim.id } },
+              { targetType: "AIRun", action: { in: AI_RUN_ACTIONS_WITH_REASON }, metadata: { path: ["claimId"], equals: claim.id } },
             ],
           },
           select: { id: true, metadata: true },

@@ -79,7 +79,7 @@ describe("Retention cleanup (integration)", () => {
   let goneCustomer: string, anonCustomer: string, recentCustomer: string, earlierAnonymised: string;
   let anonPolicy: string, legacyOpen: string;
   let shared: { policyId: string; owner: string; claimId: string; otherCustomer: string };
-  let reasonEntry: string, overrideEntry: string;
+  let reasonEntry: string, overrideEntry: string, findingReviewEntry: string;
   let platformAudit: { old: string; recent: string };
   let floor: { claimId: string; auditId: string; docId: string };
   let expiredExport: { id: string; key: string };
@@ -106,6 +106,10 @@ describe("Retention cleanup (integration)", () => {
     // The reason a handler gave for overriding an AI analysis, recorded against the AI run.
     overrideEntry = (await prisma.auditLog.create({
       data: { tenantId, action: "AI_DECISION_OVERRIDDEN", targetType: "AIRun", targetId: crypto.randomUUID(), metadata: { claimId: old.id, overrideReason: "Frau Beispiel sagt, ihr Nachbar war schuld" } },
+    })).id;
+    // The reason a handler gave for dismissing a single finding.
+    findingReviewEntry = (await prisma.auditLog.create({
+      data: { tenantId, action: "AI_FINDING_REVIEWED", targetType: "AIRun", targetId: crypto.randomUUID(), metadata: { claimId: old.id, findingIndex: 0, code: "ESTIMATE_EXCEEDED", decision: "DISMISSED", reason: "Herr Muster hat den Mehraufwand bewilligt" } },
     })).id;
     oldDeleted = { claimId: old.id, docKey: doc.storageKey, docId: doc.id };
 
@@ -242,6 +246,8 @@ describe("Retention cleanup (integration)", () => {
     expect(entry.metadata).toEqual({ toStatus: "CLOSED", reasonRemoved: true });
     const override = await prisma.auditLog.findUniqueOrThrow({ where: { id: overrideEntry } });
     expect(override.metadata).toEqual({ claimId: oldDeleted.claimId, reasonRemoved: true });
+    const review = await prisma.auditLog.findUniqueOrThrow({ where: { id: findingReviewEntry } });
+    expect(review.metadata).toEqual({ claimId: oldDeleted.claimId, findingIndex: 0, code: "ESTIMATE_EXCEEDED", decision: "DISMISSED", reasonRemoved: true });
   });
 
   it("expires audit entries without a tenant after the platform period", async () => {
