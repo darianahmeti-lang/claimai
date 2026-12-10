@@ -99,6 +99,26 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
 
   await page.screenshot({ path: "test-results/ai-analysis-panel.png", fullPage: true });
 
+  // Single findings: one confirmed, one dismissed with a reason.
+  const vatFinding = page.getByTestId("finding").filter({ hasText: "MWST 8.1 % auf CHF 1'372.50" });
+  await vatFinding.getByRole("button", { name: /bestätigen/ }).click();
+  await expect(vatFinding).toContainText("Bestätigt von Erika Musterfrau");
+  const amountFinding = page.getByTestId("finding").filter({ hasText: "Gemeldet sind CHF 1800.00" });
+  await amountFinding.getByRole("button", { name: /verwerfen/ }).click();
+  await expect(amountFinding.getByRole("button", { name: "Verwerfen speichern" })).toBeDisabled();
+  await amountFinding.getByLabel("Warum trifft der Befund nicht zu?").fill("Restbetrag folgt mit Offerte Küchenfront.");
+  await amountFinding.getByRole("button", { name: "Verwerfen speichern" }).click();
+  await expect(amountFinding).toContainText("Verworfen von Erika Musterfrau – «Restbetrag folgt mit Offerte Küchenfront.»");
+  const run = await prisma.aIRun.findFirstOrThrow({ where: { claimId: claim.id, status: "COMPLETED" }, orderBy: { startedAt: "desc" } });
+  expect(await prisma.findingReview.count({ where: { aiRunId: run.id } })).toBe(2);
+
+  // Read-only roles cannot review.
+  const viewer = await prisma.user.create({ data: { email: `viewer-${claim.id.slice(0, 8)}@example.invalid`, passwordHash: "unused", emailVerifiedAt: new Date() } });
+  await prisma.membership.create({ data: { userId: viewer.id, tenantId: tenant.tenantId, role: "VIEWER", status: "ACTIVE", acceptedAt: new Date() } });
+  const viewerApi = await clientForUser(baseURL, prisma, viewer.id);
+  const refused = await viewerApi.post(`/api/v1/claims/${claim.id}/ai-runs/${run.id}/finding-reviews`, { data: { findingIndex: 0, decision: "CONFIRMED" } });
+  expect(refused.status()).toBe(403);
+
   // The audit report: same results on one printable page, opening it is logged.
   await page.getByRole("link", { name: "Prüfbericht" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/claims/${claim.id}/bericht$`));
@@ -107,6 +127,9 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
   await expect(page.getByText("Prüfung mit besonderem Augenmerk")).toBeVisible();
   await expect(page.getByText(/Einschätzung der Sachbearbeitung: abweichend eingeschätzt/)).toBeVisible();
   await expect(page.getByText(/Gemeldet sind CHF 1800.00, belegt sind CHF 1402.70/)).toBeVisible();
+  await expect(page.getByText(/1 bestätigt, 1 verworfen/)).toBeVisible();
+  await expect(page.getByText("Von der Sachbearbeitung verworfen (Erika Musterfrau): «Restbetrag folgt mit Offerte Küchenfront.»")).toBeVisible();
+  await expect(page.getByText("Von der Sachbearbeitung bestätigt (Erika Musterfrau)")).toBeVisible();
   await expect(page.getByText("rechnung-sanitaer.pdf").first()).toBeVisible();
   // No subtotal on the invoice: the lines add up to total minus VAT, so the VAT is recomputed on them.
   await expect(page.getByText(/MWST 8.1 % auf CHF 1.372.50 ergibt CHF 111.17, ausgewiesen sind CHF 30.20/).first()).toBeVisible();

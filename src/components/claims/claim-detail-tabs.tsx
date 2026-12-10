@@ -438,6 +438,26 @@ function AiTab({ claim, canManage, onChanged }: any) {
     }
   }
 
+  async function reviewFinding(findingIndex: number, decision: "CONFIRMED" | "DISMISSED", reason?: string) {
+    const res = await apiFetch(`/api/v1/claims/${claim.id}/ai-runs/${latestRun.id}/finding-reviews`, {
+      method: "POST",
+      body: JSON.stringify({ findingIndex, decision, reason }),
+    });
+    if (!res.ok) {
+      toast.error("Bewertung konnte nicht gespeichert werden.");
+      return false;
+    }
+    toast.success(decision === "CONFIRMED" ? "Befund bestätigt." : "Befund verworfen.");
+    onChanged();
+    return true;
+  }
+  const reviews = (latestRun?.findingReviews ?? []).map((r: any) => ({
+    findingIndex: r.findingIndex,
+    decision: r.decision,
+    reason: r.reason,
+    reviewerName: r.reviewer ? `${r.reviewer.firstName ?? ""} ${r.reviewer.lastName ?? ""}`.trim() || r.reviewer.email : null,
+  }));
+
   const [overriding, setOverriding] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
 
@@ -498,7 +518,13 @@ function AiTab({ claim, canManage, onChanged }: any) {
             </div>
             {latestRun.error && <p className="text-red-600">Fehler: {latestRun.error}</p>}
             {output && isClaimAnalysisV2(output) && (
-              <AiAnalysisPanel analysis={output} documents={claim.documents ?? []} usage={latestRun.usage ?? null} />
+              <AiAnalysisPanel
+                analysis={output}
+                documents={claim.documents ?? []}
+                usage={latestRun.usage ?? null}
+                reviews={reviews}
+                onReview={canManage && latestRun.status === "COMPLETED" ? reviewFinding : undefined}
+              />
             )}
             {output && !isClaimAnalysisV2(output) && <LegacyAnalysis output={output} />}
 

@@ -559,7 +559,10 @@ export async function getClaimForTenant(tenantId: string, claimId: string) {
       assignedAgent: { select: { id: true, firstName: true, lastName: true, email: true } },
       documents: { where: { deletedAt: null }, orderBy: { uploadedAt: "desc" } },
       statusHistory: { orderBy: { createdAt: "desc" }, include: { changedBy: { select: { id: true, firstName: true, lastName: true, email: true } } } },
-      aiRuns: { orderBy: { startedAt: "desc" } },
+      aiRuns: {
+        orderBy: { startedAt: "desc" },
+        include: { findingReviews: { include: { reviewer: { select: { firstName: true, lastName: true, email: true } } } } },
+      },
       messages: { orderBy: { createdAt: "asc" }, include: { authorUser: { select: { id: true, firstName: true, lastName: true } } } },
       ruleResults: { include: { rule: true }, orderBy: { createdAt: "desc" } },
     },

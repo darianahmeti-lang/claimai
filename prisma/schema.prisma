@@ -79,6 +79,7 @@ model Tenant {
   dataDeletionRequests  DataDeletionRequest[]
   ssoConnection         TenantSsoConnection?
   invoiceFingerprints   InvoiceFingerprint[]
+  findingReviews        FindingReview[]
 
   @@index([status])
 }
@@ -127,6 +128,7 @@ model User {
   messages               Message[]             @relation("MessageAuthor")
   privacyRequests        PrivacyRequest[]      @relation("PrivacyRequester")
   aiRunsReviewed         AIRun[]                @relation("HumanReviewer")
+  findingReviews         FindingReview[]        @relation("FindingReviewer")
   claimStatusChanges     ClaimStatusHistory[]
 
   @@index([globalRole])
@@ -408,6 +410,7 @@ model Claim {
   notifications        Notification[]
   claimantRequests     ClaimantRequest[]
   invoiceFingerprints  InvoiceFingerprint[]
+  findingReviews       FindingReview[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, createdAt])
@@ -548,6 +551,7 @@ model AIRun {
   tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   claim            Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
   humanReviewer    User?     @relation("HumanReviewer", fields: [humanReviewerId], references: [id])
+  findingReviews   FindingReview[]
 
   @@index([tenantId, claimId])
   @@index([claimId, startedAt])
@@ -922,4 +926,30 @@ model InvoiceFingerprint {
 
   @@unique([documentId, key])
   @@index([tenantId, key])
+}
+
+// A handler's verdict on one finding of a completed analysis run: confirmed
+// (it holds) or dismissed (it does not, with a reason). The run's output is
+// immutable, so a finding is addressed by its position in output.findings;
+// its rule code is copied for statistics on rules that are often dismissed.
+model FindingReview {
+  id           String   @id @default(uuid())
+  tenantId     String
+  claimId      String
+  aiRunId      String
+  findingIndex Int
+  code         String?
+  decision     String   // CONFIRMED | DISMISSED
+  reason       String?
+  reviewerId   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  claim    Claim  @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  aiRun    AIRun  @relation(fields: [aiRunId], references: [id], onDelete: Cascade)
+  reviewer User?  @relation("FindingReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([aiRunId, findingIndex])
+  @@index([tenantId, code])
 }
