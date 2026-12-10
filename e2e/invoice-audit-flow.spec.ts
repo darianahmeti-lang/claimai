@@ -1,6 +1,7 @@
+import crypto from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { clientForUser, onboardTenant } from "./helpers";
+import { clientForUser } from "./helpers";
 import { makeTextPdf, renderTextImage } from "../src/ai/benchmark/pdf";
 
 /**
@@ -78,8 +79,15 @@ async function analysed(claimId: string, documents: number) {
 
 test("an invoice with a diverted QR payment is caught end to end, reviewed and reported", async ({ page, baseURL }) => {
   test.setTimeout(180_000);
-  const tenant = await onboardTenant(baseURL, prisma, "invoice-flow");
-  const api = await clientForUser(baseURL, prisma, tenant.adminUserId);
+  // Tenant and handler created directly (the invitation flow has its own specs
+  // and a per-IP limit the suite must stay within).
+  const unique = crypto.randomUUID().slice(0, 8);
+  const tenant = await prisma.tenant.create({ data: { name: `Versicherung Flow ${unique}`, slug: `invoice-flow-${unique}` } });
+  const handler = await prisma.user.create({
+    data: { email: `handler-${unique}@example.invalid`, passwordHash: "unused", emailVerifiedAt: new Date(), firstName: "Erika", lastName: "Musterfrau" },
+  });
+  await prisma.membership.create({ data: { userId: handler.id, tenantId: tenant.id, role: "CLAIMS_AGENT", status: "ACTIVE", acceptedAt: new Date() } });
+  const api = await clientForUser(baseURL, prisma, handler.id);
   const domain = new URL(baseURL ?? "http://localhost:3000").hostname;
   const token = (await api.storageState()).cookies.find((c) => c.name === "claimai_session")!.value;
   await page.context().addCookies([{ name: "claimai_session", value: token, domain, path: "/" }]);
