@@ -41,7 +41,7 @@ frei, bricht das Skript mit einem Hinweis ab (meist: Worker läuft nicht oder
 mit anderer Dateiablage). Der Demo-Mandant hat die Datenregion «OTHER» – die
 Vorführung macht keine Aussage zum Ort des Hostings.
 
-## Die fünf Fälle
+## Die Fälle (fünf Schadenfälle und ein Rechnungsfall)
 
 Ausgaben unten aus einem tatsächlichen Lauf am 27.11.2026 (gekürzt;
 Schadennummern ändern sich je Datenbank).
@@ -139,3 +139,13 @@ Fahrzeug, Parkschaden, CHF 2'697.65, eine Offerte.
   Anbieter und Vertrag, `docs/AI_BENCHMARK.md`)
 - Anbindung an Kernsysteme des Versicherers
 - Betrieb mit echten Daten (nicht freigegeben, `docs/PRODUCTION_READINESS.md`)
+
+### 6. Rechnungsprüfung – Rechnung gegen Offerte
+
+Haushalt (Wasserschaden), Offerte und Rechnung einer Schreinerei als PDF.
+Die Prüf-Engine rechnet jede Position, die Totale und die MWST nach (nur
+Zahlen, die wörtlich im Dokument stehen) und vergleicht die Rechnung mit
+der Offerte: drei Positionen wie offeriert, eine neu dazugekommen
+(«Küchenfront Unterschrank ersetzen»), Mehrkosten +126 % gegenüber der
+Offerte – Befund «mittel», Vorschlag **Prüfung mit besonderem
+Augenmerk**. Im Reiter «AI-Analyse» unter «Rechnungsprüfung» zu sehen.

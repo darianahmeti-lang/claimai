@@ -3,6 +3,7 @@
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Copy, FileText, Image as ImageIcon, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { InvoiceAuditSection } from "@/components/claims/invoice-audit-section";
 import type {
   ClaimAnalysis,
   ExtractionField,
@@ -247,6 +248,12 @@ export function AiAnalysisPanel({
           </ul>
         )}
       </Section>
+
+      {analysis.invoiceAudit && analysis.invoiceAudit.documents.length > 0 && (
+        <Section title="Rechnungsprüfung" aside={<span className="text-xs text-slate-500">Nachgerechnet, ohne KI</span>}>
+          <InvoiceAuditSection audit={analysis.invoiceAudit} />
+        </Section>
+      )}
 
       <Section title="Extrahierte Angaben" aside={<span className="text-xs text-slate-500">Jede Angabe mit Fundstelle</span>}>
         <div className="overflow-x-auto">

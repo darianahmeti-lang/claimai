@@ -203,9 +203,13 @@ export function runChecks(analysis: AnalysisCore, ctx: CheckContext): { findings
   }
   // Identical uploads repeat their positions by nature; count each content once.
   const copies = new Set(ctx.duplicatesWithinClaim.flatMap((g) => g.documentIds.slice(1)));
+  // A quote lists the same positions as the invoice that follows it: that is
+  // not double billing, so quote lines do not count here (the quote is
+  // compared with the invoice separately).
+  const quoteDocs = new Set(analysis.documents.filter((d) => d.documentType === "QUOTE").map((d) => d.documentId));
   const seenItems = new Map<string, number>();
   for (const li of analysis.lineItems) {
-    if (li.verification !== "VERIFIED" || (li.documentId && copies.has(li.documentId))) continue;
+    if (li.verification !== "VERIFIED" || (li.documentId && (copies.has(li.documentId) || quoteDocs.has(li.documentId)))) continue;
     const key = `${normalizeText(li.description)}|${li.amount}`;
     seenItems.set(key, (seenItems.get(key) ?? 0) + 1);
   }

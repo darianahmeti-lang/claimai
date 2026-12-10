@@ -38,6 +38,8 @@ const input: PromptInput = {
   ],
 };
 
+const NO_INVOICE = { number: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" };
+
 function emptyField() {
   return { value: null, evidence: [] };
 }
@@ -59,7 +61,7 @@ function model(overrides: Partial<ModelAnalysis> = {}): ModelAnalysis {
       claimedAmount: { amount: "2450.00", currency: "CHF", evidence: [{ source: "DOCUMENT", documentId: "d1", quote: "Total CHF 2'450.00" }] },
     },
     lineItems: [],
-    documents: [{ documentId: "d1", documentType: "QUOTE", documentDate: "2026-02-05", readable: true, summary: "Offerte" }],
+    documents: [{ documentId: "d1", documentType: "QUOTE", documentDate: "2026-02-05", readable: true, summary: "Offerte", invoice: NO_INVOICE }],
     missingInformation: [],
     findings: [],
     recommendation: { action: "REVIEW_STANDARD", rationale: "Angaben sind vollständig und stimmen überein." },
@@ -288,7 +290,7 @@ describe("Pipeline", () => {
 
   it("drops document entries the model invented", () => {
     const a = assembleAnalysis(
-      model({ documents: [{ documentId: "invented", documentType: "INVOICE", documentDate: null, readable: true, summary: "x" }] }),
+      model({ documents: [{ documentId: "invented", documentType: "INVOICE", documentDate: null, readable: true, summary: "x", invoice: NO_INVOICE }] }),
       ctx(),
       meta,
     );

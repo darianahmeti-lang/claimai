@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { InvoiceAudit } from "@/ai/analysis/invoice-audit";
 
 /**
  * Claim analysis, version 2.
@@ -22,7 +23,7 @@ import { z } from "zod";
  * automated callers anyway (src/services/claim-service.ts).
  */
 
-export const PROMPT_VERSION = "claim-analysis-v2.1";
+export const PROMPT_VERSION = "claim-analysis-v2.2";
 
 export const RECOMMENDED_ACTIONS = [
   "REVIEW_STANDARD",
@@ -100,6 +101,9 @@ export const modelAnalysisSchema = z.object({
         currency: text(3),
         documentId: z.string().max(64).nullable(),
         evidence: z.array(evidenceSchema).max(2),
+        // As printed on the line; "" when the line does not state it.
+        quantity: text(16).default(""),
+        unitPrice: text(32).default(""),
       }),
     )
     .max(40),
@@ -111,6 +115,16 @@ export const modelAnalysisSchema = z.object({
         documentDate: text(10).nullable(),
         readable: z.boolean(),
         summary: text(400),
+        // Invoices and quotes: header and totals as printed; "" when not stated.
+        invoice: z
+          .object({
+            number: text(64),
+            netTotal: text(32),
+            vatRate: text(8),
+            vatAmount: text(32),
+            grossTotal: text(32),
+          })
+          .default({ number: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "" }),
       }),
     )
     .max(30),
@@ -207,6 +221,8 @@ export interface ClaimAnalysis {
     ruleReasons: string[];
   };
   draftResponse: string;
+  /** Invoice and quote checks (src/ai/analysis/invoice-audit.ts); absent in analyses stored before. */
+  invoiceAudit?: InvoiceAudit;
   guardrail: { events: GuardrailEvent[] };
   policy: PolicyFacts | null;
   quality: {
@@ -281,13 +297,15 @@ export const MODEL_ANALYSIS_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["description", "amount", "currency", "documentId", "evidence"],
+        required: ["description", "amount", "currency", "documentId", "evidence", "quantity", "unitPrice"],
         properties: {
           description: { type: "string" },
           amount: { type: "string" },
           currency: { type: "string" },
           documentId: { type: ["string", "null"] },
           evidence: { type: "array", items: jsonEvidence },
+          quantity: { type: "string" },
+          unitPrice: { type: "string" },
         },
       },
     },
@@ -296,13 +314,25 @@ export const MODEL_ANALYSIS_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["documentId", "documentType", "documentDate", "readable", "summary"],
+        required: ["documentId", "documentType", "documentDate", "readable", "summary", "invoice"],
         properties: {
           documentId: { type: "string" },
           documentType: { type: "string", enum: [...DOCUMENT_TYPES] },
           documentDate: { type: ["string", "null"] },
           readable: { type: "boolean" },
           summary: { type: "string" },
+          invoice: {
+            type: "object",
+            additionalProperties: false,
+            required: ["number", "netTotal", "vatRate", "vatAmount", "grossTotal"],
+            properties: {
+              number: { type: "string" },
+              netTotal: { type: "string" },
+              vatRate: { type: "string" },
+              vatAmount: { type: "string" },
+              grossTotal: { type: "string" },
+            },
+          },
         },
       },
     },

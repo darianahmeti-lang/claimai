@@ -26,6 +26,7 @@ claim.analyze (Worker) ─► Dokumentaufbereitung ─► Provider ─► Belegp
 | `src/ai/analysis/verify.ts` | Prüft jedes Zitat gegen seine Quelle und ob es den Wert enthält |
 | `src/ai/analysis/checks.ts` | Deterministische Regeln (siehe unten) |
 | `src/ai/analysis/guardrails.ts` | Entfernt Deckungs-/Entscheidaussagen und fremde Kontakt-/Zahlungsdaten |
+| `src/ai/analysis/invoice-audit.ts` | Rechnungsprüfung in der Analyse: Rechnungsangaben des Modells, nur wörtlich belegte Zahlen, nachgerechnet von der Prüf-Engine `src/domain/invoice` (siehe `docs/INVOICE_AUDIT.md`) |
 | `src/ai/analysis/pipeline.ts` | Setzt alles zusammen; Regeln können die Empfehlung nur verschärfen |
 | `src/jobs/handlers/claim-analyze.ts` | Hintergrundjob: lädt Fall (mandantengebunden), speichert Ergebnis, Audit, Webhook |
 | `src/components/claims/ai-analysis-panel.tsx` | Prüfansicht für Sachbearbeiter |

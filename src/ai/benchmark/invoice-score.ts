@@ -5,6 +5,10 @@ import { compareEstimateWithInvoice, type ComparisonOutcome } from "@/domain/inv
 import { findDuplicateInvoices, type InvoiceIdentity } from "@/domain/invoice/duplicates";
 import type { InvoiceData } from "@/domain/invoice/types";
 import type { InvoiceCase, InvoiceDocument } from "@/ai/benchmark/invoice-cases";
+import type { ClaimAnalysis } from "@/ai/analysis/schema";
+import type { CheckContext } from "@/ai/analysis/checks";
+import { parseRappen as parseAmount, parseRateBp } from "@/domain/invoice/money";
+import { printedIdentifiers } from "@/ai/analysis/invoice-audit";
 
 /**
  * Runs the invoice audit on one case and scores it against the case's
@@ -140,5 +144,123 @@ export function scoreInvoiceBenchmark(results: { c: InvoiceCase; run: AuditRun }
     duplicatesExpected,
     duplicateFalseAlarms,
     failedCases,
+  };
+}
+
+// --- AI extraction run ---------------------------------------------------------
+
+
+/** The claim a handler would open for this case: the documents as text PDFs. */
+export function invoiceCaseContext(c: InvoiceCase): CheckContext {
+  const docs = [c.quote, c.invoice].filter((d): d is InvoiceDocument => d !== null);
+  return {
+    input: {
+      claim: {
+        claimType: "Haushalt",
+        description: c.lang === "de" ? "Wasserschaden, Reparatur gemäss beiliegenden Belegen." : c.lang === "fr" ? "Dégât d'eau, réparation selon justificatifs joints." : "Danno d'acqua, riparazione secondo i giustificativi allegati.",
+        amountCents: c.invoice.grossRappen,
+        currency: "CHF",
+        incidentDate: "2026-01-02T00:00:00.000Z",
+        location: null,
+      },
+      policy: null,
+      documents: docs.map((d, i) => ({
+        documentId: `${c.id}-${d.kind === "QUOTE" ? "quote" : "invoice"}`,
+        filename: `${d.kind === "QUOTE" ? "offerte" : "rechnung"}-${i + 1}.pdf`,
+        mimeType: "application/pdf",
+        text: d.text.join("\n"),
+        images: [],
+        truncated: false,
+      })),
+    },
+    reportedAt: new Date("2026-01-03T09:00:00Z"),
+    now: new Date("2026-12-01T12:00:00Z"),
+    policy: null,
+    duplicatesInOtherClaims: [],
+    duplicatesWithinClaim: [],
+    skippedDocuments: [],
+  };
+}
+
+export interface ExtractionScore {
+  fields: number;
+  correct: number;
+}
+
+/** Audit result and extraction accuracy of an analysis of this case. */
+export function auditFromAnalysis(c: InvoiceCase, analysis: ClaimAnalysis): { run: AuditRun; extraction: ExtractionScore } {
+  const id = (kind: "quote" | "invoice") => `${c.id}-${kind}`;
+  const audit = analysis.invoiceAudit;
+  const docAudit = (kind: "quote" | "invoice") => audit?.documents.find((d) => d.documentId === id(kind));
+  const doc = (kind: "quote" | "invoice") => analysis.documents.find((d) => d.documentId === id(kind));
+
+  // The QR code is read by a decoder, not the model: check its data against what the model read as printed.
+  const inv = doc("invoice");
+  const invoiceRules = (docAudit("invoice")?.findings ?? []).map((f) => f.rule);
+  const qr = c.invoice.qrPayload ? parseQrBill(c.invoice.qrPayload) : null;
+  if (qr?.ok && inv) {
+    const text = c.invoice.text.join("\n");
+    const alnum = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const printed = (v: string) => (v && alnum(text).includes(alnum(v)) ? v : null);
+    const ids = printedIdentifiers(text);
+    invoiceRules.push(
+      ...crossCheckQrBill(
+        {
+          issuerUid: ids.issuerUid,
+          iban: ids.iban,
+          invoiceNumber: printed(inv.invoice.number),
+          documentDate: inv.dateVerification === "VERIFIED" ? inv.documentDate : null,
+          grossRappen: parseAmount(inv.invoice.grossTotal),
+          currency: "CHF",
+          vatRatesBp: inv.invoice.vatRate ? [parseRateBp(inv.invoice.vatRate)].filter((x): x is number => x !== null) : [],
+        },
+        qr.data,
+      ).map((f) => f.rule),
+    );
+  }
+  const printedIds = printedIdentifiers(c.invoice.text.join("\n"));
+  const identity: InvoiceIdentity = {
+    issuerUid: printedIds.issuerUid,
+    iban: printedIds.iban,
+    invoiceNumber: inv?.invoice.number || null,
+    paymentReference: qr?.ok ? qr.data.reference : null,
+    grossRappen: inv ? parseAmount(inv.invoice.grossTotal) : null,
+    documentDate: inv?.documentDate ?? null,
+  };
+  const duplicates = findDuplicateInvoices(identity, c.otherInvoices.map((o) => ({ item: o.claimNumber, identity: o.identity })));
+
+  // Extraction accuracy: every printed figure of the invoice (and quote) against the truth.
+  let fields = 0;
+  let correct = 0;
+  const cmp = (truth: number | string | null | undefined, got: number | string | null | undefined) => {
+    if (truth === null || truth === undefined) return;
+    fields++;
+    if (got !== null && got !== undefined && String(truth) === String(got)) correct++;
+  };
+  for (const kind of ["quote", "invoice"] as const) {
+    const truthDoc = kind === "quote" ? c.quote : c.invoice;
+    const got = doc(kind);
+    if (!truthDoc) continue;
+    const gotLines = analysis.lineItems.filter((l) => l.documentId === id(kind));
+    truthDoc.lines.forEach((tl, i) => {
+      const gl = gotLines[i];
+      cmp(tl.totalRappen, gl ? parseAmount(gl.amount) : null);
+      cmp(tl.quantity ? Number(tl.quantity) : null, gl?.quantity ? Number(gl.quantity.replace(",", ".")) : null);
+      cmp(tl.unitPriceRappen, gl?.unitPrice ? parseAmount(gl.unitPrice) : null);
+    });
+    cmp(truthDoc.netRappen, got ? parseAmount(got.invoice.netTotal) : null);
+    cmp(truthDoc.vat[0]?.amountRappen, got ? parseAmount(got.invoice.vatAmount) : null);
+    cmp(truthDoc.grossRappen, got ? parseAmount(got.invoice.grossTotal) : null);
+    cmp(truthDoc.number, got?.invoice.number || null);
+  }
+
+  return {
+    run: {
+      invoiceRules: invoiceRules.sort(),
+      quoteRules: (docAudit("quote")?.findings ?? []).map((f) => f.rule).sort(),
+      comparison: c.quote ? (audit?.comparison?.rows.map((r) => r.outcome).sort() ?? []) : null,
+      duplicate: duplicates[0]?.strength ?? null,
+    },
+    extraction: { fields, correct },
   };
 }
