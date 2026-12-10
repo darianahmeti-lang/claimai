@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { auditInvoices } from "@/ai/analysis/invoice-audit";
+import { REFER_CODES } from "@/ai/analysis/checks";
 import { runClaimAnalysis } from "@/ai/analysis/pipeline";
 import { MockAIProvider } from "@/ai/mock-provider";
 import { generateInvoiceCases } from "@/ai/benchmark/invoice-cases";
@@ -149,5 +150,50 @@ describe("invoice without a printed subtotal", () => {
     expect(auditInvoices(unconfirmed, totals("30.20", "1402.70"), withTotals("MWST 8.1% CHF 30.20", "Total CHF 1'402.70")).findings).toEqual([]);
     // A rate that is not printed: VAT stays unknown.
     expect(auditInvoices(read, totals("30.20", "1402.70"), withTotals("MWST CHF 30.20", "Total CHF 1'402.70")).findings).toEqual([]);
+  });
+});
+
+describe("invoice QR code against the printed invoice", () => {
+  // A QR reference (QRR) needs a QR-IBAN; an ordinary account pays without reference (NON).
+  const qrPayload = (amount: string, iban = "CH4431999123000889012") =>
+    ["SPC", "0200", "1", iban, "S", "Sanitär Beispiel AG", "", "", "8400", "Winterthur", "CH", "", "", "", "", "", "", "", amount, "CHF", "", "", "", "", "", "", "",
+      ...(iban.startsWith("CH443") ? ["QRR", "210000000003139471430009017"] : ["NON", ""]), "", "EPD", "//S1/10/2026-308/11/260401"].join("\n");
+  const withQr = (payload: string | null, textOverride?: string): PromptInput => ({
+    ...input,
+    documents: [{ ...input.documents[0], text: textOverride ?? `${text}\nIBAN CH44 3199 9123 0008 8901 2`, qrBillPayload: payload }],
+  });
+  const lines = [
+    line("Arbeit Sanitärmonteur", "172.50", "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50", { quantity: "1.5", unitPrice: "115.00" }),
+    line("Bautrockner Miete", "450.00", "Bautrockner Miete 5 Tag à CHF 90.00 CHF 500.00"),
+  ];
+
+  it("finds nothing when the QR code matches, and says what it compared", () => {
+    const { audit, findings } = auditInvoices(lines, doc(), withQr(qrPayload("726.97")));
+    expect(findings.map((f) => f.code)).not.toContain("QR_AMOUNT_MISMATCH");
+    expect(audit.documents[0].qrBill).toMatchObject({ valid: true, iban: "CH4431999123000889012", isQrIban: true, amountRappen: 72697, reference: "210000000003139471430009017", comparedWith: ["amount", "account", "invoiceNumber", "date"] });
+  });
+
+  it("reports a QR amount and a QR account that differ from the print, citing the printed line", () => {
+    const amount = auditInvoices(lines, doc(), withQr(qrPayload("762.97"))).findings.find((f) => f.code === "QR_AMOUNT_MISMATCH")!;
+    expect(amount).toMatchObject({ severity: "MEDIUM", source: "RULES" });
+    expect(amount.description).toContain("Der QR-Code verlangt CHF 762.97, die Rechnung weist CHF 726.97 aus.");
+    expect(amount.evidence[0].quote).toBe("Total CHF 726.97");
+    const account = auditInvoices(lines, doc(), withQr(qrPayload("726.97", "CH9300762011623852957"))).findings.find((f) => f.code === "QR_IBAN_MISMATCH")!;
+    expect(REFER_CODES.has("QR_IBAN_MISMATCH")).toBe(true); // payment diversion goes to a specialist
+    expect(account.severity).toBe("HIGH");
+    expect(account.evidence[0].quote).toBe("IBAN CH44 3199 9123 0008 8901 2");
+  });
+
+  it("reports a code that is not a valid Swiss QR-bill, and compares nothing it could not confirm in the text", () => {
+    const invalid = auditInvoices(lines, doc(), withQr("SPC\n0100\n1\nXX"));
+    expect(invalid.findings.map((f) => f.code)).toContain("QR_BILL_INVALID");
+    expect(invalid.audit.documents[0].qrBill?.valid).toBe(false);
+    // A scan: no text layer, so no printed value is confirmed (the pipeline marks the date unverified too) —
+    // the QR data is shown, nothing is compared or reported.
+    const scan = auditInvoices([], [{ ...doc()[0], dateVerification: "UNVERIFIED" }], withQr(qrPayload("999.00"), ""));
+    expect(scan.findings.filter((f) => f.code?.startsWith("QR_"))).toEqual([]);
+    expect(scan.audit.documents[0].qrBill).toMatchObject({ valid: true, amountRappen: 99900, comparedWith: [] });
+    // Quotes carry no QR check.
+    expect(auditInvoices(lines, [{ ...doc()[0], documentType: "QUOTE" }], withQr(qrPayload("1.00"))).audit.documents[0].qrBill).toBeNull();
   });
 });

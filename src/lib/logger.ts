@@ -18,6 +18,7 @@ const REDACT_KEYS = new Set([
   "cookie",
   "description",
   "extractedText",
+  "qrBillPayload",
   "creditCard",
 ]);
 

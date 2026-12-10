@@ -8,6 +8,7 @@ import { isClaimAnalysisV2, type ClaimAnalysis, type RecommendedAction, type Fin
 import { formatRappen } from "@/domain/invoice/money";
 import type { ComparisonOutcome } from "@/domain/invoice/compare";
 import { PrintButton } from "@/components/claims/print-button";
+import { qrBillText } from "@/components/claims/invoice-audit-section";
 import { formatChf, formatDate, formatDay } from "@/lib/utils";
 import { CLAIM_STATUS_LABEL } from "@/domain/claim-status-label";
 
@@ -138,6 +139,7 @@ export default async function ClaimReportPage({ params }: { params: Promise<{ id
                   <li key={d.documentId}>
                     <strong>{d.kind === "INVOICE" ? "Rechnung" : "Offerte"}</strong> {d.filename ?? filenames.get(d.documentId) ?? ""}: {d.checkedLines} von {d.totalLines} Positionen nachgerechnet, Totale{" "}
                     {d.totalsChecked ? "geprüft" : "nicht vollständig bestätigt"}.
+                    {d.qrBill && <p className="mt-0.5 text-xs text-slate-600">{qrBillText(d.qrBill)}</p>}
                     {d.findings.length > 0 && (
                       <ul className="mt-1 list-disc pl-5">
                         {d.findings.map((f, i) => (

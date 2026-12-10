@@ -12,7 +12,7 @@ import { transitionClaimStatus, evaluateRulesForClaim } from "@/services/claim-s
 import { notifyClaimStaff } from "@/services/notification-service";
 import { canTransition, isReopenTransition } from "@/domain/claim-workflow";
 import { config } from "@/lib/config";
-import { invoiceFingerprintsFromText } from "@/domain/invoice/text-identity";
+import { documentFingerprints } from "@/domain/invoice/text-identity";
 import type { ClaimAnalyzeJob } from "@/jobs/queue";
 import type { ClaimStatus } from "@prisma/client";
 
@@ -113,9 +113,10 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       const other = elsewhere.find((e) => e.checksumSha256 === d.checksumSha256 && !e.claim.deletedAt);
       return other ? [{ documentId: d.id, filename: d.originalFilename, otherClaimNumber: other.claim.claimNumber }] : [];
     });
-    // The same invoice (issuer UID/IBAN + number, read from the text) in another
+    // The same invoice (issuer UID/IBAN + number from the text, payment reference
+    // and account from the QR code) in another
     // claim of this tenant — also when the file itself differs. Tenant-scoped.
-    const prints = usableDocuments.map((d) => ({ doc: d, prints: invoiceFingerprintsFromText(d.extractedText ?? "") }));
+    const prints = usableDocuments.map((d) => ({ doc: d, prints: documentFingerprints(d.extractedText ?? "", d.qrBillPayload) }));
     const keys = [...new Set(prints.flatMap((p) => p.prints.map((f) => f.key)))];
     const knownPrints = keys.length
       ? await prisma.invoiceFingerprint.findMany({
