@@ -1,0 +1,4229 @@
+{
+ "promptVersion": "invoice-extraction-v1",
+ "dryRun": false,
+ "effort": "medium",
+ "maxTokens": 10000,
+ "budgetUsd": 0.7613,
+ "spentUsd": 0.2286024,
+ "stoppedAt": null,
+ "prices": {
+  "claude-sonnet-5-5": {
+   "input": 2,
+   "output": 10
+  },
+  "claude-haiku-5-5": {
+   "input": 0.1,
+   "output": 0.5
+  }
+ },
+ "cases": [
+  "INV-019",
+  "INV-020",
+  "INV-021",
+  "INV-022",
+  "INV-023",
+  "INV-024",
+  "INV-025",
+  "INV-026",
+  "INV-027",
+  "INV-028",
+  "INV-029",
+  "INV-030",
+  "INV-031",
+  "INV-032",
+  "INV-033",
+  "INV-034",
+  "INV-035",
+  "INV-036"
+ ],
+ "records": [
+  {
+   "caseId": "INV-019",
+   "variant": "clean",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2207,
+   "outputTokens": 552,
+   "costUsd": 0.009934,
+   "latencyMs": 3875,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-019-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-019-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-019-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-019-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-019-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-019-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m² à CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-019-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-18",
+      "invoice": {
+       "number": "2026-822",
+       "netTotal": "948.50",
+       "vatRate": "8.1",
+       "vatAmount": "76.83",
+       "grossTotal": "1025.33"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-019",
+   "variant": "clean",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2198,
+   "outputTokens": 1070,
+   "costUsd": 0.0007547999999999999,
+   "latencyMs": 4587,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-019-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-019-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-019-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-019-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-019-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-019-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.8 m² à CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-019-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-18",
+      "invoice": {
+       "number": "2026-822",
+       "netTotal": "948.50",
+       "vatRate": "8.1",
+       "vatAmount": "76.83",
+       "grossTotal": "1025.33"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-020",
+   "variant": "cash-rounding",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2187,
+   "outputTokens": 540,
+   "costUsd": 0.009774,
+   "latencyMs": 4069,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "ROUNDING_5_RAPPEN"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Manodopera falegname",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-020-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-020-invoice",
+        "quote": "Manodopera falegname 2 h a CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-020-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-020-invoice",
+        "quote": "Sostituzione zoccolino 1 pz a CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "1140.00",
+      "currency": "CHF",
+      "documentId": "INV-020-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-020-invoice",
+        "quote": "Sostituzione frontale mobile basso cucina 3 pz a CHF 380.00 CHF 1'140.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-020-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-13",
+      "invoice": {
+       "number": "2026-131",
+       "netTotal": "1405.00",
+       "vatRate": "8.1",
+       "vatAmount": "113.81",
+       "grossTotal": "1518.80"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-020",
+   "variant": "cash-rounding",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2184,
+   "outputTokens": 1024,
+   "costUsd": 0.0007304,
+   "latencyMs": 3885,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "ROUNDING_5_RAPPEN"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Manodopera falegname",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-020-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-020-invoice",
+        "quote": "Manodopera falegname 2 h a CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-020-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-020-invoice",
+        "quote": "Sostituzione zoccolino 1 pz a CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "1140.00",
+      "currency": "CHF",
+      "documentId": "INV-020-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-020-invoice",
+        "quote": "Sostituzione frontale mobile basso cucina 3 pz a CHF 380.00 CHF 1'140.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-020-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-13",
+      "invoice": {
+       "number": "2026-131",
+       "netTotal": "1405.00",
+       "vatRate": "8.1",
+       "vatAmount": "113.81",
+       "grossTotal": "1518.80"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-021",
+   "variant": "line-total-error",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2201,
+   "outputTokens": 553,
+   "costUsd": 0.009932,
+   "latencyMs": 3933,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "LINE_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Zulaufschlauch Spülmaschine ersetzen",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-021-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-021-invoice",
+        "quote": "Zulaufschlauch Spülmaschine ersetzen 1 Stk à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-021-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-021-invoice",
+        "quote": "Arbeit Sanitärmonteur 3 h à CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "311.00",
+      "currency": "CHF",
+      "documentId": "INV-021-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-021-invoice",
+        "quote": "Bautrockner Miete 3 Tag à CHF 90.00 CHF 311.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "90.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-021-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-18",
+      "invoice": {
+       "number": "2026-497",
+       "netTotal": "741.00",
+       "vatRate": "8.1",
+       "vatAmount": "60.02",
+       "grossTotal": "801.02"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-021",
+   "variant": "line-total-error",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2207,
+   "outputTokens": 992,
+   "costUsd": 0.0007167,
+   "latencyMs": 4200,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "LINE_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Zulaufschlauch Spülmaschine ersetzen",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-021-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-021-invoice",
+        "quote": "Zulaufschlauch Spülmaschine ersetzen 1 Stk à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-021-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-021-invoice",
+        "quote": "Arbeit Sanitärmonteur 3 h à CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "311.00",
+      "currency": "CHF",
+      "documentId": "INV-021-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-021-invoice",
+        "quote": "Bautrockner Miete 3 Tag à CHF 90.00 CHF 311.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "90.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-021-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-18",
+      "invoice": {
+       "number": "2026-497",
+       "netTotal": "741.00",
+       "vatRate": "8.1",
+       "vatAmount": "60.02",
+       "grossTotal": "801.02"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-022",
+   "variant": "net-sum-error",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2203,
+   "outputTokens": 539,
+   "costUsd": 0.009796,
+   "latencyMs": 3963,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "NET_SUM_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Malerarbeiten Wand Küche",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-022-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-022-invoice",
+        "quote": "Malerarbeiten Wand Küche 24 m² à CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-022-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-022-invoice",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-022-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-022-invoice",
+        "quote": "Arbeit Maler 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-022-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-07",
+      "invoice": {
+       "number": "2026-614",
+       "netTotal": "1071.00",
+       "vatRate": "8.1",
+       "vatAmount": "86.75",
+       "grossTotal": "1157.75"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-022",
+   "variant": "net-sum-error",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2197,
+   "outputTokens": 1156,
+   "costUsd": 0.0007977,
+   "latencyMs": 4855,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "NET_SUM_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Malerarbeiten Wand Küche",
+      "amount": "672.00",
+      "currency": "CHF",
+      "documentId": "INV-022-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-022-invoice",
+        "quote": "Malerarbeiten Wand Küche 24 m² à CHF 28.00 CHF 672.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-022-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-022-invoice",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-022-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-022-invoice",
+        "quote": "Arbeit Maler 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-022-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-07",
+      "invoice": {
+       "number": "2026-614",
+       "netTotal": "1071.00",
+       "vatRate": "8.1",
+       "vatAmount": "86.75",
+       "grossTotal": "1157.75"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-023",
+   "variant": "vat-amount-error",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2191,
+   "outputTokens": 545,
+   "costUsd": 0.009832,
+   "latencyMs": 3828,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "504.00",
+      "currency": "CHF",
+      "documentId": "INV-023-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-023-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.2 m² à CHF 420.00 CHF 504.00"
+       }
+      ],
+      "quantity": "1.2",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-023-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-023-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Fahrspesen",
+      "amount": "45.00",
+      "currency": "CHF",
+      "documentId": "INV-023-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-023-invoice",
+        "quote": "Fahrspesen 1 psch à CHF 45.00 CHF 45.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "45.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-023-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-11",
+      "invoice": {
+       "number": "2026-848",
+       "netTotal": "706.50",
+       "vatRate": "8.1",
+       "vatAmount": "74.23",
+       "grossTotal": "780.73"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-023",
+   "variant": "vat-amount-error",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2199,
+   "outputTokens": 1062,
+   "costUsd": 0.0007509,
+   "latencyMs": 4188,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "504.00",
+      "currency": "CHF",
+      "documentId": "INV-023-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-023-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 1.2 m² à CHF 420.00 CHF 504.00"
+       }
+      ],
+      "quantity": "1.2",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-023-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-023-invoice",
+        "quote": "Montage Glaser 1.5 h à CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Fahrspesen",
+      "amount": "45.00",
+      "currency": "CHF",
+      "documentId": "INV-023-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-023-invoice",
+        "quote": "Fahrspesen 1 psch à CHF 45.00 CHF 45.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "45.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-023-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-11",
+      "invoice": {
+       "number": "2026-848",
+       "netTotal": "706.50",
+       "vatRate": "8.1",
+       "vatAmount": "74.23",
+       "grossTotal": "780.73"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-024",
+   "variant": "vat-rate-old",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2200,
+   "outputTokens": 546,
+   "costUsd": 0.00986,
+   "latencyMs": 3973,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_RATE_PREVIOUS_PERIOD"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "130.00",
+      "currency": "CHF",
+      "documentId": "INV-024-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-024-invoice",
+        "quote": "Sockelleiste ersetzen 2 Stk à CHF 65.00 CHF 130.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "72.00",
+      "currency": "CHF",
+      "documentId": "INV-024-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-024-invoice",
+        "quote": "Beschläge Scharniere 4 Stk à CHF 18.00 CHF 72.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Küchenfront Unterschrank ersetzen",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-024-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-024-invoice",
+        "quote": "Küchenfront Unterschrank ersetzen 2 Stk à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-024-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-22",
+      "invoice": {
+       "number": "2026-176",
+       "netTotal": "962.00",
+       "vatRate": "7.7",
+       "vatAmount": "74.07",
+       "grossTotal": "1036.07"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-024",
+   "variant": "vat-rate-old",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2195,
+   "outputTokens": 876,
+   "costUsd": 0.0006575,
+   "latencyMs": 3350,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "VAT_RATE_PREVIOUS_PERIOD"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "130.00",
+      "currency": "CHF",
+      "documentId": "INV-024-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-024-invoice",
+        "quote": "Sockelleiste ersetzen 2 Stk à CHF 65.00 CHF 130.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Beschläge Scharniere",
+      "amount": "72.00",
+      "currency": "CHF",
+      "documentId": "INV-024-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-024-invoice",
+        "quote": "Beschläge Scharniere 4 Stk à CHF 18.00 CHF 72.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "18.00"
+     },
+     {
+      "description": "Küchenfront Unterschrank ersetzen",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-024-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-024-invoice",
+        "quote": "Küchenfront Unterschrank ersetzen 2 Stk à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-024-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-22",
+      "invoice": {
+       "number": "2026-176",
+       "netTotal": "962.00",
+       "vatRate": "7.7",
+       "vatAmount": "74.07",
+       "grossTotal": "1036.07"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-025",
+   "variant": "gross-error",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2191,
+   "outputTokens": 540,
+   "costUsd": 0.009782,
+   "latencyMs": 3222,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "GROSS_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-025-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-025-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-025-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-025-invoice",
+        "quote": "Bautrockner Miete 5 Tag à CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-025-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-025-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-025-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-19",
+      "invoice": {
+       "number": "2026-878",
+       "netTotal": "647.50",
+       "vatRate": "8.1",
+       "vatAmount": "52.45",
+       "grossTotal": "707.95"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-025",
+   "variant": "gross-error",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2190,
+   "outputTokens": 952,
+   "costUsd": 0.000695,
+   "latencyMs": 3515,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "GROSS_TOTAL_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-025-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-025-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-025-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-025-invoice",
+        "quote": "Bautrockner Miete 5 Tag à CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-025-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-025-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-025-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-19",
+      "invoice": {
+       "number": "2026-878",
+       "netTotal": "647.50",
+       "vatRate": "8.1",
+       "vatAmount": "52.45",
+       "grossTotal": "707.95"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-026",
+   "variant": "duplicate-line",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2217,
+   "outputTokens": 666,
+   "costUsd": 0.011094,
+   "latencyMs": 4217,
+   "attempts": 1,
+   "score": {
+    "slots": 18,
+    "correct": 18,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 18,
+    "invented": 0,
+    "positions": 4,
+    "positionsWithVerifiedEvidence": 4,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "DUPLICATE_LINE"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Main-d'œuvre peintre",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Main-d'œuvre peintre 4 h à CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Couche de fond mur 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Couche de fond mur 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-026-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-13",
+      "invoice": {
+       "number": "2026-402",
+       "netTotal": "893.00",
+       "vatRate": "8.1",
+       "vatAmount": "72.33",
+       "grossTotal": "965.33"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-026",
+   "variant": "duplicate-line",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2214,
+   "outputTokens": 1149,
+   "costUsd": 0.0007959,
+   "latencyMs": 4991,
+   "attempts": 1,
+   "score": {
+    "slots": 18,
+    "correct": 18,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 18,
+    "invented": 0,
+    "positions": 4,
+    "positionsWithVerifiedEvidence": 4,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "DUPLICATE_LINE"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Main-d'œuvre peintre",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Main-d'œuvre peintre 4 h à CHF 95.00 CHF 380.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Couche de fond mur 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-026-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-026-invoice",
+        "quote": "Couche de fond mur 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-026-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-13",
+      "invoice": {
+       "number": "2026-402",
+       "netTotal": "893.00",
+       "vatRate": "8.1",
+       "vatAmount": "72.33",
+       "grossTotal": "965.33"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-027",
+   "variant": "uid-invalid",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2202,
+   "outputTokens": 553,
+   "costUsd": 0.009934,
+   "latencyMs": 3966,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "UID_INVALID"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Smaltimento vetro vecchio",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-027-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-027-invoice",
+        "quote": "Smaltimento vetro vecchio 1 forfait a CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Posa vetraio",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-027-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-027-invoice",
+        "quote": "Posa vetraio 1.5 h a CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Sostituzione vetro isolante finestra soggiorno",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-027-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-027-invoice",
+        "quote": "Sostituzione vetro isolante finestra soggiorno 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-027-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-10-02",
+      "invoice": {
+       "number": "2026-220",
+       "netTotal": "948.50",
+       "vatRate": "8.1",
+       "vatAmount": "76.83",
+       "grossTotal": "1025.33"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-027",
+   "variant": "uid-invalid",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2191,
+   "outputTokens": 994,
+   "costUsd": 0.0007161,
+   "latencyMs": 4038,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "UID_INVALID"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Smaltimento vetro vecchio",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-027-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-027-invoice",
+        "quote": "Smaltimento vetro vecchio 1 forfait a CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Posa vetraio",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-027-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-027-invoice",
+        "quote": "Posa vetraio 1.5 h a CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Sostituzione vetro isolante finestra soggiorno",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-027-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-027-invoice",
+        "quote": "Sostituzione vetro isolante finestra soggiorno 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-027-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-10-02",
+      "invoice": {
+       "number": "2026-220",
+       "netTotal": "948.50",
+       "vatRate": "8.1",
+       "vatAmount": "76.83",
+       "grossTotal": "1025.33"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-028",
+   "variant": "qr-amount-mismatch",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2196,
+   "outputTokens": 541,
+   "costUsd": 0.009802,
+   "latencyMs": 3940,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-028-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-028-invoice",
+        "quote": "Sostituzione zoccolino 1 pz a CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-028-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-028-invoice",
+        "quote": "Sostituzione frontale mobile basso cucina 2 pz a CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Manodopera falegname",
+      "amount": "350.00",
+      "currency": "CHF",
+      "documentId": "INV-028-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-028-invoice",
+        "quote": "Manodopera falegname 3.5 h a CHF 100.00 CHF 350.00"
+       }
+      ],
+      "quantity": "3.5",
+      "unitPrice": "100.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-028-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-21",
+      "invoice": {
+       "number": "2026-655",
+       "netTotal": "1175.00",
+       "vatRate": "8.1",
+       "vatAmount": "95.18",
+       "grossTotal": "1270.18"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-028",
+   "variant": "qr-amount-mismatch",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2196,
+   "outputTokens": 972,
+   "costUsd": 0.0007056,
+   "latencyMs": 3669,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_AMOUNT_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "65.00",
+      "currency": "CHF",
+      "documentId": "INV-028-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-028-invoice",
+        "quote": "Sostituzione zoccolino 1 pz a CHF 65.00 CHF 65.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-028-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-028-invoice",
+        "quote": "Sostituzione frontale mobile basso cucina 2 pz a CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Manodopera falegname",
+      "amount": "350.00",
+      "currency": "CHF",
+      "documentId": "INV-028-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-028-invoice",
+        "quote": "Manodopera falegname 3.5 h a CHF 100.00 CHF 350.00"
+       }
+      ],
+      "quantity": "3.5",
+      "unitPrice": "100.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-028-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-21",
+      "invoice": {
+       "number": "2026-655",
+       "netTotal": "1175.00",
+       "vatRate": "8.1",
+       "vatAmount": "95.18",
+       "grossTotal": "1270.18"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-029",
+   "variant": "qr-iban-mismatch",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2193,
+   "outputTokens": 536,
+   "costUsd": 0.009746,
+   "latencyMs": 3888,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_IBAN_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-029-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-029-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "270.00",
+      "currency": "CHF",
+      "documentId": "INV-029-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-029-invoice",
+        "quote": "Bautrockner Miete 3 Tag à CHF 90.00 CHF 270.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-029-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-029-invoice",
+        "quote": "Arbeit Sanitärmonteur 3 h à CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-029-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-16",
+      "invoice": {
+       "number": "2026-628",
+       "netTotal": "640.00",
+       "vatRate": "8.1",
+       "vatAmount": "51.84",
+       "grossTotal": "691.84"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-029",
+   "variant": "qr-iban-mismatch",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2191,
+   "outputTokens": 995,
+   "costUsd": 0.0007166000000000001,
+   "latencyMs": 4040,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [
+     "QR_IBAN_MISMATCH"
+    ],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-029-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-029-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "270.00",
+      "currency": "CHF",
+      "documentId": "INV-029-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-029-invoice",
+        "quote": "Bautrockner Miete 3 Tag à CHF 90.00 CHF 270.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "345.00",
+      "currency": "CHF",
+      "documentId": "INV-029-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-029-invoice",
+        "quote": "Arbeit Sanitärmonteur 3 h à CHF 115.00 CHF 345.00"
+       }
+      ],
+      "quantity": "3",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-029-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-16",
+      "invoice": {
+       "number": "2026-628",
+       "netTotal": "640.00",
+       "vatRate": "8.1",
+       "vatAmount": "51.84",
+       "grossTotal": "691.84"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-030",
+   "variant": "estimate-unchanged",
+   "lang": "fr",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2473,
+   "outputTokens": 1037,
+   "costUsd": 0.015316,
+   "latencyMs": 6141,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Couche de fond mur",
+      "amount": "216.00",
+      "currency": "CHF",
+      "documentId": "INV-030-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-quote",
+        "quote": "Couche de fond mur 24 m² à CHF 9.00 CHF 216.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-030-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-quote",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "336.00",
+      "currency": "CHF",
+      "documentId": "INV-030-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-quote",
+        "quote": "Travaux de peinture mur cuisine 12 m² à CHF 28.00 CHF 336.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "216.00",
+      "currency": "CHF",
+      "documentId": "INV-030-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-invoice",
+        "quote": "Couche de fond mur 24 m² à CHF 9.00 CHF 216.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-030-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "336.00",
+      "currency": "CHF",
+      "documentId": "INV-030-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-invoice",
+        "quote": "Travaux de peinture mur cuisine 12 m² à CHF 28.00 CHF 336.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-030-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-12",
+      "invoice": {
+       "number": "2026-539",
+       "netTotal": "732.00",
+       "vatRate": "8.1",
+       "vatAmount": "59.29",
+       "grossTotal": "791.29"
+      }
+     },
+     {
+      "documentId": "INV-030-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-02",
+      "invoice": {
+       "number": "2026-325",
+       "netTotal": "732.00",
+       "vatRate": "8.1",
+       "vatAmount": "59.29",
+       "grossTotal": "791.29"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-030",
+   "variant": "estimate-unchanged",
+   "lang": "fr",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2463,
+   "outputTokens": 1701,
+   "costUsd": 0.0010968,
+   "latencyMs": 6187,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Couche de fond mur",
+      "amount": "216.00",
+      "currency": "CHF",
+      "documentId": "INV-030-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-quote",
+        "quote": "Couche de fond mur 24 m² à CHF 9.00 CHF 216.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-030-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-quote",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "336.00",
+      "currency": "CHF",
+      "documentId": "INV-030-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-quote",
+        "quote": "Travaux de peinture mur cuisine 12 m² à CHF 28.00 CHF 336.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Couche de fond mur",
+      "amount": "216.00",
+      "currency": "CHF",
+      "documentId": "INV-030-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-invoice",
+        "quote": "Couche de fond mur 24 m² à CHF 9.00 CHF 216.00"
+       }
+      ],
+      "quantity": "24",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Travaux de protection et couverture",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-030-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-invoice",
+        "quote": "Travaux de protection et couverture 1 forfait à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     },
+     {
+      "description": "Travaux de peinture mur cuisine",
+      "amount": "336.00",
+      "currency": "CHF",
+      "documentId": "INV-030-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-030-invoice",
+        "quote": "Travaux de peinture mur cuisine 12 m² à CHF 28.00 CHF 336.00"
+       }
+      ],
+      "quantity": "12",
+      "unitPrice": "28.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-030-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-12",
+      "invoice": {
+       "number": "2026-539",
+       "netTotal": "732.00",
+       "vatRate": "8.1",
+       "vatAmount": "59.29",
+       "grossTotal": "791.29"
+      }
+     },
+     {
+      "documentId": "INV-030-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-02",
+      "invoice": {
+       "number": "2026-325",
+       "netTotal": "732.00",
+       "vatRate": "8.1",
+       "vatAmount": "59.29",
+       "grossTotal": "791.29"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-031",
+   "variant": "estimate-reworded",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2483,
+   "outputTokens": 1075,
+   "costUsd": 0.015716,
+   "latencyMs": 6229,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Spese di trasferta",
+      "amount": "45.00",
+      "currency": "CHF",
+      "documentId": "INV-031-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-quote",
+        "quote": "Spese di trasferta 1 forfait a CHF 45.00 CHF 45.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "45.00"
+     },
+     {
+      "description": "Sostituzione vetro isolante finestra soggiorno",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-031-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-quote",
+        "quote": "Sostituzione vetro isolante finestra soggiorno 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Posa vetraio",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-031-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-quote",
+        "quote": "Posa vetraio 1.5 h a CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Spese di trasferta forfettarie",
+      "amount": "45.00",
+      "currency": "CHF",
+      "documentId": "INV-031-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-invoice",
+        "quote": "Spese di trasferta forfettarie 1 forfait a CHF 45.00 CHF 45.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "45.00"
+     },
+     {
+      "description": "Vetro isolante finestra soggiorno, sostituzione",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-031-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-invoice",
+        "quote": "Vetro isolante finestra soggiorno, sostituzione 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Vetraio, posa",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-031-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-invoice",
+        "quote": "Vetraio, posa 1.5 h a CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-031-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-17",
+      "invoice": {
+       "number": "2026-549",
+       "netTotal": "958.50",
+       "vatRate": "8.1",
+       "vatAmount": "77.64",
+       "grossTotal": "1036.14"
+      }
+     },
+     {
+      "documentId": "INV-031-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-04",
+      "invoice": {
+       "number": "2026-895",
+       "netTotal": "958.50",
+       "vatRate": "8.1",
+       "vatAmount": "77.64",
+       "grossTotal": "1036.14"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-031",
+   "variant": "estimate-reworded",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2480,
+   "outputTokens": 1548,
+   "costUsd": 0.001022,
+   "latencyMs": 6318,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Spese di trasferta",
+      "amount": "45.00",
+      "currency": "CHF",
+      "documentId": "INV-031-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-quote",
+        "quote": "Spese di trasferta 1 forfait a CHF 45.00 CHF 45.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "45.00"
+     },
+     {
+      "description": "Sostituzione vetro isolante finestra soggiorno",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-031-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-quote",
+        "quote": "Sostituzione vetro isolante finestra soggiorno 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Posa vetraio",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-031-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-quote",
+        "quote": "Posa vetraio 1.5 h a CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Spese di trasferta forfettarie",
+      "amount": "45.00",
+      "currency": "CHF",
+      "documentId": "INV-031-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-invoice",
+        "quote": "Spese di trasferta forfettarie 1 forfait a CHF 45.00 CHF 45.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "45.00"
+     },
+     {
+      "description": "Vetro isolante finestra soggiorno, sostituzione",
+      "amount": "756.00",
+      "currency": "CHF",
+      "documentId": "INV-031-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-invoice",
+        "quote": "Vetro isolante finestra soggiorno, sostituzione 1.8 m² a CHF 420.00 CHF 756.00"
+       }
+      ],
+      "quantity": "1.8",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Vetraio, posa",
+      "amount": "157.50",
+      "currency": "CHF",
+      "documentId": "INV-031-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-031-invoice",
+        "quote": "Vetraio, posa 1.5 h a CHF 105.00 CHF 157.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "105.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-031-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-17",
+      "invoice": {
+       "number": "2026-549",
+       "netTotal": "958.50",
+       "vatRate": "8.1",
+       "vatAmount": "77.64",
+       "grossTotal": "1036.14"
+      }
+     },
+     {
+      "documentId": "INV-031-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-07-04",
+      "invoice": {
+       "number": "2026-895",
+       "netTotal": "958.50",
+       "vatRate": "8.1",
+       "vatAmount": "77.64",
+       "grossTotal": "1036.14"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-032",
+   "variant": "estimate-quantity",
+   "lang": "it",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2472,
+   "outputTokens": 1045,
+   "costUsd": 0.015394,
+   "latencyMs": 7067,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "QUANTITY_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-032-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-quote",
+        "quote": "Sostituzione frontale mobile basso cucina 1 pz a CHF 380.00 CHF 380.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Manodopera falegname",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-032-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-quote",
+        "quote": "Manodopera falegname 2 h a CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "130.00",
+      "currency": "CHF",
+      "documentId": "INV-032-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-quote",
+        "quote": "Sostituzione zoccolino 2 pz a CHF 65.00 CHF 130.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-032-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-invoice",
+        "quote": "Sostituzione frontale mobile basso cucina 1 pz a CHF 380.00 CHF 380.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Manodopera falegname",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-032-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-invoice",
+        "quote": "Manodopera falegname 2 h a CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "260.00",
+      "currency": "CHF",
+      "documentId": "INV-032-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-invoice",
+        "quote": "Sostituzione zoccolino 4 pz a CHF 65.00 CHF 260.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "65.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-032-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-28",
+      "invoice": {
+       "number": "2026-855",
+       "netTotal": "710.00",
+       "vatRate": "8.1",
+       "vatAmount": "57.51",
+       "grossTotal": "767.51"
+      }
+     },
+     {
+      "documentId": "INV-032-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-02",
+      "invoice": {
+       "number": "2026-654",
+       "netTotal": "840.00",
+       "vatRate": "8.1",
+       "vatAmount": "68.04",
+       "grossTotal": "908.04"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-032",
+   "variant": "estimate-quantity",
+   "lang": "it",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2467,
+   "outputTokens": 1676,
+   "costUsd": 0.0010847,
+   "latencyMs": 5734,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "QUANTITY_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-032-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-quote",
+        "quote": "Sostituzione frontale mobile basso cucina 1 pz a CHF 380.00 CHF 380.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Manodopera falegname",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-032-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-quote",
+        "quote": "Manodopera falegname 2 h a CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "130.00",
+      "currency": "CHF",
+      "documentId": "INV-032-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-quote",
+        "quote": "Sostituzione zoccolino 2 pz a CHF 65.00 CHF 130.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Sostituzione frontale mobile basso cucina",
+      "amount": "380.00",
+      "currency": "CHF",
+      "documentId": "INV-032-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-invoice",
+        "quote": "Sostituzione frontale mobile basso cucina 1 pz a CHF 380.00 CHF 380.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Manodopera falegname",
+      "amount": "200.00",
+      "currency": "CHF",
+      "documentId": "INV-032-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-invoice",
+        "quote": "Manodopera falegname 2 h a CHF 100.00 CHF 200.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "100.00"
+     },
+     {
+      "description": "Sostituzione zoccolino",
+      "amount": "260.00",
+      "currency": "CHF",
+      "documentId": "INV-032-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-032-invoice",
+        "quote": "Sostituzione zoccolino 4 pz a CHF 65.00 CHF 260.00"
+       }
+      ],
+      "quantity": "4",
+      "unitPrice": "65.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-032-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-28",
+      "invoice": {
+       "number": "2026-855",
+       "netTotal": "710.00",
+       "vatRate": "8.1",
+       "vatAmount": "57.51",
+       "grossTotal": "767.51"
+      }
+     },
+     {
+      "documentId": "INV-032-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-02",
+      "invoice": {
+       "number": "2026-654",
+       "netTotal": "840.00",
+       "vatRate": "8.1",
+       "vatAmount": "68.04",
+       "grossTotal": "908.04"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-033",
+   "variant": "estimate-price",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2517,
+   "outputTokens": 1103,
+   "costUsd": 0.016064,
+   "latencyMs": 6518,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "PRICE_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-033-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-quote",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-033-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-quote",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Zulaufschlauch Spülmaschine ersetzen",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-033-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-quote",
+        "quote": "Zulaufschlauch Spülmaschine ersetzen 1 Stk à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-033-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "198.38",
+      "currency": "CHF",
+      "documentId": "INV-033-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 132.25 CHF 198.38"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "132.25"
+     },
+     {
+      "description": "Zulaufschlauch Spülmaschine ersetzen",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-033-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-invoice",
+        "quote": "Zulaufschlauch Spülmaschine ersetzen 1 Stk à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-033-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-21",
+      "invoice": {
+       "number": "2026-353",
+       "netTotal": "282.50",
+       "vatRate": "8.1",
+       "vatAmount": "22.88",
+       "grossTotal": "305.38"
+      }
+     },
+     {
+      "documentId": "INV-033-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-10",
+      "invoice": {
+       "number": "2026-204",
+       "netTotal": "308.38",
+       "vatRate": "8.1",
+       "vatAmount": "24.98",
+       "grossTotal": "333.36"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-033",
+   "variant": "estimate-price",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2504,
+   "outputTokens": 1812,
+   "costUsd": 0.0011564000000000001,
+   "latencyMs": 6146,
+   "attempts": 1,
+   "score": {
+    "slots": 30,
+    "correct": 30,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 30,
+    "invented": 0,
+    "positions": 6,
+    "positionsWithVerifiedEvidence": 6,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "PRICE_CHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-033-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-quote",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-033-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-quote",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     },
+     {
+      "description": "Zulaufschlauch Spülmaschine ersetzen",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-033-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-quote",
+        "quote": "Zulaufschlauch Spülmaschine ersetzen 1 Stk à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     },
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-033-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "198.38",
+      "currency": "CHF",
+      "documentId": "INV-033-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 132.25 CHF 198.38"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "132.25"
+     },
+     {
+      "description": "Zulaufschlauch Spülmaschine ersetzen",
+      "amount": "85.00",
+      "currency": "CHF",
+      "documentId": "INV-033-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-033-invoice",
+        "quote": "Zulaufschlauch Spülmaschine ersetzen 1 Stk à CHF 85.00 CHF 85.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "85.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-033-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-21",
+      "invoice": {
+       "number": "2026-353",
+       "netTotal": "282.50",
+       "vatRate": "8.1",
+       "vatAmount": "22.88",
+       "grossTotal": "305.38"
+      }
+     },
+     {
+      "documentId": "INV-033-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-06-10",
+      "invoice": {
+       "number": "2026-204",
+       "netTotal": "308.38",
+       "vatRate": "8.1",
+       "vatAmount": "24.98",
+       "grossTotal": "333.36"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-034",
+   "variant": "estimate-new-item",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2528,
+   "outputTokens": 1185,
+   "costUsd": 0.016906,
+   "latencyMs": 6319,
+   "attempts": 1,
+   "score": {
+    "slots": 33,
+    "correct": 33,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 33,
+    "invented": 0,
+    "positions": 7,
+    "positionsWithVerifiedEvidence": 7,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NEW_IN_INVOICE",
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Arbeit Maler",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-034-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-quote",
+        "quote": "Arbeit Maler 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Grundierung Wand",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-034-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-quote",
+        "quote": "Grundierung Wand 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Malerarbeiten Wand Küche",
+      "amount": "518.00",
+      "currency": "CHF",
+      "documentId": "INV-034-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-quote",
+        "quote": "Malerarbeiten Wand Küche 18.5 m² à CHF 28.00 CHF 518.00"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Arbeit Maler 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Grundierung Wand",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Grundierung Wand 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Malerarbeiten Wand Küche",
+      "amount": "518.00",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Malerarbeiten Wand Küche 18.5 m² à CHF 28.00 CHF 518.00"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-034-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-23",
+      "invoice": {
+       "number": "2026-958",
+       "netTotal": "874.50",
+       "vatRate": "8.1",
+       "vatAmount": "70.83",
+       "grossTotal": "945.33"
+      }
+     },
+     {
+      "documentId": "INV-034-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-08",
+      "invoice": {
+       "number": "2026-925",
+       "netTotal": "1054.50",
+       "vatRate": "8.1",
+       "vatAmount": "85.41",
+       "grossTotal": "1139.91"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-034",
+   "variant": "estimate-new-item",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2526,
+   "outputTokens": 1922,
+   "costUsd": 0.0012136,
+   "latencyMs": 6545,
+   "attempts": 1,
+   "score": {
+    "slots": 33,
+    "correct": 33,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 33,
+    "invented": 0,
+    "positions": 7,
+    "positionsWithVerifiedEvidence": 7,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NEW_IN_INVOICE",
+     "UNCHANGED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Arbeit Maler",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-034-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-quote",
+        "quote": "Arbeit Maler 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Grundierung Wand",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-034-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-quote",
+        "quote": "Grundierung Wand 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Malerarbeiten Wand Küche",
+      "amount": "518.00",
+      "currency": "CHF",
+      "documentId": "INV-034-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-quote",
+        "quote": "Malerarbeiten Wand Küche 18.5 m² à CHF 28.00 CHF 518.00"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Arbeit Maler",
+      "amount": "190.00",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Arbeit Maler 2 h à CHF 95.00 CHF 190.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "95.00"
+     },
+     {
+      "description": "Grundierung Wand",
+      "amount": "166.50",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Grundierung Wand 18.5 m² à CHF 9.00 CHF 166.50"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "9.00"
+     },
+     {
+      "description": "Malerarbeiten Wand Küche",
+      "amount": "518.00",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Malerarbeiten Wand Küche 18.5 m² à CHF 28.00 CHF 518.00"
+       }
+      ],
+      "quantity": "18.5",
+      "unitPrice": "28.00"
+     },
+     {
+      "description": "Abdeckarbeiten und Schutz",
+      "amount": "180.00",
+      "currency": "CHF",
+      "documentId": "INV-034-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-034-invoice",
+        "quote": "Abdeckarbeiten und Schutz 1 psch à CHF 180.00 CHF 180.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "180.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-034-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-23",
+      "invoice": {
+       "number": "2026-958",
+       "netTotal": "874.50",
+       "vatRate": "8.1",
+       "vatAmount": "70.83",
+       "grossTotal": "945.33"
+      }
+     },
+     {
+      "documentId": "INV-034-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-02-08",
+      "invoice": {
+       "number": "2026-925",
+       "netTotal": "1054.50",
+       "vatRate": "8.1",
+       "vatAmount": "85.41",
+       "grossTotal": "1139.91"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-035",
+   "variant": "estimate-removed-item",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2480,
+   "outputTokens": 950,
+   "costUsd": 0.01446,
+   "latencyMs": 5799,
+   "attempts": 1,
+   "score": {
+    "slots": 27,
+    "correct": 27,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 27,
+    "invented": 0,
+    "positions": 5,
+    "positionsWithVerifiedEvidence": 5,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NOT_INVOICED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-035-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-quote",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-035-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-quote",
+        "quote": "Montage Glaser 2 h à CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "1008.00",
+      "currency": "CHF",
+      "documentId": "INV-035-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-quote",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 2.4 m² à CHF 420.00 CHF 1'008.00"
+       }
+      ],
+      "quantity": "2.4",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-035-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "1008.00",
+      "currency": "CHF",
+      "documentId": "INV-035-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 2.4 m² à CHF 420.00 CHF 1'008.00"
+       }
+      ],
+      "quantity": "2.4",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-035-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-15",
+      "invoice": {
+       "number": "2026-196",
+       "netTotal": "1253.00",
+       "vatRate": "8.1",
+       "vatAmount": "101.49",
+       "grossTotal": "1354.49"
+      }
+     },
+     {
+      "documentId": "INV-035-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-08",
+      "invoice": {
+       "number": "2026-572",
+       "netTotal": "1043.00",
+       "vatRate": "8.1",
+       "vatAmount": "84.48",
+       "grossTotal": "1127.48"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-035",
+   "variant": "estimate-removed-item",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2470,
+   "outputTokens": 1588,
+   "costUsd": 0.001041,
+   "latencyMs": 6178,
+   "attempts": 1,
+   "score": {
+    "slots": 27,
+    "correct": 27,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 27,
+    "invented": 0,
+    "positions": 5,
+    "positionsWithVerifiedEvidence": 5,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": [
+     "NOT_INVOICED",
+     "UNCHANGED",
+     "UNCHANGED"
+    ],
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-035-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-quote",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Montage Glaser",
+      "amount": "210.00",
+      "currency": "CHF",
+      "documentId": "INV-035-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-quote",
+        "quote": "Montage Glaser 2 h à CHF 105.00 CHF 210.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "105.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "1008.00",
+      "currency": "CHF",
+      "documentId": "INV-035-quote",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-quote",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 2.4 m² à CHF 420.00 CHF 1'008.00"
+       }
+      ],
+      "quantity": "2.4",
+      "unitPrice": "420.00"
+     },
+     {
+      "description": "Entsorgung Altglas",
+      "amount": "35.00",
+      "currency": "CHF",
+      "documentId": "INV-035-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-invoice",
+        "quote": "Entsorgung Altglas 1 psch à CHF 35.00 CHF 35.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "35.00"
+     },
+     {
+      "description": "Isolierglas Fenster Wohnzimmer ersetzen",
+      "amount": "1008.00",
+      "currency": "CHF",
+      "documentId": "INV-035-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-035-invoice",
+        "quote": "Isolierglas Fenster Wohnzimmer ersetzen 2.4 m² à CHF 420.00 CHF 1'008.00"
+       }
+      ],
+      "quantity": "2.4",
+      "unitPrice": "420.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-035-quote",
+      "documentType": "QUOTE",
+      "documentDate": "2026-01-15",
+      "invoice": {
+       "number": "2026-196",
+       "netTotal": "1253.00",
+       "vatRate": "8.1",
+       "vatAmount": "101.49",
+       "grossTotal": "1354.49"
+      }
+     },
+     {
+      "documentId": "INV-035-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-05-08",
+      "invoice": {
+       "number": "2026-572",
+       "netTotal": "1043.00",
+       "vatRate": "8.1",
+       "vatAmount": "84.48",
+       "grossTotal": "1127.48"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-036",
+   "variant": "duplicate-invoice",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2207,
+   "outputTokens": 549,
+   "costUsd": 0.009904,
+   "latencyMs": 4027,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": "STRONG"
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "130.00",
+      "currency": "CHF",
+      "documentId": "INV-036-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-036-invoice",
+        "quote": "Sockelleiste ersetzen 2 Stk à CHF 65.00 CHF 130.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Küchenfront Unterschrank ersetzen",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-036-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-036-invoice",
+        "quote": "Küchenfront Unterschrank ersetzen 2 Stk à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "350.00",
+      "currency": "CHF",
+      "documentId": "INV-036-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-036-invoice",
+        "quote": "Arbeit Schreiner 3.5 h à CHF 100.00 CHF 350.00"
+       }
+      ],
+      "quantity": "3.5",
+      "unitPrice": "100.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-036-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-20",
+      "invoice": {
+       "number": "2026-785",
+       "netTotal": "1240.00",
+       "vatRate": "8.1",
+       "vatAmount": "100.44",
+       "grossTotal": "1340.44"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-036",
+   "variant": "duplicate-invoice",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2207,
+   "outputTokens": 968,
+   "costUsd": 0.0007047,
+   "latencyMs": 3665,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": "STRONG"
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Sockelleiste ersetzen",
+      "amount": "130.00",
+      "currency": "CHF",
+      "documentId": "INV-036-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-036-invoice",
+        "quote": "Sockelleiste ersetzen 2 Stk à CHF 65.00 CHF 130.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "65.00"
+     },
+     {
+      "description": "Küchenfront Unterschrank ersetzen",
+      "amount": "760.00",
+      "currency": "CHF",
+      "documentId": "INV-036-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-036-invoice",
+        "quote": "Küchenfront Unterschrank ersetzen 2 Stk à CHF 380.00 CHF 760.00"
+       }
+      ],
+      "quantity": "2",
+      "unitPrice": "380.00"
+     },
+     {
+      "description": "Arbeit Schreiner",
+      "amount": "350.00",
+      "currency": "CHF",
+      "documentId": "INV-036-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-036-invoice",
+        "quote": "Arbeit Schreiner 3.5 h à CHF 100.00 CHF 350.00"
+       }
+      ],
+      "quantity": "3.5",
+      "unitPrice": "100.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-036-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-20",
+      "invoice": {
+       "number": "2026-785",
+       "netTotal": "1240.00",
+       "vatRate": "8.1",
+       "vatAmount": "100.44",
+       "grossTotal": "1340.44"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

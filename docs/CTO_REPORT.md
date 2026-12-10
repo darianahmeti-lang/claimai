@@ -3,7 +3,8 @@
 Stand 9.12.2026. Arbeit ohne Rückfragen im Auftrag «technischer Mitgründer».
 Alles auf Feature-Branches mit Pull Requests; **nichts gemergt**, kein
 Deployment, nur synthetische Daten, KI-Aufrufe nur als kleine Proben
-(insgesamt rund USD 1.75 an Anthropic-Kosten, siehe unten).
+(insgesamt rund USD 1.75 an Anthropic-Kosten, siehe unten; dazu USD 0.47
+für den freigegebenen Modellvergleich vom 10.12.).
 
 ## 1. Ausgangslage und Entscheid
 
@@ -38,9 +39,10 @@ Begründung:
 | [#35](https://github.com/darianahmeti-lang/claimai/pull/35) | **Doppelte Rechnungen über Fälle hinweg** (Migration, mandantengetrennt) | #34 | siehe PR |
 | [#36](https://github.com/darianahmeti-lang/claimai/pull/36) | **Prüfbericht** (druckbar / PDF), MWST-Prüfung ohne gedruckte Zwischensumme | #35 | grün |
 | [#37](https://github.com/darianahmeti-lang/claimai/pull/37) | **Befunde einzeln bestätigen / verwerfen** (Migration, auditiert) | #36 | grün |
-| #38 | **Prüfqualität:** bestätigte/verworfene Befunde je Regel | #37 | siehe PR |
+| [#38](https://github.com/darianahmeti-lang/claimai/pull/38) | **Prüfqualität:** bestätigte/verworfene Befunde je Regel | #37 | siehe PR |
+| #39 | **Modellvergleich Rechnungsextraktion** Sonnet 5.5 vs. Haiku 5.5 (live, USD 0.47) | #38 | siehe PR |
 
-Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 → #37 → #38 (danach jeweils Basis auf
+Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 → #37 → #38 → #39 (danach jeweils Basis auf
 `main` umstellen).
 
 ### Neue Funktionen
@@ -106,6 +108,7 @@ Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 → #36 → #37 �
 | Rechnungs-Benchmark, Kette mit Simulation (36) | 100 % / 100 %, 0 Fehlalarme, 630/630 Zahlen |
 | **Live Sonnet 5.5, Rechnungen (5)** | 4/4 Fehler, 0 Fehlalarme, 65/65 Zahlen, ~USD 0.25 |
 | **Live Sonnet 5.5, Offerte ↔ Rechnung (5)** | 5/5 Vergleiche exakt, 0 Fehlalarme, 133/133 Zahlen, ~USD 0.31 |
+| **Live Extraktion Sonnet 5.5 vs. Haiku 5.5 (36 Fälle)** | beide 726/726 Werte, 0 erfunden, 146/146 Belege, Engine 100 %/100 %, 0 Fehlalarme; USD 0.0118 vs. 0.00085 je Fall; USD 0.47 total ([Bericht](INVOICE_EXTRACTION_MODEL_COMPARISON.md)) |
 | Schadenfall-Benchmark live (5, Prompt v2.1) | 0 Fehlalarme, Empfehlung exakt 3/5 (2 Auslegungsfragen offen) |
 
 Die Live-Werte sind **Proben mit je 5 synthetischen Fällen**, keine
@@ -116,11 +119,10 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
 - **Verkaufsargument:** «Jede Handwerkerrechnung nachgerechnet und mit der
   Offerte verglichen, jede Zahl mit Fundstelle» ist konkret, vorführbar
   (Demo-Fall 6) und für Schadenleiter sofort verständlich.
-- **Kosten pro Prüfung:** heute rund USD 0.05 je Fall mit Sonnet 5.5,
-  davon ~80 % Ausgabe-Tokens für Zusammenfassung und Antwortentwurf.
-  Ein schlanker, eigener Extraktionsaufruf nur für Rechnungen (kleineres
-  Modell möglich) dürfte die Kosten pro Rechnung deutlich senken – messen,
-  bevor versprochen.
+- **Kosten pro Prüfung:** volle Analyse mit Sonnet 5.5 rund USD 0.05 je
+  Fall. Gemessen (10.12., 36 synthetische Fälle): nur Auslesen mit Sonnet
+  USD 0.0118, mit Haiku 5.5 USD 0.00085 je Fall – bei gleicher Genauigkeit
+  auf diesen Fällen. Gilt für Text-PDFs; reale Rechnungen im Pilot messen.
 - **Marge:** die Prüflogik selbst skaliert praktisch kostenlos; Kosten
   entstehen nur beim Lesen.
 - Keine Aussagen zu Einsparungen beim Kunden: dafür braucht es einen Pilot
@@ -149,9 +151,9 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
 ## 6. Was als Nächstes den grössten Mehrwert schafft
 
 1. **PRs #29–#38 freigeben und mergen** (Reihenfolge oben).
-2. **Schlanker Extraktionsaufruf** nur für Rechnungen, mit Kostenmessung
-   (Sonnet 5.5 vs. Haiku 5.5 auf dem Rechnungs-Benchmark; kleine bezahlte
-   Probe, nur mit Freigabe).
+2. **Haiku-Extraktion einbauen** (mit Rückfall auf Sonnet bei unbelegten
+   Werten) und im Pilot im Schattenbetrieb gegen Sonnet messen – Ergebnis
+   des Vergleichs in [INVOICE_EXTRACTION_MODEL_COMPARISON.md](INVOICE_EXTRACTION_MODEL_COMPARISON.md).
 3. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines
    Schadenregulierers; erst daran Genauigkeit und Nutzen messen – die
    Prüfqualität zeigt dann direkt, welche Regeln nachgeschärft werden

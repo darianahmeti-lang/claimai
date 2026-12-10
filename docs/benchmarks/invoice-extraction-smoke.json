@@ -1,0 +1,212 @@
+{
+ "promptVersion": "invoice-extraction-v1",
+ "dryRun": false,
+ "effort": "medium",
+ "maxTokens": 10000,
+ "budgetUsd": 1,
+ "spentUsd": 0.010479200000000001,
+ "stoppedAt": null,
+ "prices": {
+  "claude-sonnet-5-5": {
+   "input": 2,
+   "output": 10
+  },
+  "claude-haiku-5-5": {
+   "input": 0.1,
+   "output": 0.5
+  }
+ },
+ "cases": [
+  "INV-001"
+ ],
+ "records": [
+  {
+   "caseId": "INV-001",
+   "variant": "clean",
+   "lang": "de",
+   "model": "claude-sonnet-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2189,
+   "outputTokens": 540,
+   "costUsd": 0.009778,
+   "latencyMs": 5708,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Bautrockner Miete 5 Tag à CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-001-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-01",
+      "invoice": {
+       "number": "2026-308",
+       "netTotal": "647.50",
+       "vatRate": "8.1",
+       "vatAmount": "52.45",
+       "grossTotal": "699.95"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "caseId": "INV-001",
+   "variant": "clean",
+   "lang": "de",
+   "model": "claude-haiku-5-5",
+   "ok": true,
+   "error": null,
+   "inputTokens": 2207,
+   "outputTokens": 961,
+   "costUsd": 0.0007012,
+   "latencyMs": 4394,
+   "attempts": 1,
+   "score": {
+    "slots": 15,
+    "correct": 15,
+    "wrong": 0,
+    "missing": 0,
+    "extra": 0,
+    "reported": 15,
+    "invented": 0,
+    "positions": 3,
+    "positionsWithVerifiedEvidence": 3,
+    "deviations": []
+   },
+   "engine": {
+    "invoiceRules": [],
+    "quoteRules": [],
+    "comparison": null,
+    "duplicate": null
+   },
+   "output": {
+    "lineItems": [
+     {
+      "description": "Kleinmaterial Sanitär",
+      "amount": "25.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Kleinmaterial Sanitär 1 psch à CHF 25.00 CHF 25.00"
+       }
+      ],
+      "quantity": "1",
+      "unitPrice": "25.00"
+     },
+     {
+      "description": "Bautrockner Miete",
+      "amount": "450.00",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Bautrockner Miete 5 Tag à CHF 90.00 CHF 450.00"
+       }
+      ],
+      "quantity": "5",
+      "unitPrice": "90.00"
+     },
+     {
+      "description": "Arbeit Sanitärmonteur",
+      "amount": "172.50",
+      "currency": "CHF",
+      "documentId": "INV-001-invoice",
+      "evidence": [
+       {
+        "source": "DOCUMENT",
+        "documentId": "INV-001-invoice",
+        "quote": "Arbeit Sanitärmonteur 1.5 h à CHF 115.00 CHF 172.50"
+       }
+      ],
+      "quantity": "1.5",
+      "unitPrice": "115.00"
+     }
+    ],
+    "documents": [
+     {
+      "documentId": "INV-001-invoice",
+      "documentType": "INVOICE",
+      "documentDate": "2026-04-01",
+      "invoice": {
+       "number": "2026-308",
+       "netTotal": "647.50",
+       "vatRate": "8.1",
+       "vatAmount": "52.45",
+       "grossTotal": "699.95"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
