@@ -77,6 +77,22 @@ export const MUTATIONS: Mutation[] = [
     tests: ["src/services/finding-review.integration.test.ts"],
   },
   {
+    id: "Q1-review-stats-tenant",
+    protects: "Review statistics and dismissal reasons stay within the tenant",
+    file: "src/services/finding-review-stats.ts",
+    find: `const where = { tenantId, updatedAt: { gte: since }, claim: { deletedAt: null } };`,
+    replace: `const where = { updatedAt: { gte: since }, claim: { deletedAt: null } };`,
+    tests: ["src/services/finding-review-stats.integration.test.ts"],
+  },
+  {
+    id: "Q2-review-stats-deleted",
+    protects: "Review statistics leave out deleted claims",
+    file: "src/services/finding-review-stats.ts",
+    find: `const where = { tenantId, updatedAt: { gte: since }, claim: { deletedAt: null } };`,
+    replace: `const where = { tenantId, updatedAt: { gte: since } };`,
+    tests: ["src/services/finding-review-stats.integration.test.ts"],
+  },
+  {
     id: "T1-tenant-memberships",
     protects: "Only active memberships give access to a tenant",
     file: "src/server/tenant-context.ts",
