@@ -1,4 +1,4 @@
-import { LayoutDashboard, FileStack, Settings, ShieldCheck, KeyRound, Webhook, GitBranch, CreditCard, Users } from "lucide-react";
+import { LayoutDashboard, FileStack, Settings, ShieldCheck, KeyRound, Webhook, GitBranch, CreditCard, Users, ListChecks } from "lucide-react";
 import type { Role } from "@prisma/client";
 
 export interface NavItem {
@@ -18,6 +18,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { href: "/app/settings", label: "Einstellungen", icon: Settings },
     { href: "/app/settings/users", label: "Team", icon: Users },
     { href: "/app/settings/rules", label: "Regeln", icon: GitBranch },
+    { href: "/app/pruefqualitaet", label: "Prüfqualität", icon: ListChecks },
     { href: "/app/settings/api-keys", label: "API-Keys", icon: KeyRound },
     { href: "/app/settings/webhooks", label: "Webhooks", icon: Webhook },
     { href: "/app/settings/billing", label: "Abrechnung", icon: CreditCard },
@@ -27,6 +28,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { href: "/app/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/app/claims", label: "Fälle", icon: FileStack },
     { href: "/app/settings/rules", label: "Regeln", icon: GitBranch },
+    { href: "/app/pruefqualitaet", label: "Prüfqualität", icon: ListChecks },
     { href: "/app/privacy", label: "Privacy Center", icon: ShieldCheck },
   ],
   CLAIMS_AGENT: [
@@ -36,6 +38,7 @@ export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   AUDITOR: [
     { href: "/app/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/app/claims", label: "Fälle", icon: FileStack },
+    { href: "/app/pruefqualitaet", label: "Prüfqualität", icon: ListChecks },
   ],
   VIEWER: [
     { href: "/app/dashboard", label: "Dashboard", icon: LayoutDashboard },

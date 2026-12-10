@@ -119,6 +119,14 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
   const refused = await viewerApi.post(`/api/v1/claims/${claim.id}/ai-runs/${run.id}/finding-reviews`, { data: { findingIndex: 0, decision: "CONFIRMED" } });
   expect(refused.status()).toBe(403);
 
+  // Prüfqualität: the dismissal shows up per rule, with its reason.
+  await page.goto("/app/pruefqualitaet");
+  const amountRuleRow = page.getByTestId("rule-quality-row").filter({ hasText: "AMOUNT_MISMATCH" }).filter({ hasNotText: "VAT_" });
+  await expect(amountRuleRow).toContainText("Restbetrag folgt mit Offerte Küchenfront.");
+  await expect(page.getByTestId("rule-quality-row").filter({ hasText: "VAT_AMOUNT_MISMATCH" })).toBeVisible();
+  await page.screenshot({ path: "test-results/review-quality.png", fullPage: true });
+  await page.goBack();
+
   // The audit report: same results on one printable page, opening it is logged.
   await page.getByRole("link", { name: "Prüfbericht" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/claims/${claim.id}/bericht$`));
@@ -152,4 +160,14 @@ test("a handler reviews a v2 analysis with sources, findings and a reasoned disa
   await page.context().addCookies([{ name: "claimai_session", value: otherToken, domain, path: "/" }]);
   const foreign = await page.goto(`/app/claims/${claim.id}/bericht`);
   expect(foreign?.status()).toBe(404);
+  // The other insurer's Prüfqualität shows none of this tenant's reviews.
+  await page.goto("/app/pruefqualitaet");
+  await expect(page.getByText("Noch keine bewerteten Befunde.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Restbetrag folgt mit Offerte Küchenfront.")).toHaveCount(0);
+
+  // A viewer may not open Prüfqualität.
+  const viewerToken = (await viewerApi.storageState()).cookies.find((c) => c.name === "claimai_session")!.value;
+  await page.context().clearCookies();
+  await page.context().addCookies([{ name: "claimai_session", value: viewerToken, domain, path: "/" }]);
+  expect((await page.goto("/app/pruefqualitaet"))?.status()).toBe(404);
 });
