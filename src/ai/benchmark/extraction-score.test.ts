@@ -68,3 +68,22 @@ describe("invoice extraction scoring", () => {
     expect(sent).not.toContain("POLICY_DATA");
   });
 });
+
+describe("hard invoice layouts", () => {
+  it("keep the printed values of their base case and are scored 100 % for a perfect reader, with the expected engine findings", async () => {
+    const { generateHardInvoiceCases } = await import("@/ai/benchmark/invoice-cases-hard");
+    const hard = generateHardInvoiceCases({ count: 18, scans: 0 });
+    expect(new Set(hard.map((c) => c.layout))).toEqual(new Set(["table", "multiline", "noise", "swiss-typo"]));
+    for (const c of hard) {
+      const base = cases.find((b) => b.id === c.baseId)!;
+      expect(c.invoice.lines).toEqual(base.invoice.lines); // truth unchanged
+      expect(c.invoice.text).not.toEqual(base.invoice.text); // layout changed
+      const ex = run(c);
+      const s = scoreExtraction(c, ex);
+      expect({ id: c.id, wrong: s.wrong, missing: s.missing, invented: s.invented, verified: s.positionsWithVerifiedEvidence }).toEqual({ id: c.id, wrong: 0, missing: 0, invented: 0, verified: s.positions });
+      const engine = auditFromAnalysis(c, ex).run;
+      expect({ id: c.id, rules: [...engine.invoiceRules, ...engine.quoteRules].sort() }).toEqual({ id: c.id, rules: [...c.expected.invoiceRules].sort() });
+    }
+    expect(hard.find((c) => c.layout === "swiss-typo")!.invoice.text.join("\n")).toMatch(/Fr\. \d+’\d{3}\.\d{2}|Fr\. \d+\.\d{2}/);
+  });
+});

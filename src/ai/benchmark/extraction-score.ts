@@ -163,6 +163,15 @@ export class BudgetGuard {
   }
 }
 
+/** The printed line of a position that holds its total: the description's line, or the next one (two-line layouts). */
+function printedLineOf(lines: string[], description: string, totalRappen: number | null | undefined): string {
+  const i = lines.findIndex((t) => t.includes(description));
+  if (i < 0) return description;
+  const total = money(totalRappen);
+  const holds = (t: string | undefined) => !!t && !!total && quoteSupports("amount", total, t);
+  return holds(lines[i]) ? lines[i] : holds(lines[i + 1]) ? lines[i + 1] : lines[i];
+}
+
 /**
  * The extraction a perfect reader would return for this case: the printed
  * truth, each position quoting its printed line. Checks the measuring chain
@@ -177,7 +186,7 @@ export function oracleExtraction(c: InvoiceCase): import("@/ai/extraction/invoic
         amount: money(l.totalRappen) ?? "",
         currency: "CHF",
         documentId: `${c.id}-${kind}`,
-        evidence: [{ source: "DOCUMENT" as const, documentId: `${c.id}-${kind}`, quote: d.text.find((t) => t.startsWith(`${l.description} `)) ?? l.description }],
+        evidence: [{ source: "DOCUMENT" as const, documentId: `${c.id}-${kind}`, quote: printedLineOf(d.text, l.description, l.totalRappen) }],
         quantity: l.quantity ?? "",
         unitPrice: money(l.unitPriceRappen) ?? "",
       })),
