@@ -34,9 +34,10 @@ Begründung:
 | [#31](https://github.com/darianahmeti-lang/claimai/pull/31) | Werte in Quellsprache (Prompt v2.1), widerspruchsfreie Testdaten | #29 | grün |
 | [#32](https://github.com/darianahmeti-lang/claimai/pull/32) | **Prüf-Engine** `src/domain/invoice` | main | grün |
 | [#33](https://github.com/darianahmeti-lang/claimai/pull/33) | **Rechnungs-Benchmark** (36 Fälle), QR ↔ gedruckte Rechnung | #32 | grün |
-| [#34](https://github.com/darianahmeti-lang/claimai/pull/34) | **Einbindung in die KI-Analyse**, Prüfansicht, Demo-Fall | #31 (+#32/#33) | läuft |
+| [#34](https://github.com/darianahmeti-lang/claimai/pull/34) | **Einbindung in die KI-Analyse**, Prüfansicht, Demo-Fall | #31 (+#32/#33) | siehe PR |
+| [#35](https://github.com/darianahmeti-lang/claimai/pull/35) | **Doppelte Rechnungen über Fälle hinweg** (Migration, mandantengetrennt) | #34 | siehe PR |
 
-Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 (danach jeweils Basis auf
+Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 → #35 (danach jeweils Basis auf
 `main` umstellen).
 
 ### Neue Funktionen
@@ -53,6 +54,10 @@ Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 (danach jeweils Basis auf
 - **Offerte ↔ Rechnung:** Zuordnung auch bei anderer Formulierung (DE/FR/IT),
   unklare Zuordnungen gehen an die Sachbearbeitung, Mehrkosten > 10 % als
   Befund.
+- **Doppelt eingereichte Rechnung in einem anderen Fall** (auch als andere
+  Datei): Fingerabdruck aus UID/IBAN + Rechnungsnummer, ohne KI gelesen,
+  nur im eigenen Mandanten abgeglichen; Befund «hoch», Vorschlag «an
+  Spezialisten». Additive Migration `InvoiceFingerprint`.
 - **In der KI-Analyse:** Rechnungsfelder im Prompt v2.2, Befunde in der
   Befundliste, Abschnitt «Rechnungsprüfung» in der Prüfansicht,
   sechster Demo-Fall.
@@ -71,8 +76,9 @@ Merge-Reihenfolge: #29 → #31 → #32 → #33 → #34 (danach jeweils Basis auf
 
 | Prüfung | Ergebnis |
 |---|---|
-| Unit + Integration (Stand #34) | 666/666 |
-| Sicherheits-Mutationstests | 61/61 |
+| Unit + Integration (Stand #35) | 674/674 |
+| Sicherheits-Mutationstests | 64/64 (neu: Mandantenfilter, gelöschte Fälle, Selbsttreffer bei Rechnungsduplikaten) |
+| Migrationen | 13 auf leerer Datenbank angewendet, keine Abweichung zum Schema |
 | Typecheck / Lint | ok / 0 Fehler (8 Warnungen, unverändert) |
 | Produktionsbuild + Demo-Szenario im Build | ok, Ansicht per Screenshot kontrolliert |
 | Rechnungs-Benchmark, Regeln (36 Fälle, ohne KI) | Precision/Recall 100 %, 0 Fehlalarme, 12/12 Vergleiche, 2/2 Duplikate |
@@ -106,8 +112,6 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
   Layout oder bestätigte Vision-Werte mit Kennzeichnung.
 - **QR-Code-Bild** wird noch nicht dekodiert (Inhalt wird geprüft, wenn
   vorhanden); Entscheid über eine Bibliothek offen.
-- **Duplikate über Fälle hinweg** brauchen gespeicherte Rechnungsdaten
-  (Migration, mandantengetrennt) – noch nicht umgesetzt.
 - **Befunde bestätigen/verwerfen** einzeln, **PDF-Prüfbericht** – fehlen.
 - **Referenzpreise** (ist der Stundenansatz marktüblich?) – bewusst nicht
   gebaut; nur über Partner/Datenlizenz sinnvoll.
@@ -120,12 +124,10 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
 
 ## 6. Was als Nächstes den grössten Mehrwert schafft
 
-1. **PRs #29–#34 freigeben und mergen** (Reihenfolge oben).
-2. **Duplikate über Fälle hinweg** (Migration, mandantengetrennt, Tests zur
-   Mandantentrennung) – klassischer Leckage-Fall, hohes Verkaufsgewicht.
-3. **Befunde bestätigen/verwerfen + PDF-Prüfbericht** – macht das Ergebnis
+1. **PRs #29–#35 freigeben und mergen** (Reihenfolge oben).
+2. **Befunde bestätigen/verwerfen + PDF-Prüfbericht** – macht das Ergebnis
    im Alltag nutzbar und weitergebbar.
-4. **Schlanker Extraktionsaufruf** nur für Rechnungen, mit Kostenmessung
+3. **Schlanker Extraktionsaufruf** nur für Rechnungen, mit Kostenmessung
    (Sonnet 5.5 vs. Haiku 5.5 auf dem Rechnungs-Benchmark).
-5. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines
+4. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines
    Schadenregulierers; erst daran Genauigkeit und Nutzen messen.

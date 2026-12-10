@@ -11,7 +11,7 @@ der Erinnerung.
 |---|---|---|
 | `npm test` | Unit + Integration (Vitest, echte Postgres/Redis) | ~1 min |
 | `npm run test:coverage` | dasselbe mit Abdeckung (`coverage/`) | ~1 min |
-| `npm run test:mutation` | Sicherheits-Mutationstests (61 Mutationen) | ~50 s |
+| `npm run test:mutation` | Sicherheits-Mutationstests (64 Mutationen) | ~50 s |
 | `npx playwright test` | E2E gegen laufenden Server und Worker | ~1,5 min |
 | CI | alles oben + E2E gegen Produktions-Build, Gitleaks, `npm audit`, Docker | ~10 min |
 
@@ -104,6 +104,7 @@ nie aus Request-Daten.
 | Menschlicher Entscheid zur KI-Analyse (nur eigener Mandant, nur einmal, Begründung beim Widerspruch) | `ai-decision-service.integration`, `ai-analysis` (E2E) | `AD1`, `AD2` |
 | Demo-Szenario: nie in Produktion, nur synthetisch, die KI entscheidet nichts | `demo/scenario.integration` | `DEMO1`, `DEMO2` |
 | S18 Produktions-Gate (https, CORS, Proxy-Hops) | `config.test` | `P7-https-app-url`, `P7-trusted-proxy-hops` |
+| Doppelte Rechnungen über Fälle: nur im Mandanten, ohne gelöschte Fälle, nie mit sich selbst | `invoice-duplicates.integration` | `I1`–`I3` |
 
 ## Abdeckung (Unit + Integration)
 

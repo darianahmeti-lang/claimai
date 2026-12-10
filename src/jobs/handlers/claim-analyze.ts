@@ -12,6 +12,7 @@ import { transitionClaimStatus, evaluateRulesForClaim } from "@/services/claim-s
 import { notifyClaimStaff } from "@/services/notification-service";
 import { canTransition, isReopenTransition } from "@/domain/claim-workflow";
 import { config } from "@/lib/config";
+import { invoiceFingerprintsFromText } from "@/domain/invoice/text-identity";
 import type { ClaimAnalyzeJob } from "@/jobs/queue";
 import type { ClaimStatus } from "@prisma/client";
 
@@ -112,6 +113,24 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       const other = elsewhere.find((e) => e.checksumSha256 === d.checksumSha256 && !e.claim.deletedAt);
       return other ? [{ documentId: d.id, filename: d.originalFilename, otherClaimNumber: other.claim.claimNumber }] : [];
     });
+    // The same invoice (issuer UID/IBAN + number, read from the text) in another
+    // claim of this tenant — also when the file itself differs. Tenant-scoped.
+    const prints = usableDocuments.map((d) => ({ doc: d, prints: invoiceFingerprintsFromText(d.extractedText ?? "") }));
+    const keys = [...new Set(prints.flatMap((p) => p.prints.map((f) => f.key)))];
+    const knownPrints = keys.length
+      ? await prisma.invoiceFingerprint.findMany({
+          where: { tenantId: claim.tenantId, key: { in: keys }, claimId: { not: claim.id }, claim: { deletedAt: null }, document: { deletedAt: null } },
+          select: { key: true, claim: { select: { claimNumber: true } } },
+        })
+      : [];
+    const duplicateInvoicesInOtherClaims = prints.flatMap(({ doc, prints: own }) => {
+      const hits = own.filter((f) => knownPrints.some((k) => k.key === f.key));
+      if (!hits.length) return [];
+      const strength = hits.some((f) => f.strength === "STRONG") ? ("STRONG" as const) : ("POSSIBLE" as const);
+      const other = knownPrints.find((k) => hits.some((f) => f.key === k.key))!;
+      return [{ documentId: doc.id, filename: doc.originalFilename, otherClaimNumber: other.claim.claimNumber, strength, reasons: [...new Set(hits.map((f) => f.reason))] }];
+    });
+
     const duplicatesWithinClaim = checksums
       .map((c) => usableDocuments.filter((d) => d.checksumSha256 === c))
       .filter((group) => group.length > 1)
@@ -148,6 +167,7 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       policy,
       duplicatesInOtherClaims,
       duplicatesWithinClaim,
+      duplicateInvoicesInOtherClaims,
       skippedDocuments: prepared.skipped,
     });
     const output = run.analysis;
@@ -170,6 +190,16 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
     });
 
     await prisma.claim.update({ where: { id: claim.id }, data: { aiStatus: "COMPLETED" } });
+
+    // Remember this claim's invoice fingerprints for later claims (replaced on re-analysis).
+    const docIds = usableDocuments.map((d) => d.id);
+    await prisma.$transaction([
+      prisma.invoiceFingerprint.deleteMany({ where: { tenantId: claim.tenantId, documentId: { in: docIds } } }),
+      prisma.invoiceFingerprint.createMany({
+        data: prints.flatMap(({ doc, prints: own }) => own.map((f) => ({ tenantId: claim.tenantId, claimId: claim.id, documentId: doc.id, key: f.key, strength: f.strength }))),
+        skipDuplicates: true,
+      }),
+    ]);
 
     await evaluateRulesForClaim(claim.tenantId, claim.id).catch((err) =>
       logger.error("Rule evaluation failed", { claimId: claim.id, error: String(err) }),

@@ -78,6 +78,7 @@ model Tenant {
   aiRuns                AIRun[]
   dataDeletionRequests  DataDeletionRequest[]
   ssoConnection         TenantSsoConnection?
+  invoiceFingerprints   InvoiceFingerprint[]
 
   @@index([status])
 }
@@ -406,6 +407,7 @@ model Claim {
   aiRuns               AIRun[]
   notifications        Notification[]
   claimantRequests     ClaimantRequest[]
+  invoiceFingerprints  InvoiceFingerprint[]
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, createdAt])
@@ -477,6 +479,7 @@ model Document {
   tenant             Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   claim              Claim            @relation(fields: [claimId], references: [id], onDelete: Cascade)
   uploadedBy         User?            @relation("UploadedBy", fields: [uploadedById], references: [id])
+  invoiceFingerprints InvoiceFingerprint[]
 
   @@index([tenantId, claimId])
   @@index([checksumSha256])
@@ -898,4 +901,25 @@ model ClaimantRequest {
   claim       Claim     @relation(fields: [claimId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, claimId])
+}
+
+/// Fingerprints of invoices (issuer UID or IBAN + invoice number), read from
+/// a document's text without AI, to find the same invoice submitted to
+/// another claim of the same tenant. Holds normalised identifiers only, no
+/// document content; goes with its document or claim (cascade).
+model InvoiceFingerprint {
+  id         String   @id @default(uuid())
+  tenantId   String
+  claimId    String
+  documentId String
+  key        String
+  strength   String
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  claim    Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, key])
+  @@index([tenantId, key])
 }

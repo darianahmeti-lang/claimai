@@ -29,6 +29,30 @@ interface Mutation {
 
 export const MUTATIONS: Mutation[] = [
   {
+    id: "I1-invoice-dup-tenant",
+    protects: "Duplicate invoices are looked up only within the tenant",
+    file: "src/jobs/handlers/claim-analyze.ts",
+    find: `where: { tenantId: claim.tenantId, key: { in: keys }, claimId: { not: claim.id }, claim: { deletedAt: null }, document: { deletedAt: null } },`,
+    replace: `where: { key: { in: keys }, claimId: { not: claim.id }, claim: { deletedAt: null }, document: { deletedAt: null } },`,
+    tests: ["src/jobs/handlers/invoice-duplicates.integration.test.ts"],
+  },
+  {
+    id: "I2-invoice-dup-deleted",
+    protects: "Invoices of deleted claims are not matched",
+    file: "src/jobs/handlers/claim-analyze.ts",
+    find: `where: { tenantId: claim.tenantId, key: { in: keys }, claimId: { not: claim.id }, claim: { deletedAt: null }, document: { deletedAt: null } },`,
+    replace: `where: { tenantId: claim.tenantId, key: { in: keys }, claimId: { not: claim.id } },`,
+    tests: ["src/jobs/handlers/invoice-duplicates.integration.test.ts"],
+  },
+  {
+    id: "I3-invoice-dup-self",
+    protects: "A claim never matches its own invoice on re-analysis",
+    file: "src/jobs/handlers/claim-analyze.ts",
+    find: `where: { tenantId: claim.tenantId, key: { in: keys }, claimId: { not: claim.id }, claim: { deletedAt: null }, document: { deletedAt: null } },`,
+    replace: `where: { tenantId: claim.tenantId, key: { in: keys }, claim: { deletedAt: null }, document: { deletedAt: null } },`,
+    tests: ["src/jobs/handlers/invoice-duplicates.integration.test.ts"],
+  },
+  {
     id: "T1-tenant-memberships",
     protects: "Only active memberships give access to a tenant",
     file: "src/server/tenant-context.ts",

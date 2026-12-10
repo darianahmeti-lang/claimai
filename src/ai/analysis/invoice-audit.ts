@@ -1,7 +1,6 @@
 import { checkInvoiceArithmetic } from "@/domain/invoice/validate";
 import { checkIssuerIdentifiers } from "@/domain/invoice/consistency";
 import { compareEstimateWithInvoice, type ComparisonResult } from "@/domain/invoice/compare";
-import { normalizeIban, normalizeUid } from "@/domain/invoice/identifiers";
 import { formatRappen, parseRappen, parseRateBp } from "@/domain/invoice/money";
 import type { AuditFinding, InvoiceData, InvoiceLine } from "@/domain/invoice/types";
 import { quoteSupports } from "@/ai/analysis/verify";
@@ -60,12 +59,8 @@ function unitAfter(quote: string, quantity: string): string | null {
   return m ? m[1].replace(/\.$/, "") : null;
 }
 
-/** UID (CHE-…) and IBAN as printed in a document's text, found by their format. */
-export function printedIdentifiers(text: string): { issuerUid: string | null; iban: string | null } {
-  const uid = /CHE[-\s]?\d{3}[.\s]?\d{3}[.\s]?\d{3}/i.exec(text)?.[0] ?? null;
-  const iban = /\b(?:CH|LI)\d{2}(?:\s?[0-9A-Z]{4}){4}\s?[0-9A-Z]\b/.exec(text)?.[0] ?? null;
-  return { issuerUid: uid && normalizeUid(uid) ? uid : null, iban: iban && normalizeIban(iban) ? iban : null };
-}
+export { printedIdentifiers } from "@/domain/invoice/text-identity";
+import { printedIdentifiers } from "@/domain/invoice/text-identity";
 
 function rateIn(text: string, rate: string): number | null {
   const bp = parseRateBp(rate);

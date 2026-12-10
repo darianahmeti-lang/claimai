@@ -82,6 +82,21 @@ verglichen: geänderte und neue Positionen als Hinweis (tief), Mehrkosten
 «Rechnungsprüfung» (nachgerechnete Positionen, Gegenüberstellung).
 Gescannte Rechnungen ohne Textebene werden noch nicht nachgerechnet.
 
+## Doppelte Rechnungen über Fälle hinweg
+
+Beim Analysieren eines Falls liest ClaimAI aus dem Text jeder Rechnung –
+ohne KI – Rechnungsnummer, UID und IBAN (`text-identity.ts`) und bildet
+daraus Fingerabdrücke (UID + Nummer, IBAN + Nummer). Diese werden im
+eigenen Mandanten mit den Rechnungen anderer, nicht gelöschter Fälle
+verglichen. Trifft einer zu, meldet die Analyse
+`DUPLICATE_INVOICE_OTHER_CLAIM` (hoch, Vorschlag «an Spezialisten
+weitergeben») mit der Nummer des anderen Falls – auch wenn die Datei
+selbst eine andere ist (neu gescannt, umbenannt). Byte-identische Dateien
+meldet weiterhin `DUPLICATE_DOCUMENT_OTHER_CLAIM`. Gespeichert werden nur
+die normalisierten Kennungen (Tabelle `InvoiceFingerprint`, additive
+Migration `20261209200000_invoice_fingerprints`), gelöscht mit Dokument
+oder Fall. Offerten haben keinen Fingerabdruck.
+
 ## Benchmark
 
 `npm run invoice:benchmark` – 36 synthetische Rechnungen und Offerten
