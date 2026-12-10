@@ -148,10 +148,11 @@ Aussage über reale Rechnungen. Kein 60-Fälle-Lauf (nicht freigegeben).
 
 ## 6. Was als Nächstes den grössten Mehrwert schafft
 
-1. **PRs #29–#35 freigeben und mergen** (Reihenfolge oben).
-2. **Schlanker Rechnungs-Aufruf mit Kostenmessung** (kleine bezahlte
+1. **PRs #29–#38 freigeben und mergen** (Reihenfolge oben).
+2. **Schlanker Extraktionsaufruf** nur für Rechnungen, mit Kostenmessung
+   (Sonnet 5.5 vs. Haiku 5.5 auf dem Rechnungs-Benchmark; kleine bezahlte
    Probe, nur mit Freigabe).
-3. **Schlanker Extraktionsaufruf** nur für Rechnungen, mit Kostenmessung
-   (Sonnet 5.5 vs. Haiku 5.5 auf dem Rechnungs-Benchmark).
-4. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines
-   Schadenregulierers; erst daran Genauigkeit und Nutzen messen.
+3. **Pilot vorbereiten:** 20–50 anonymisierte Rechnungen eines
+   Schadenregulierers; erst daran Genauigkeit und Nutzen messen – die
+   Prüfqualität zeigt dann direkt, welche Regeln nachgeschärft werden
+   müssen.
