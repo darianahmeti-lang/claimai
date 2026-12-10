@@ -164,6 +164,18 @@ test.describe("Policyholder portal scope", () => {
     await expect(page.getByText(`CL-TEST-${suffix}-2`)).toHaveCount(0);
   });
 
+  test("the audit report is not available to a policyholder, not even for their own claim", async ({ page, baseURL }) => {
+    const domain = new URL(baseURL ?? "http://localhost:3000").hostname;
+    await page.context().addCookies([{ name: "claimai_session", value: sessionToken, domain, path: "/" }]);
+    for (const id of [ownClaimId, foreignClaimId]) {
+      const res = await page.goto(`/app/claims/${id}/bericht`);
+      expect(res?.status(), id).toBe(404);
+      await expect(page.getByText("Prüfbericht")).toHaveCount(0);
+    }
+    await page.goto(`/app/claims/${ownClaimId}`);
+    await expect(page.getByRole("link", { name: "Prüfbericht" })).toHaveCount(0);
+  });
+
   test("the insurer's dashboard KPIs are not readable from a portal login", async ({ baseURL }) => {
     const ctx = await portalClient(baseURL);
     const res = await ctx.get("/api/v1/dashboard/kpis");

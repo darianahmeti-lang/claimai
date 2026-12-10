@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireTenantContext, ForbiddenError } from "@/server/tenant-context";
 import { assertClaimAccessible } from "@/server/claim-authz";
@@ -50,6 +51,11 @@ export default async function ClaimDetailPage({ params }: { params: Promise<{ id
         <div className="flex items-center gap-2">
           <ClaimStatusBadge status={claim.status} />
           {!isCustomer && <PriorityBadge priority={claim.priority} />}
+          {!isCustomer && (
+            <Link href={`/app/claims/${claim.id}/bericht`} className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              Prüfbericht
+            </Link>
+          )}
         </div>
       </div>
 

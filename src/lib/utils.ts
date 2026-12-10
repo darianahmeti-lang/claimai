@@ -13,3 +13,8 @@ export function formatChf(amountCents: number | null | undefined): string {
 export function formatDate(date: string | Date): string {
   return new Intl.DateTimeFormat("de-CH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
 }
+
+/** A calendar date without time, e.g. an incident date stored as midnight UTC. */
+export function formatDay(date: string | Date): string {
+  return new Intl.DateTimeFormat("de-CH", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(date));
+}

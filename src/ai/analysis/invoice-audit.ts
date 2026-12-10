@@ -69,6 +69,21 @@ function rateIn(text: string, rate: string): number | null {
   return null;
 }
 
+/**
+ * With no printed subtotal, the confirmed lines say how the invoice is priced,
+ * from printed figures only: if they add up exactly to total minus VAT they
+ * are net prices (and that sum is the VAT base); if they add up exactly to
+ * the total, the VAT is included in them. Anything else stays undecided and
+ * nothing is derived — a missed or extra line must not turn into a finding.
+ */
+function pricingBasis(lines: InvoiceLine[], vatRappen: number, grossRappen: number): "NET" | "GROSS" | null {
+  if (!lines.length || lines.some((l) => l.totalRappen == null)) return null;
+  const sum = lines.reduce((a, l) => a + (l.totalRappen ?? 0), 0);
+  if (vatRappen > 0 && sum === grossRappen - vatRappen) return "NET";
+  if (sum === grossRappen) return "GROSS";
+  return null;
+}
+
 function finding(f: AuditFinding, documentId: string, evidence: VerifiedEvidence[]): Finding {
   return {
     kind: /MISMATCH/.test(f.rule) ? "INCONSISTENCY" : "ANOMALY",
@@ -121,13 +136,15 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
     // Only if every line the model read was confirmed can the lines be summed
     // against a printed total; otherwise a missed line would look like an error.
     const complete = own.length > 0 && lines.length === own.length;
+    const pricing = net === null && complete && rate !== null && vatAmount !== null && gross !== null ? pricingBasis(lines, vatAmount, gross) : null;
     const data: InvoiceData = {
       documentDate: doc.dateVerification === "VERIFIED" ? doc.documentDate : null,
       currency: own[0]?.currency || "CHF",
       lines,
-      netRappen: net,
+      netRappen: pricing === "NET" ? gross! - vatAmount! : net,
+      pricesIncludeVat: pricing === "GROSS",
       // Unknown VAT (no rate confirmed in the text) is not "no VAT".
-      vat: rate !== null ? [{ rateBp: rate, amountRappen: vatAmount }] : undefined,
+      vat: rate !== null ? [{ rateBp: rate, amountRappen: vatAmount, ...(pricing === "GROSS" ? { baseRappen: gross } : {}) }] : undefined,
       grossRappen: gross,
     };
     const audit = [
@@ -148,7 +165,7 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       filename: doc.filename,
       checkedLines: lines.length,
       totalLines: own.length,
-      totalsChecked: net !== null && gross !== null && (rate === null || vatAmount !== null),
+      totalsChecked: (net !== null || pricing !== null) && gross !== null && (rate === null || vatAmount !== null),
       findings: audit,
     });
   }
