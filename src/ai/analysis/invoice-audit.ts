@@ -5,6 +5,7 @@ import { compareEstimateWithInvoice, type ComparisonResult } from "@/domain/invo
 import { formatRappen, parseRappen, parseRateBp } from "@/domain/invoice/money";
 import type { AuditFinding, InvoiceData, InvoiceLine } from "@/domain/invoice/types";
 import { quoteSupports } from "@/ai/analysis/verify";
+import { parseSignedNumbers } from "@/ai/analysis/swiss-formats";
 import type { PromptInput } from "@/ai/analysis/prompts";
 import type { ClaimAnalysis, Finding, VerifiedEvidence } from "@/ai/analysis/schema";
 
@@ -97,6 +98,54 @@ function pricingBasis(lines: InvoiceLine[], vatRappen: number, grossRappen: numb
   return null;
 }
 
+const VAT_LABEL = /\b(MWST|MwSt|Mehrwertsteuer|TVA|IVA|VAT)\b/i;
+const TOTAL_LABEL = /\b(total|gesamt|rechnungsbetrag|montant|importo|zu bezahlen|à payer|da pagare)\b/i;
+const RATE = /(\d{1,2}(?:[.,]\d{1,2})?)\s?%/g;
+
+/**
+ * The VAT lines as printed, read from the text without AI: a line with a VAT
+ * label and one rate, its last amount the VAT, an earlier one its base. Only
+ * an unambiguous line yields amounts (base above the VAT); otherwise the rate
+ * is kept and the amount left unknown, so nothing is checked that was not
+ * read for certain. Total lines ("Total inkl. 8.1 % MWST") are not VAT lines.
+ */
+export function printedVatLines(lines: string[]): { rateBp: number; baseRappen: number | null; amountRappen: number | null }[] {
+  const out: { rateBp: number; baseRappen: number | null; amountRappen: number | null }[] = [];
+  for (const line of lines) {
+    if (!VAT_LABEL.test(line) || TOTAL_LABEL.test(line)) continue;
+    const rates = [...line.matchAll(RATE)].map((m) => parseRateBp(m[1])).filter((r): r is number => r !== null);
+    if (new Set(rates).size !== 1 || rates[0] === 0) continue; // 0 % (exempt) adds no VAT
+    const seen = out.find((v) => v.rateBp === rates[0]);
+    if (seen) {
+      // The same rate on two lines (e.g. labour and material): which amount counts is unclear, so none does.
+      seen.baseRappen = null;
+      seen.amountRappen = null;
+      continue;
+    }
+    // Money amounts only (two decimals), each with its printed sign; the rate itself is not one.
+    const withoutRate = line.replace(RATE, " ");
+    const money = [...withoutRate.matchAll(/\d{1,3}(?:['’ ]\d{3})+[.,]\d{2}(?!\d)|\d+[.,]\d{2}(?!\d)/g)].map(
+      (m) => parseSignedNumbers(withoutRate.slice(0, m.index! + m[0].length + 1)).at(-1)!,
+    );
+    const last = money.at(-1) ?? null;
+    const first = money.length > 1 ? money[0] : null;
+    const unambiguous = last !== null && (first === null || Math.abs(first) > Math.abs(last));
+    out.push({
+      rateBp: rates[0],
+      baseRappen: unambiguous && first !== null ? Math.round(first * 100) : null,
+      amountRappen: unambiguous ? Math.round(last * 100) : null,
+    });
+  }
+  return out;
+}
+
+/** A positive amount the model read, printed only with a minus sign (discount line): the printed sign counts. */
+function printedSign(rappen: number | null, quotes: string[]): number | null {
+  if (rappen === null || rappen <= 0) return rappen;
+  const printed = quotes.flatMap((q) => parseSignedNumbers(q)).map((n) => Math.round(n * 100));
+  return printed.includes(-rappen) && !printed.includes(rappen) ? -rappen : rappen;
+}
+
 const alnum = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 /**
@@ -106,7 +155,7 @@ const alnum = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, "");
  */
 function qrBillAudit(
   payload: string | null,
-  ctx: { text: string; doc: Docs[number]; ids: { issuerUid: string | null; iban: string | null }; gross: number | null; rate: number | null; documentDate: string | null },
+  ctx: { text: string; doc: Docs[number]; ids: { issuerUid: string | null; iban: string | null }; gross: number | null; rates: number[]; documentDate: string | null },
 ): { summary: NonNullable<InvoiceAuditDocument["qrBill"]>; findings: AuditFinding[] } | null {
   if (!payload) return null;
   const parsed = parseQrBill(payload);
@@ -139,7 +188,7 @@ function qrBillAudit(
     documentDate: ctx.documentDate,
     grossRappen: ctx.gross,
     currency: hasChf !== hasEur ? (hasChf ? "CHF" : "EUR") : null,
-    vatRatesBp: ctx.rate !== null ? [ctx.rate] : [],
+    vatRatesBp: ctx.rates,
   };
   const comparedWith: NonNullable<InvoiceAuditDocument["qrBill"]>["comparedWith"] = [];
   if (printed.grossRappen !== null && qr.amountRappen !== null) comparedWith.push("amount");
@@ -194,7 +243,7 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       const quantity = li.quantity && quotes.some((q) => numberIn(q, li.quantity)) ? li.quantity.replace(",", ".") : null;
       lines.push({
         description: li.description,
-        totalRappen: parseRappen(li.amount),
+        totalRappen: printedSign(parseRappen(li.amount), quotes),
         quantity,
         // The unit is read from the confirmed quote itself: the word right after the quantity.
         unit: quantity ? quotes.map((q) => unitAfter(q, quantity)).find((u) => u !== null) ?? null : null,
@@ -209,10 +258,13 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
     const vatAmount = inText(inv.vatAmount);
     const gross = inText(inv.grossTotal);
     const rate = inv.vatRate ? rateIn(text, inv.vatRate) : null;
+    // Several VAT rates: the model's schema holds one, so the VAT lines are read from the text itself.
+    const printedVat = printedVatLines(rawLines);
+    const multiRate = printedVat.length > 1;
     // Only if every line the model read was confirmed can the lines be summed
     // against a printed total; otherwise a missed line would look like an error.
     const complete = own.length > 0 && lines.length === own.length;
-    const pricing = net === null && complete && rate !== null && vatAmount !== null && gross !== null ? pricingBasis(lines, vatAmount, gross) : null;
+    const pricing = !multiRate && net === null && complete && rate !== null && vatAmount !== null && gross !== null ? pricingBasis(lines, vatAmount, gross) : null;
     const data: InvoiceData = {
       documentDate: doc.dateVerification === "VERIFIED" ? doc.documentDate : null,
       currency: own[0]?.currency || "CHF",
@@ -220,7 +272,11 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       netRappen: pricing === "NET" ? gross! - vatAmount! : net,
       pricesIncludeVat: pricing === "GROSS",
       // Unknown VAT (no rate confirmed in the text) is not "no VAT".
-      vat: rate !== null ? [{ rateBp: rate, amountRappen: vatAmount, ...(pricing === "GROSS" ? { baseRappen: gross } : {}) }] : undefined,
+      vat: multiRate
+        ? printedVat
+        : rate !== null
+          ? [{ rateBp: rate, amountRappen: vatAmount, ...(pricing === "GROSS" ? { baseRappen: gross } : {}) }]
+          : undefined,
       grossRappen: gross,
     };
     const ids = printedIdentifiers(text);
@@ -229,7 +285,7 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       // UID and IBAN are read from the text by their fixed format, not by the model.
       ...checkIssuerIdentifiers(ids),
     ];
-    const qr = doc.documentType === "INVOICE" ? qrBillAudit(input.documents.find((d) => d.documentId === doc.documentId)?.qrBillPayload ?? null, { text, doc, ids, gross, rate, documentDate: data.documentDate ?? null }) : null;
+    const qr = doc.documentType === "INVOICE" ? qrBillAudit(input.documents.find((d) => d.documentId === doc.documentId)?.qrBillPayload ?? null, { text, doc, ids, gross, rates: multiRate ? printedVat.map((v) => v.rateBp) : rate !== null ? [rate] : [], documentDate: data.documentDate ?? null }) : null;
     if (qr) audit.push(...qr.findings);
     for (const f of audit) {
       if (f.severity === "INFO") continue;
@@ -247,7 +303,9 @@ export function auditInvoices(lineItems: Lines, documents: Docs, input: PromptIn
       filename: doc.filename,
       checkedLines: lines.length,
       totalLines: own.length,
-      totalsChecked: (net !== null || pricing !== null) && gross !== null && (rate === null || vatAmount !== null),
+      totalsChecked: multiRate
+        ? net !== null && gross !== null && printedVat.every((v) => v.amountRappen !== null)
+        : (net !== null || pricing !== null) && gross !== null && (rate === null || vatAmount !== null),
       qrBill: qr?.summary ?? null,
       findings: audit,
     });
