@@ -1,8 +1,9 @@
 import jsQR from "jsqr";
+import { renderPdfPagesBounded } from "@/ai/analysis/pdf-render";
 
 /**
  * Reads the Swiss QR Code (payment part of a QR-bill) from an uploaded PDF
- * or photo, without AI. PDF pages are rendered locally; photos are decoded at
+ * or photo, without AI. PDF pages are rendered locally at a fixed width; photos are decoded at
  * their original resolution, because the copy downscaled for the AI loses
  * small codes. A second pass at a higher resolution catches small or blurred
  * codes. Only Swiss QR payloads (starting with "SPC") are returned; any other
@@ -23,7 +24,8 @@ export interface DecodedQrBill {
 const MAX_PAYLOAD = 1000;
 /** Photos larger than this are scaled down first, to bound memory and time. */
 const MAX_PHOTO_EDGE = 4000;
-const PDF_SCALES = [2, 3];
+/** Page widths for PDFs: an A4 page at about 2x, then 3x for small codes — fixed widths, whatever size the PDF declares. */
+const PDF_WIDTHS = [1200, 1800];
 
 type Canvas = import("@napi-rs/canvas").Canvas;
 
@@ -47,22 +49,12 @@ async function canvasOf(buffer: Buffer, scale = 1): Promise<Canvas> {
   return canvas;
 }
 
-async function renderPdf(buffer: Buffer, scale: number, maxPages: number): Promise<{ page: number; png: Buffer }[]> {
-  const { PDFParse } = await import("pdf-parse");
-  const parser = new PDFParse({ data: new Uint8Array(buffer) });
-  try {
-    const shots = await parser.getScreenshot({ scale, imageBuffer: true, imageDataUrl: false, first: maxPages });
-    return shots.pages.filter((p) => p.data && p.data.length).map((p) => ({ page: p.pageNumber, png: Buffer.from(p.data) }));
-  } finally {
-    await parser.destroy();
-  }
-}
 
 export async function readSwissQrBills(buffer: Buffer, mimeType: string, opts: { maxPages?: number } = {}): Promise<DecodedQrBill[]> {
   const found = new Map<string, DecodedQrBill>();
   if (mimeType === "application/pdf") {
-    for (const scale of PDF_SCALES) {
-      for (const { page, png } of await renderPdf(buffer, scale, opts.maxPages ?? 3)) {
+    for (const width of PDF_WIDTHS) {
+      for (const { page, png } of await renderPdfPagesBounded(buffer, { width, maxPages: opts.maxPages ?? 3 })) {
         const payload = decodeCanvas(await canvasOf(png));
         if (payload && !found.has(payload)) found.set(payload, { payload, page });
       }
