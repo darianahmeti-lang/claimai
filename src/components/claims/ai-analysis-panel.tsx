@@ -124,7 +124,13 @@ export function AiAnalysisPanel({
 }: {
   analysis: ClaimAnalysis;
   documents: { id: string; originalFilename: string }[];
-  usage: { inputTokens: number | null; outputTokens: number | null; attempts: number; latencyMs: number } | null;
+  usage: {
+    inputTokens: number | null;
+    outputTokens: number | null;
+    attempts: number;
+    latencyMs: number;
+    invoiceExtraction?: { usedModel: string | null; fallbackReasons: string[] } | null;
+  } | null;
   reviews?: FindingReviewView[];
   onReview?: ReviewFinding;
 }) {
@@ -418,6 +424,12 @@ export function AiAnalysisPanel({
           <CheckCircle2 className="h-3.5 w-3.5" />
           {usage.inputTokens !== null && `${usage.inputTokens} Eingabe- / ${usage.outputTokens ?? "?"} Ausgabe-Tokens · `}
           {usage.attempts} Versuch(e) · {(usage.latencyMs / 1000).toFixed(1)} s
+          {usage.invoiceExtraction?.usedModel && (
+            <span data-testid="invoice-extraction-model">
+              {" "}· Rechnungen gelesen von {usage.invoiceExtraction.usedModel}
+              {usage.invoiceExtraction.fallbackReasons.length > 0 && " (Rückfall auf stärkeres Modell)"}
+            </span>
+          )}
         </p>
       )}
     </div>

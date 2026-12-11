@@ -4,6 +4,8 @@ import { getAIProvider } from "@/ai";
 import { PROMPT_VERSION, type PolicyFacts } from "@/ai/analysis/schema";
 import { prepareDocuments } from "@/ai/analysis/inputs";
 import { runClaimAnalysis } from "@/ai/analysis/pipeline";
+import { getInvoiceExtractionTiers } from "@/ai/extraction";
+import { extractTiered } from "@/ai/extraction/tiered-extraction";
 import { checkPolicyCoverage } from "@/domain/policy-coverage";
 import { getStorageProvider } from "@/storage";
 import { emitClaimEvent } from "@/services/webhook-service";
@@ -150,6 +152,7 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
         }
       : null;
 
+    const tiers = getInvoiceExtractionTiers();
     const run = await runClaimAnalysis(provider, {
       input: {
         claim: {
@@ -170,7 +173,7 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
       duplicatesWithinClaim,
       duplicateInvoicesInOtherClaims,
       skippedDocuments: prepared.skipped,
-    });
+    }, { extractInvoices: tiers && ((input) => extractTiered(tiers.primary, tiers.fallback, input)) });
     const output = run.analysis;
 
     await prisma.aIRun.update({
@@ -183,6 +186,8 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
           attempts: run.attempts,
           latencyMs: run.latencyMs,
           imagesAnalyzed: output.quality.imagesAnalyzed,
+          // Which model read the invoices, why the fallback was asked, and what it cost.
+          invoiceExtraction: run.invoiceExtraction as never,
         },
         status: "COMPLETED",
         completedAt: new Date(),
@@ -234,6 +239,8 @@ export async function handleClaimAnalyze(data: ClaimAnalyzeJob): Promise<void> {
         skippedDocuments: output.skippedDocuments.length,
         inputTokens: run.usage?.inputTokens ?? null,
         outputTokens: run.usage?.outputTokens ?? null,
+        invoiceExtractionModel: run.invoiceExtraction?.usedModel ?? null,
+        invoiceExtractionFallback: run.invoiceExtraction?.fallbackReasons ?? [],
       },
     });
 

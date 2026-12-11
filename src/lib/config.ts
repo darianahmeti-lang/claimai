@@ -112,6 +112,13 @@ const baseSchema = z.object({
   AI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(600000).default(180000),
   // Retries after the first attempt, for rate limits, provider errors and timeouts only.
   AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
+  // Invoices and quotes are read by a separate extraction step (Anthropic only):
+  // the low-cost model first, the fallback model when ClaimAI's checks do not
+  // confirm its answer, and the fallback model directly for scans and photos.
+  // "off": the analysis model's own positions are used.
+  AI_INVOICE_EXTRACTION: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["tiered", "off"]).default("tiered")),
+  AI_EXTRACTION_MODEL: z.preprocess((v) => (v === "" ? undefined : v), z.string().startsWith("claude-").default("claude-haiku-5-5")),
+  AI_EXTRACTION_FALLBACK_MODEL: z.preprocess((v) => (v === "" ? undefined : v), z.string().startsWith("claude-").default("claude-sonnet-5-5")),
   AI_DATA_RETENTION_MODE: z.enum(["no_training", "provider_default"]).default("no_training"),
   AI_PROVIDER_REGION: z.string().default("unknown"),
 
