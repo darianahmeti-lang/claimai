@@ -22,7 +22,7 @@ function audit(text: string, positions: [quote: string, amount: string][], invoi
   const index = buildSourceIndex(input, false);
   const lineItems = positions.map(([quote, amount]) => {
     const evidence = [{ source: "DOCUMENT" as const, documentId: "d", quote }];
-    return { description: quote, amount, quantity: "", unitPrice: "", currency: "CHF", documentId: "d", evidence, ...verifyValue("amount", amount, evidence, index) };
+    return { description: quote, amount, quantity: "", unitPrice: "", currency: "CHF", documentId: "d", ...verifyValue("amount", amount, evidence, index) };
   });
   const documents = [
     { documentId: "d", documentType: "INVOICE" as const, documentDate: "2026-03-18", readable: true, summary: "", filename: "rechnung.pdf", dateVerification: "VERIFIED" as const, invoice: { ...NO_INVOICE, ...invoice } },
