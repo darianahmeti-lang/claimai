@@ -1,18 +1,18 @@
 # CTO-Bericht ClaimAI
 
-Stand 10.12.2026. `main` = `29c68c2` (PR #40); offen: PR #41 (Audit-Korrekturen,
-Strategie, dieser Bericht). Nur synthetische Daten, kein Deployment (der
-Deploy-Workflow überspringt alle Deploy-Schritte, solange keine AWS-Rolle
-konfiguriert ist; ein Push auf `main` ist ein CI-Lauf).
+Stand 11.12.2026. `main` = `1e015cf` (PR #41); PR #42 (gestufte Extraktion,
+dieser Bericht) wird nach grüner CI gemergt. Nur synthetische Daten, kein
+Deployment (der Deploy-Workflow überspringt alle Deploy-Schritte, solange keine
+AWS-Rolle konfiguriert ist; ein Push auf `main` ist ein CI-Lauf).
 
 ## 1. Statusübersicht
 
-Begriffe: **implementiert** = Code vorhanden; **getestet** = automatische Tests
-bestehen (Unit/Integration/E2E); **in `main`** = gemergt und CI auf `main` grün;
-**produktiv** = in Betrieb bei einem Kunden. **Produktiv ist nichts** – es gibt
-noch keine Produktionsumgebung und keine Kunden.
+Reifestufen: **Entwickelt** → **Lokal getestet** → **CI-geprüft** (in `main`,
+CI grün) → In Staging getestet → Produktiv deployed → Von echten Pilotkunden
+validiert. Die letzten drei Stufen erreicht heute **keine** Funktion: es gibt
+weder Staging noch Produktion noch Pilotkunden.
 
-| Funktion (Rechnungsprüfungsprozess) | implementiert | getestet | in `main` |
+| Funktion (Rechnungsprüfungsprozess) | Entwickelt | Lokal getestet | CI-geprüft (`main`) |
 |---|---|---|---|
 | 1. Sicherer Upload (Typprüfung, Malware-Scan, Mandant) | ja | ja | ja |
 | 2. Dokumenttyp erkennen (Rechnung, Offerte, …) | ja (KI) | ja | ja |
@@ -27,9 +27,9 @@ noch keine Produktionsumgebung und keine Kunden.
 | 12. Befunde einzeln bestätigen/verwerfen | ja | ja | ja (#37) |
 | 13. Prüfbericht (Druck/PDF über den Browser) | ja | ja | ja (#36) |
 | Prüfqualität je Regel | ja | ja | ja (#38) |
-| Haiku-Extraktion (eigener, schlanker Aufruf) | ja | ja (live gemessen) | Code in `main` (#39), **nicht in der Pipeline** |
-| Status nach Nachreichen von Belegen | ja | ja | PR #41 |
-| PDF-Rendering mit fester Breite (Schutz vor Riesenseiten) | ja | ja | PR #41 |
+| Status nach Nachreichen von Belegen | ja | ja | ja (#41) |
+| PDF-Rendering mit fester Breite (Schutz vor Riesenseiten) | ja | ja | ja (#41) |
+| **Gestufte Extraktion in der Analyse** (Haiku → Sonnet, Scans → Sonnet) | ja | ja (Test-Extraktoren; Modelle live gemessen) | PR #42 |
 
 Der ganze Prozess 1–13 ist als **ein** E2E-Test abgedeckt
 (`e2e/invoice-audit-flow.spec.ts`): Upload über die Oberfläche → QR-Code beim
@@ -52,6 +52,8 @@ dieselbe Rechnung als Handyfoto in einem zweiten Fall als Duplikat erkannt.
 | #38 | Prüfqualität | `aba1eb5` |
 | #39 | Modellvergleich Sonnet/Haiku | `cbce29f` |
 | #40 | QR-Code echter Rechnungen, Duplikate über QR, Datenschutz-Fix | `29c68c2` |
+| #41 | Audit-Korrekturen (Status, PDF-Rendering), CTO-Bericht, Strategie | `1e015cf` |
+| #42 | Gestufte Extraktion in der Analyse, Live-Test schwierige Rechnungen | nach CI |
 
 Vorgehen: Reihenfolge lokal simuliert (Ergebnis bitgleich mit dem geprüften
 Stand von #39), Basis je PR auf `main`, Merge-Commit nur auf den geprüften
@@ -59,11 +61,11 @@ Commit. Bei #34 meldete GitHub einen Konflikt (zwei Merge-Basen); `main` wurde
 per Merge-Commit in den Branch geholt, CI abgewartet. #30 war ein Doppel von
 #31 und wurde mit Hinweis geschlossen. CI auf `main` nach #39 und #40 grün.
 
-## 3. Tests (lokal, Stand PR #41)
+## 3. Tests (lokal, Stand PR #42)
 
 | Prüfung | Ergebnis |
 |---|---|
-| Unit + Integration | 700/700 |
+| Unit + Integration | 709/709 (neu: Pipeline mit Extraktion, Job mit Test-Extraktoren) |
 | Sicherheits-Mutationstests | 70/70 |
 | E2E (Playwright, ganzes Paket) | 122/122 |
 | Migrationen auf leerer Datenbank | 15/15, kein Drift zum Schema |
@@ -73,20 +75,29 @@ per Merge-Commit in den Branch geholt, CI abgewartet. #30 war ein Doppel von
 
 ## 4. KI-Genauigkeit und Kosten pro Rechnung
 
-Live gemessen (10.12., 36 synthetische Fälle, nur Extraktion, gleiche
-Einstellungen, Bericht `docs/INVOICE_EXTRACTION_MODEL_COMPARISON.md`):
+Live gemessen, nur Extraktion, gleiche Einstellungen (Effort medium,
+max_tokens 10'000), synthetische Dokumente; Bericht
+`docs/INVOICE_EXTRACTION_MODEL_COMPARISON.md`:
 
-| | Sonnet 5.5 | Haiku 5.5 |
-|---|---|---|
-| Werte richtig | 726/726 | 726/726 |
-| erfunden / fehlend | 0 / 0 | 0 / 0 |
-| Kosten pro Fall (Auslesen) | USD 0.0118 | USD 0.00085 |
-| Latenz p50 | 4.0 s | 4.6 s |
+| | Sonnet 5.5 | Haiku 5.5 | gestuft |
+|---|---|---|---|
+| 10.12., 36 saubere Text-PDFs: Werte richtig | 726/726 | 726/726 | – |
+| 11.12., 18 schwierige Text-Layouts: Werte richtig | 363/363 | 363/363 | 363/363 (Haiku 18/18) |
+| 11.12., 6 Scans ohne Textebene: Werte richtig | 90/90 | 89/90 | 90/90 (Sonnet) |
+| falsch / erfunden (alle Läufe) | 0 / 0 | 0 / 0 | 0 / 0 |
+| Kosten pro Fall, Text | USD 0.012 | USD 0.0009 | USD 0.0009 |
+| Kosten pro Fall, Scan | USD 0.015 | USD 0.0010 | USD 0.015 |
+| Latenz p50 / p95 (11.12.) | 4.0 / 6.3 s | 5.1 / 7.0 s | 5.1 / 7.0 s |
 
-Volle Analyse (Zusammenfassung, Befunde, Antwortentwurf) mit Sonnet: ca.
-USD 0.05 pro Fall. Grenze: synthetische, sauber gesetzte Text-PDFs –
-Deckeneffekt, Scans und schwierige Layouts nicht gemessen. Ausgegeben für
-KI-Tests insgesamt: ca. USD 1.75 (Proben 9.12.) + USD 0.47 (Vergleich 10.12.).
+Entscheid und Umsetzung (PR #42): Haiku liest Rechnungen mit Textebene;
+Sonnet nur, wenn ClaimAIs Prüfungen Haikus Antwort nicht bestätigen, und
+direkt bei Scans/Fotos. Volle Analyse (Zusammenfassung, Befunde,
+Antwortentwurf) mit Sonnet: ca. USD 0.05 pro Fall; die gestufte Extraktion
+kommt heute **dazu** (ca. USD 0.001 Text, 0.015 Scan), weil das Hauptmodell
+noch selbst Positionen liest. Diese Doppelarbeit zu streichen senkt die
+Kosten, braucht aber einen neuen Live-Test (neue Budgetfreigabe).
+Ausgegeben für KI-Tests insgesamt: ca. USD 1.75 (9.12.) + 0.47 (10.12.) +
+0.34 (11.12., Freigabe USD 1.00) = **ca. USD 2.56**.
 
 ## 5. Performance
 
@@ -113,8 +124,8 @@ Offen: externer Penetrationstest; Datenstandort der KI (heute «global»).
 
 ## 7. Offene Probleme
 
-- Haiku-Extraktion ist gemessen, aber nicht in der Analyse-Pipeline; Rückfall
-  auf Sonnet noch nicht gebaut.
+- Gestufte Extraktion: mit Test-Extraktoren geprüft, in der laufenden
+  Anwendung noch nie mit echtem API-Schlüssel ausgeführt (kein Staging).
 - Gescannte Rechnungen ohne Textebene: QR-Code wird gelesen, Positionen werden
   aber nicht nachgerechnet (Werte aus Bildern sind nicht gegen Text prüfbar).
 - Nur ein MWST-Satz pro Rechnung im Extraktionsschema; Rabatte und
@@ -131,17 +142,30 @@ umgeleiteten Zahlungen und Doppelabrechnung; Kosten pro Rechnung unter einem
 Rappen (Haiku) → Preis pro Rechnung plus Plattformgebühr mit hoher Marge.
 Keine Kunden, keine gemessenen Einsparungen – erst im Pilot belegbar.
 
-## 9. Nächste Schritte (priorisiert)
+## 9. Abstand zum ersten zahlenden Kunden
 
-1. **Haiku-Extraktion mit Sonnet-Rückfall in die Pipeline** und Messung auf
-   schwierigeren Rechnungen (Layouts, Scans, Fotos, Sprachen) – braucht ein
-   kleines freigegebenes KI-Budget.
-2. **Pilotfähigkeit:** Messung «Zeit pro Rechnung», Import anonymisierter
-   Rechnungen, Auswertung für den Kunden.
-3. Mehrere MWST-Sätze, Rabatte, Teilrechnungen.
-4. Rechnungseingang per E-Mail/API für Massenprüfung.
+Technisch vorführbar ist der ganze Prüfprozess (Demo und E2E). Es fehlen:
+Staging/Produktion auf AWS (vorbereitet, nicht freigegeben, kostenpflichtig),
+ein Pilotpartner mit anonymisierten Rechnungen, Messung an echten Rechnungen,
+geklärter Datenstandort der KI und ein unabhängiger Sicherheitstest.
+Einschätzung: kein Kunde ohne Pilot; ein Pilot setzt mindestens Staging und
+Datenstandort voraus.
 
-## 10. Übergabe für die nächste Sitzung
+## 10. Nächste Schritte (priorisiert)
+
+- **P0:** #42 mergen und `main`-CI prüfen; Phase-A-Audit fortsetzen
+  (neue Code-Pfade der Extraktion, Fehlerfälle).
+- **P1:** Rechnungsprüfung ausbauen – mehrere MWST-Sätze pro Rechnung,
+  Rabatte, Gutschriften, Teil-/Schlussrechnung, wiederkehrende Rechnungen
+  vs. Duplikate; zentrale Validierungsschicht für KI-Antworten; Benchmark
+  dauerhaft in CI (ohne Kosten, Simulation).
+- **P2:** AWS-Inventar und Staging-Plan mit Kostenübersicht (zur Freigabe),
+  OIDC-Deploy, Runbooks, Monitoring.
+- **P3:** Pilotprogramm und KPIs, Kostenmodell (Annahmen vs. gemessen),
+  Verkaufsunterlagen mit Reifestufen; Hauptprompt ohne Positionen
+  (Kostensenkung, braucht Budgetfreigabe).
+
+## 11. Übergabe für die nächste Sitzung
 
 - Arbeit auf Feature-Branches, PR gegen `main`, Merge-Commits (keine Squash),
   nichts mit Force-Push. GitHub nur über `gh api` (REST).
@@ -151,6 +175,9 @@ Keine Kunden, keine gemessenen Einsparungen – erst im Pilot belegbar.
   E2E mit laufendem Worker (`npx tsx scripts/worker.ts`) und
   `npx playwright test`. `.env.test` enthält Werte mit Leerzeichen – beim
   `source` die LEGAL_*-Variablen separat setzen.
+- Gestufte Extraktion: `AI_INVOICE_EXTRACTION=tiered|off`, `AI_EXTRACTION_MODEL`,
+  `AI_EXTRACTION_FALLBACK_MODEL`; nur mit `AI_PROVIDER=anthropic` und Schlüssel
+  aktiv. Tests ersetzen die Extraktoren über `setInvoiceExtractionTiersForTests`.
 - Benchmarks: `npm run invoice:benchmark [-- --provider mock]`,
   `npm run invoice:extraction-compare -- --dry-run` (ohne Kosten).
 - Lockfile nur minimal ändern (lokales npm 10 entfernt `libc`-Felder).
