@@ -147,3 +147,66 @@ npm run invoice:extraction-compare -- --dry-run                       # ohne API
 AI_API_KEY=… npm run invoice:extraction-compare -- --cases 18 --budget 1 --out docs/benchmarks/run.json
 AI_API_KEY=… npm run invoice:extraction-compare -- --offset 18 --cases 18 --budget 1 --out docs/benchmarks/run2.json
 ```
+
+## Lauf 3: schwierige Layouts und Scans (11.12.2026)
+
+Freigegeben mit höchstens USD 1. 24 Fälle aus `generateHardInvoiceCases`
+(gleiche Sollwerte wie die Basisfälle, nur anders gesetzt): je 4–5 Fälle
+Spaltentabelle, zweizeilige Positionen, Briefkopf/Zahlteil als Störtext,
+«Fr.» mit typografischem Apostroph, dazu 6 Scans ohne Textebene (Foto des
+Textes, 1.5° gedreht, JPEG). Gleicher Prompt, gleiches Schema, Effort
+`medium`, `max_tokens` 10'000; je Fall erst Sonnet, dann Haiku. Die gestufte
+Strategie ist aus den beiden Antworten nachgestellt (keine zusätzlichen
+Aufrufe). Rohdaten: `docs/benchmarks/invoice-extraction-hard-2026-12-11.json`.
+
+| | Sonnet 5.5 | Haiku 5.5 | gestuft (Haiku → Sonnet) |
+|---|---|---|---|
+| Werte richtig, Text-Layouts (18 Fälle) | 363/363 | 363/363 | 363/363 (Haiku in 18/18 Fällen) |
+| Werte richtig, Scans (6 Fälle) | 90/90 | 89/90 | 90/90 (alle 6 an Sonnet) |
+| falsch / erfunden | 0 / 0 | 0 / 0 | 0 / 0 |
+| fehlend | 0 | 1 (Scan INV-003, Betrag Position 3) | 0 |
+| Positionen mit gefundenem Beleg (Text) | 73/73 | 73/73 | 73/73 |
+| Prüf-Engine (Text-Layouts) | wie Referenz | wie Referenz | wie Referenz |
+| Kosten gesamt / je Fall | USD 0.3134 / 0.0131 | USD 0.0227 / 0.0009 | USD 0.1088 / 0.0045 |
+| davon Text-Layouts je Fall | USD 0.0123 | USD 0.0009 | USD 0.0009 |
+| davon Scans je Fall | USD 0.0154 | USD 0.0010 | USD 0.0154 |
+| Latenz p50 / p95 | 4.0 / 6.3 s | 5.1 / 7.0 s | 5.1 / 7.0 s |
+| fehlgeschlagene Aufrufe | 0 | 0 | – |
+
+Ausgegeben: **USD 0.3361** von USD 1.00 (Budgetsperre vor jedem Aufruf, kein
+Stopp nötig). Bei Scans rechnet die Prüf-Engine nicht nach, weil Werte aus
+Bildern nicht gegen eine Textebene bestätigt werden können; ihre Werte sind
+gelesen und bewertet, die Befunde fehlen dort erwartungsgemäss (daher die
+Engine-Recall von 66.7 % über alle 24 Fälle).
+
+**Beurteilung:** Auf Rechnungen mit Textebene ist Haiku auch bei
+schwierigeren Layouts so genau wie Sonnet und belegt jede Position. Der
+einzige Fehler betrifft einen Scan – genau der Fall, den die gestufte
+Strategie ohnehin an Sonnet gibt. Entscheid: gestufte Extraktion in die
+Analyse übernehmen (Haiku für Text, Sonnet für Scans und als Rückfall).
+Grenzen unverändert: synthetische Dokumente; reale Rechnungen im Pilot messen.
+
+### Umsetzung in der Analyse (11.12.2026)
+
+In der Schadenanalyse aktiv, sobald `AI_PROVIDER=anthropic` mit Schlüssel
+läuft (`AI_INVOICE_EXTRACTION=tiered`, Vorgabe; `off` schaltet ab):
+
+1. Das Analysemodell liest den Fall wie bisher und ordnet die Dokumente ein.
+2. Dokumente, die es als Rechnung oder Offerte einordnet, und Dokumente mit
+   Swiss QR Code gehen an den Extraktionsschritt. Schadenfotos und Briefe
+   nicht (keine Kosten ohne Nutzen).
+3. Haiku liest zuerst. Sonnet liest nur, wenn ClaimAIs Prüfungen Haikus
+   Antwort nicht bestätigen (Position nicht im Text, Total nicht bestätigt,
+   Dokument fehlt, Aufruf fehlgeschlagen) – und direkt bei Scans und Fotos.
+4. Die Lesung des Extraktionsschritts ersetzt für diese Dokumente die des
+   Analysemodells (Typ, Datum, Summen, Positionen) und durchläuft dieselben
+   Prüfungen (Belegzitate, Nachrechnung). Scheitert der Schritt, bleiben die
+   Positionen des Analysemodells.
+5. Modell, Rückfallgründe, Aufrufe und Kosten stehen in `AIRun.usage.invoiceExtraction`,
+   das Modell zusätzlich im Audit-Log und in der Analyseansicht.
+
+Status: entwickelt, lokal und in CI getestet (mit Test-Extraktoren, ohne
+API-Aufrufe). Nicht produktiv deployed, nicht mit echten Rechnungen
+validiert. Die Analyse fragt weiterhin auch das Hauptmodell nach Positionen;
+diese doppelte Arbeit zu streichen (Kosten senken) braucht einen neuen
+Live-Test und damit eine neue Budgetfreigabe.

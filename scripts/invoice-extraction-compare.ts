@@ -12,7 +12,10 @@
  * limit and stops the whole run if it would be exceeded.
  */
 import fs from "node:fs";
-import { generateInvoiceCases } from "@/ai/benchmark/invoice-cases";
+import { generateInvoiceCases, type InvoiceCase } from "@/ai/benchmark/invoice-cases";
+import { generateHardInvoiceCases } from "@/ai/benchmark/invoice-cases-hard";
+import { renderTextImage } from "@/ai/benchmark/pdf";
+import { untrustedReasons } from "@/ai/extraction/tiered-extraction";
 import { auditFromAnalysis, invoiceCaseContext, runInvoiceAudit, scoreInvoiceBenchmark, type AuditRun } from "@/ai/benchmark/invoice-score";
 import { BudgetGuard, addScores, emptyScore, oracleExtraction, precision, recall, scoreExtraction, type ExtractionFieldScore } from "@/ai/benchmark/extraction-score";
 import { ANTHROPIC_PRICES, AnthropicInvoiceExtractor, EXTRACTION_PROMPT_VERSION, costUsd, verifyInvoiceExtraction, type InvoiceExtractionOutput } from "@/ai/extraction/invoice-extraction";
@@ -47,16 +50,28 @@ async function main() {
   const maxTokens = Number(arg("max-tokens") ?? 10000);
   const budget = new BudgetGuard(Number(arg("budget") ?? 1));
   const offset = Number(arg("offset") ?? 0);
-  const cases = generateInvoiceCases(36).slice(offset, offset + Number(arg("cases") ?? 18));
+  const set = arg("set") ?? "standard";
+  const cases: (InvoiceCase & { layout?: string })[] =
+    set === "hard" ? generateHardInvoiceCases({ count: Number(arg("cases") ?? 18), scans: Number(arg("scans") ?? 6) }) : generateInvoiceCases(36).slice(offset, offset + Number(arg("cases") ?? 18));
   const key = process.env.AI_API_KEY;
   if (!dryRun && !key) throw new Error("AI_API_KEY is required (or --dry-run)");
   for (const m of models) if (!ANTHROPIC_PRICES[m]) throw new Error(`No price for ${m}`);
   const extractors = new Map(models.map((m) => [m, new AnthropicInvoiceExtractor(key ?? "dry-run", m, { effort, maxTokens })]));
 
   const records: CallRecord[] = [];
+  const inputs = new Map<string, ReturnType<typeof invoiceCaseContext>["input"]>();
   let stoppedAt: string | null = null;
   outer: for (const c of cases) {
     const input = invoiceCaseContext(c).input;
+    // A scan: the printed text only as a photo, no text layer.
+    if (c.layout === "scan") {
+      for (const d of input.documents) {
+        const photo = await renderTextImage(d.text.split("\n"), { rotate: 1.5 });
+        d.images = [{ mimeType: "image/jpeg", base64: photo.data.toString("base64"), page: null }];
+        d.text = "";
+      }
+    }
+    inputs.set(c.id, input);
     for (const model of models) {
       const ex = extractors.get(model)!;
       const price = ANTHROPIC_PRICES[model];
@@ -88,6 +103,25 @@ async function main() {
 
   // Only cases every model completed enter the comparison, so each model is measured on the same set.
   const done = cases.filter((c) => models.every((m) => records.some((r) => r.caseId === c.id && r.model === m)));
+
+  // The tiered strategy (src/ai/extraction/tiered-extraction.ts), replayed from the two runs without
+  // further calls: the low-cost model's answer if it passes ClaimAI's checks, otherwise the stronger
+  // model's (scans go to the stronger model directly; the low-cost call is then not made or paid).
+  const [strong, cheap] = models;
+  if (process.argv.includes("--tiered") && models.length === 2) {
+    const tiered = `tiered(${cheap}→${strong})`;
+    for (const c of done) {
+      const input = inputs.get(c.id)!;
+      const low = records.find((r) => r.caseId === c.id && r.model === cheap)!;
+      const high = records.find((r) => r.caseId === c.id && r.model === strong)!;
+      const scan = input.documents.some((d) => !d.text.trim() && d.images.length);
+      const reasons = scan ? ["scan_or_photo"] : low.ok && low.output ? untrustedReasons(verifyInvoiceExtraction(low.output, input), input) : ["call_failed"];
+      const chosen = reasons.length ? high : low;
+      const cost = (scan ? 0 : low.costUsd) + (reasons.length ? high.costUsd : 0);
+      records.push({ ...chosen, model: tiered, costUsd: cost, latencyMs: (scan ? 0 : low.latencyMs) + (reasons.length ? high.latencyMs : 0), error: reasons.length ? `fallback: ${reasons.join(", ")}` : null });
+    }
+    models.push(tiered);
+  }
   const pct = (v: number | null) => (v === null ? "–" : `${(Math.round(v * 1000) / 10).toFixed(1)} %`);
   const usd = (v: number) => `${v.toFixed(4)} USD`;
   const q = (xs: number[], p: number) => {

@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { createClaim } from "@/services/claim-service";
 import { handleClaimAnalyze } from "@/jobs/handlers/claim-analyze";
 import { closeAllQueues } from "@/jobs/queue";
+import { setInvoiceExtractionTiersForTests } from "@/ai/extraction";
+import type { InvoiceExtractor } from "@/ai/extraction/tiered-extraction";
 import crypto from "node:crypto";
 
 /**
@@ -161,6 +163,45 @@ describe("handleClaimAnalyze (integration): v2 analysis", () => {
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { tenantId, action: "AI_ANALYSIS_COMPLETED", targetId: claim.id } });
     expect(audit.metadata).toMatchObject({ aiRunId: run.id, promptVersion: "claim-analysis-v2.2", recommendation: output.recommendation.action });
     expect(JSON.stringify(audit.metadata)).not.toContain("Wasserschaden");
+  });
+
+  it("reads invoices with the tiered extraction and records model, fallback reason and cost", async () => {
+    const { tenantId, claim } = await tenantWithClaim("tiered", crypto.randomUUID());
+    const fake = (model: string): InvoiceExtractor & { calls: number } => ({
+      model,
+      calls: 0,
+      async extract(input) {
+        this.calls++;
+        // The invoice states a total but no positions: the low-cost model's answer is not trusted as it is.
+        const documents = input.documents.map((d) => ({
+          documentId: d.documentId,
+          documentType: "INVOICE" as const,
+          documentDate: "2026-03-18",
+          invoice: { number: "", netTotal: "", vatRate: "", vatAmount: "", grossTotal: "1402.70" },
+        }));
+        return { output: { lineItems: [], documents }, usage: { inputTokens: 1000, outputTokens: 200 }, latencyMs: 5, attempts: 1 };
+      },
+    });
+    const haiku = fake("claude-haiku-5-5");
+    const sonnet = fake("claude-sonnet-5-5");
+    setInvoiceExtractionTiersForTests({ primary: haiku, fallback: sonnet });
+    try {
+      await handleClaimAnalyze({ claimId: claim.id, tenantId });
+    } finally {
+      setInvoiceExtractionTiersForTests(undefined);
+    }
+    expect([haiku.calls, sonnet.calls]).toEqual([1, 1]);
+    const run = await prisma.aIRun.findFirstOrThrow({ where: { claimId: claim.id } });
+    expect(run.status).toBe("COMPLETED");
+    const usage = run.usage as { invoiceExtraction: { documents: number; usedModel: string; fallbackReasons: string[]; calls: { model: string }[]; costUsd: number } };
+    expect(usage.invoiceExtraction).toMatchObject({ documents: 1, usedModel: "claude-sonnet-5-5" });
+    expect(usage.invoiceExtraction.fallbackReasons).toContain("no_positions");
+    expect(usage.invoiceExtraction.calls.map((c) => c.model)).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"]);
+    expect(usage.invoiceExtraction.costUsd).toBeCloseTo((1000 * 0.1 + 200 * 0.5 + 1000 * 2 + 200 * 10) / 1e6);
+    const output = run.output as { documents: { documentType: string; invoice: { grossTotal: string } }[] };
+    expect(output.documents[0]).toMatchObject({ documentType: "INVOICE", invoice: { grossTotal: "1402.70" } });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { tenantId, action: "AI_ANALYSIS_COMPLETED", targetId: claim.id } });
+    expect(audit.metadata).toMatchObject({ invoiceExtractionModel: "claude-sonnet-5-5" });
   });
 
   it("detects a document reused in another claim of the same tenant — but never across tenants", async () => {

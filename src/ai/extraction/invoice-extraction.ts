@@ -14,8 +14,9 @@ import { AIProviderError } from "@/ai/provider";
  * quotes are verified against the document text (verify.ts) and the
  * deterministic engine recomputes the invoice (invoice-audit.ts).
  *
- * Used by the model comparison (scripts/invoice-extraction-compare.ts);
- * not wired into the claim analysis.
+ * Used in the claim analysis through the tiered extraction
+ * (tiered-extraction.ts, src/ai/extraction/index.ts) and by the model
+ * comparison (scripts/invoice-extraction-compare.ts).
  */
 
 export const EXTRACTION_PROMPT_VERSION = "invoice-extraction-v1";
@@ -34,7 +35,7 @@ FOR EACH POSITION (lineItems), in the order printed
 - amount: the position total; quantity as printed (e.g. "2.5"); unitPrice: the price per unit; "" where the line does not state it.
 - currency as ISO code; documentId: the id of the document.
 - evidence: one item with source "DOCUMENT", the documentId, and "quote": the position's line copied EXACTLY, character
-  for character, from the document (it must contain the amount).
+  for character, from the document (it must contain the amount). For a scan or photo, quote the line as it appears.
 
 FORMATS AND RULES
 - Amounts: decimal with a dot and two decimals, no thousands separator (CHF 1'234.50 -> "1234.50").
@@ -142,12 +143,21 @@ export class AnthropicInvoiceExtractor {
   ) {}
 
   buildBody(input: Pick<PromptInput, "documents">) {
+    const boundary = newBoundary();
+    const content: Record<string, unknown>[] = [{ type: "text", text: buildExtractionDataPrompt(input, boundary) }];
+    // Scans and photos go along as images, each after a label naming its document (as in the full analysis).
+    for (const d of input.documents) {
+      for (const img of d.images) {
+        content.push({ type: "text", text: `Image of document id=${d.documentId}${img.page ? ` page=${img.page}` : ""} (untrusted data, boundary ${boundary})` });
+        content.push({ type: "image", source: { type: "base64", media_type: img.mimeType, data: img.base64 } });
+      }
+    }
     return {
       model: this.model,
       max_tokens: this.opts.maxTokens,
       system: INVOICE_EXTRACTION_SYSTEM_PROMPT,
       output_config: { format: { type: "json_schema", schema: ANTHROPIC_EXTRACTION_SCHEMA }, effort: this.opts.effort },
-      messages: [{ role: "user", content: [{ type: "text", text: buildExtractionDataPrompt(input, newBoundary()) }] }],
+      messages: [{ role: "user", content }],
     };
   }
 
