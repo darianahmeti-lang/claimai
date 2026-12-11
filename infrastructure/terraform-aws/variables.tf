@@ -169,6 +169,12 @@ variable "ai_model" {
   default     = "claude-sonnet-5-5"
 }
 
+variable "ai_provider_region" {
+  description = "Where the AI provider processes requests, as stated in its contract or documentation (not the AWS region of this stack). The Anthropic API processes globally; set e.g. \"eu-central-1 (Bedrock)\" only when the provider actually runs there."
+  type        = string
+  default     = "global"
+}
+
 variable "turnstile_site_key" {
   description = "Cloudflare Turnstile site key (public half) for the public claim form. The secret half lives in Secrets Manager."
   type        = string
@@ -197,7 +203,7 @@ variable "log_retention_days" {
   default     = 30
 }
 
-# --- Service sizing (see docs/DEPLOYMENT.md for the cost model) ------------------
+# --- Service sizing (cost estimates: docs/infrastructure/AWS_INFRASTRUKTUR.md) ----
 
 variable "web_cpu" {
   type    = number
