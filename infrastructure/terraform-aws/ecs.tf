@@ -130,7 +130,7 @@ locals {
     { name = "AI_PROVIDER", value = var.ai_provider },
     { name = "AI_MODEL", value = var.ai_model },
     { name = "AI_DATA_RETENTION_MODE", value = "no_training" },
-    { name = "AI_PROVIDER_REGION", value = var.region },
+    { name = "AI_PROVIDER_REGION", value = var.ai_provider_region },
 
     { name = "BILLING_PROVIDER", value = "mock" },
 
