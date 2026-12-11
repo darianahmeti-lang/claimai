@@ -132,6 +132,28 @@ export function parseNumbers(text: string): number[] {
   return out;
 }
 
+/**
+ * Numbers with the sign as printed: a minus right before the number or its
+ * currency ("-120.00", "CHF -120.00", "– CHF 120.00"), or the trailing minus
+ * of Swiss accounting ("120.00-"). "Fr. 120.–" is 120 francs, not negative.
+ * A dash between words ("Material - 120.00" with spaces on both sides of a
+ * word) is a minus only when it stands directly before the number or currency.
+ */
+export function parseSignedNumbers(text: string): number[] {
+  const out: number[] = [];
+  const t = text.normalize("NFKC");
+  for (const m of t.matchAll(/\d{1,3}(?:['’ ]\d{3})+(?:[.,]\d{1,2}|[.,]-{1,2}|[.,]–)?|\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?(?:[.,]-{1,2}|[.,]–)?/g)) {
+    const n = parseNumberToken(m[0]);
+    if (n === null) continue;
+    const before = t.slice(Math.max(0, m.index! - 8), m.index!);
+    const after = t.slice(m.index! + m[0].length, m.index! + m[0].length + 1);
+    const leading = /(?:^|[\s:(=])[-–−]\s?(?:(?:CHF|SFr\.?|Fr\.|EUR|€)\s?)?$/i.test(before);
+    const trailing = /[.,]\d{2}$/.test(m[0]) && /^[-–−]/.test(after);
+    out.push(leading || trailing ? -n : n);
+  }
+  return out;
+}
+
 const CURRENCY_PATTERN = /(CHF|SFr\.?|Fr\.|EUR|€|USD|US\$)/i;
 
 export function normalizeCurrency(raw: string | null | undefined): string | null {

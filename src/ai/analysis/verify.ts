@@ -7,6 +7,7 @@ import {
   normalizeText,
   parseDates,
   parseNumbers,
+  parseSignedNumbers,
   parsePlates,
 } from "@/ai/analysis/swiss-formats";
 
@@ -82,7 +83,8 @@ export function quoteSupports(kind: ValueKind, value: string, quote: string): bo
     case "date":
       return /^\d{4}-\d{2}-\d{2}$/.test(value) && parseDates(quote).includes(value);
     case "amount":
-      return parseNumbers(quote).some((n) => amountsEqual(n, value));
+      // A negative value (discount, credit note) must be printed with its minus sign.
+      return Number(value) < 0 ? parseSignedNumbers(quote).some((n) => amountsEqual(n, value)) : parseNumbers(quote).some((n) => amountsEqual(n, value));
     case "postalCode":
       return /^[1-9]\d{3}$/.test(value) && new RegExp(String.raw`(^|\D)${value}(\D|$)`).test(quote);
     case "canton": {

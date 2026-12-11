@@ -82,6 +82,20 @@ MWST darin enthalten (Prüfung als «inkl. MWST»). Passt keines von beiden,
 fehlt eine Position oder ist eine nicht bestätigt, wird nichts hergeleitet
 und keine MWST geprüft.
 
+**Rabatte, Gutschriften, mehrere MWST-Sätze** (11.12.2026):
+- Ein negativer Betrag gilt nur als belegt, wenn er im Dokument mit
+  Minuszeichen steht («CHF -120.00», «– CHF 120.00», «120.00-»; «Fr. 120.–»
+  ist positiv). Damit werden Rabattzeilen und Gutschriften nachgerechnet.
+- Liest das Modell eine Rabattzeile ohne Minus, gilt das gedruckte
+  Vorzeichen (nur wenn der Betrag im Zitat ausschliesslich negativ steht).
+- Stehen **zwei oder mehr MWST-Sätze** auf der Rechnung, liest ClaimAI die
+  MWST-Zeilen selbst aus dem Text (Satz, Bemessungsgrundlage, Betrag) und
+  prüft jede einzeln sowie Zwischensumme + alle MWST = Total. Mehrdeutige
+  Zeilen (derselbe Satz zweimal, Grundlage nicht grösser als der Betrag)
+  liefern keinen Betrag; die betroffene Prüfung entfällt. 0 % und
+  Totalzeilen («Total inkl. 8.1 % MWST») zählen nicht als MWST-Zeile.
+  Vorher meldete eine korrekte Rechnung mit zwei Sätzen zwei Fehlalarme.
+
 Befunde erscheinen als Regelbefunde in der Analyse und können die
 Empfehlung nur verschärfen. Liegen Offerte und Rechnung vor, werden sie
 verglichen: geänderte und neue Positionen als Hinweis (tief), Mehrkosten
@@ -202,6 +216,10 @@ geprüfte Schemaform fest.
 - QR-Rechnung und Swico S1 sind nach den veröffentlichten Regeln umgesetzt
   und mit eigenen Beispielen getestet; vor produktivem Einsatz gegen die
   offiziellen Testfälle von SIX und Swico prüfen.
+- Mehrere MWST-Sätze werden aus dem Text gelesen; das Extraktionsschema
+  hält weiterhin nur einen Satz. Bei Scans (ohne Textebene) gibt es daher
+  keine Prüfung mehrerer Sätze. Teil- und Schlussrechnungen mit Abzug
+  früherer Akontozahlungen sind nicht eigens behandelt.
 - Kein Abgleich mit dem UID-Register und keine Referenzpreise: die Engine
   prüft Rechnungen in sich und gegeneinander, nicht gegen Marktpreise.
 
