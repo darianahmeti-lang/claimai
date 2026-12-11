@@ -1,7 +1,7 @@
 # CTO-Bericht ClaimAI
 
-Stand 11.12.2026. `main` = `1e015cf` (PR #41); PR #42 (gestufte Extraktion,
-dieser Bericht) wird nach grüner CI gemergt. Nur synthetische Daten, kein
+Stand 11.12.2026, abends. `main` = `f122707` (PRs #42–#44 gemergt, CI auf `main`
+grün). Nur synthetische Daten, kein
 Deployment (der Deploy-Workflow überspringt alle Deploy-Schritte, solange keine
 AWS-Rolle konfiguriert ist; ein Push auf `main` ist ein CI-Lauf).
 
@@ -29,7 +29,9 @@ weder Staging noch Produktion noch Pilotkunden.
 | Prüfqualität je Regel | ja | ja | ja (#38) |
 | Status nach Nachreichen von Belegen | ja | ja | ja (#41) |
 | PDF-Rendering mit fester Breite (Schutz vor Riesenseiten) | ja | ja | ja (#41) |
-| **Gestufte Extraktion in der Analyse** (Haiku → Sonnet, Scans → Sonnet) | ja | ja (Test-Extraktoren; Modelle live gemessen) | PR #42 |
+| **Gestufte Extraktion in der Analyse** (Haiku → Sonnet, Scans → Sonnet) | ja | ja (Test-Extraktoren; Modelle live gemessen) | ja (#42) |
+| Rabattzeilen, Gutschriften (negative Beträge) | ja | ja | ja (#43) |
+| Mehrere MWST-Sätze (aus dem Text gelesen) | ja | ja | ja (#43) |
 
 Der ganze Prozess 1–13 ist als **ein** E2E-Test abgedeckt
 (`e2e/invoice-audit-flow.spec.ts`): Upload über die Oberfläche → QR-Code beim
@@ -53,7 +55,9 @@ dieselbe Rechnung als Handyfoto in einem zweiten Fall als Duplikat erkannt.
 | #39 | Modellvergleich Sonnet/Haiku | `cbce29f` |
 | #40 | QR-Code echter Rechnungen, Duplikate über QR, Datenschutz-Fix | `29c68c2` |
 | #41 | Audit-Korrekturen (Status, PDF-Rendering), CTO-Bericht, Strategie | `1e015cf` |
-| #42 | Gestufte Extraktion in der Analyse, Live-Test schwierige Rechnungen | nach CI |
+| #42 | Gestufte Extraktion in der Analyse, Live-Test schwierige Rechnungen | `ed44d36` |
+| #44 | AWS-Bestand, Staging-Kostenübersicht, KI-Region korrekt angeben | `14d692f` |
+| #43 | Rabatte, Gutschriften, mehrere MWST-Sätze | `f122707` |
 
 Vorgehen: Reihenfolge lokal simuliert (Ergebnis bitgleich mit dem geprüften
 Stand von #39), Basis je PR auf `main`, Merge-Commit nur auf den geprüften
@@ -61,11 +65,11 @@ Commit. Bei #34 meldete GitHub einen Konflikt (zwei Merge-Basen); `main` wurde
 per Merge-Commit in den Branch geholt, CI abgewartet. #30 war ein Doppel von
 #31 und wurde mit Hinweis geschlossen. CI auf `main` nach #39 und #40 grün.
 
-## 3. Tests (lokal, Stand PR #42)
+## 3. Tests (lokal, Stand PR #43)
 
 | Prüfung | Ergebnis |
 |---|---|
-| Unit + Integration | 709/709 (neu: Pipeline mit Extraktion, Job mit Test-Extraktoren) |
+| Unit + Integration | 718/718 (neu: Pipeline mit Extraktion, Job mit Test-Extraktoren, Rabatte/Gutschriften/mehrere MWST-Sätze) |
 | Sicherheits-Mutationstests | 70/70 |
 | E2E (Playwright, ganzes Paket) | 122/122 |
 | Migrationen auf leerer Datenbank | 15/15, kein Drift zum Schema |
@@ -115,6 +119,11 @@ Im Audit nach der Integration gefunden und behoben:
    stilllegen (#41).
 3. **Fall blieb auf «Info benötigt»** nach Nachreichen der Belege und fehlte
    damit in der Prüf-Warteschlange (#41).
+4. **KI-Verarbeitungsort falsch angegeben:** Terraform setzte
+   `AI_PROVIDER_REGION` auf `eu-central-1`, die Anthropic-API verarbeitet
+   aber nicht dort (#44, jetzt `global`).
+5. **Fehlalarme / ungeprüfte Rechnungen:** zwei MWST-Sätze → zwei
+   Fehlalarme; Rabatte und Gutschriften nie nachgerechnet (#43).
 
 Geprüft ohne Befund: Mandantentrennung der neuen Abfragen (Mutationen R1–R3,
 Q1–Q2, I1–I3), Rollen (Kunde/Viewer/fremder Mandant 404/403 auf Bericht,
@@ -128,8 +137,12 @@ Offen: externer Penetrationstest; Datenstandort der KI (heute «global»).
   Anwendung noch nie mit echtem API-Schlüssel ausgeführt (kein Staging).
 - Gescannte Rechnungen ohne Textebene: QR-Code wird gelesen, Positionen werden
   aber nicht nachgerechnet (Werte aus Bildern sind nicht gegen Text prüfbar).
-- Nur ein MWST-Satz pro Rechnung im Extraktionsschema; Rabatte und
-  Teilrechnungen nicht speziell behandelt.
+- Extraktionsschema hält nur einen MWST-Satz; mehrere Sätze werden aus dem
+  Text gelesen, bei Scans also nicht geprüft. Teil-/Schlussrechnungen mit
+  Akontoabzug nicht eigens behandelt.
+- AWS: Terraform-Code vorhanden, aber nie gegen ein Konto geprüft (kein
+  Zugang); kein Remote-State, kein Staging-Deploypfad
+  (`docs/infrastructure/AWS_INFRASTRUKTUR.md`).
 - QR-Rechnung/Swico nicht gegen die offiziellen SIX/Swico-Testfälle geprüft.
 - Lokale E2E-Läufe: Der Rate-Limiter (5 Einladungen/15 min pro IP) zählt im
   Speicher des Dev-Servers; bei vielen Läufen Server neu starten.
@@ -153,14 +166,14 @@ Datenstandort voraus.
 
 ## 10. Nächste Schritte (priorisiert)
 
-- **P0:** #42 mergen und `main`-CI prüfen; Phase-A-Audit fortsetzen
-  (neue Code-Pfade der Extraktion, Fehlerfälle).
-- **P1:** Rechnungsprüfung ausbauen – mehrere MWST-Sätze pro Rechnung,
-  Rabatte, Gutschriften, Teil-/Schlussrechnung, wiederkehrende Rechnungen
-  vs. Duplikate; zentrale Validierungsschicht für KI-Antworten; Benchmark
-  dauerhaft in CI (ohne Kosten, Simulation).
-- **P2:** AWS-Inventar und Staging-Plan mit Kostenübersicht (zur Freigabe),
-  OIDC-Deploy, Runbooks, Monitoring.
+- **P0:** Phase-A-Audit fortsetzen (Fehlerfälle der Extraktion, Grenzwerte).
+- **P1:** Teil-/Schlussrechnung mit Akontoabzug; wiederkehrende Rechnungen
+  vs. Duplikate; Benchmark-Fälle für Rabatt, Gutschrift, mehrere Sätze;
+  zentrale Validierungsschicht für KI-Antworten.
+- **P2 (Freigabe nötig):** Staging auf AWS – Vorschlag mit Kosten in
+  `docs/infrastructure/AWS_INFRASTRUKTUR.md` (empfohlen: bei Bedarf
+  hochfahren, ca. USD 6–8 je Testtag); Remote-State, Staging-OIDC-Rolle,
+  Runbooks, Monitoring.
 - **P3:** Pilotprogramm und KPIs, Kostenmodell (Annahmen vs. gemessen),
   Verkaufsunterlagen mit Reifestufen; Hauptprompt ohne Positionen
   (Kostensenkung, braucht Budgetfreigabe).
