@@ -14,8 +14,9 @@ import { AIProviderError } from "@/ai/provider";
  * quotes are verified against the document text (verify.ts) and the
  * deterministic engine recomputes the invoice (invoice-audit.ts).
  *
- * Used by the model comparison (scripts/invoice-extraction-compare.ts);
- * not wired into the claim analysis.
+ * Used in the claim analysis through the tiered extraction
+ * (tiered-extraction.ts, src/ai/extraction/index.ts) and by the model
+ * comparison (scripts/invoice-extraction-compare.ts).
  */
 
 export const EXTRACTION_PROMPT_VERSION = "invoice-extraction-v1";

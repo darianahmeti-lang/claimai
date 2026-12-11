@@ -185,3 +185,28 @@ einzige Fehler betrifft einen Scan – genau der Fall, den die gestufte
 Strategie ohnehin an Sonnet gibt. Entscheid: gestufte Extraktion in die
 Analyse übernehmen (Haiku für Text, Sonnet für Scans und als Rückfall).
 Grenzen unverändert: synthetische Dokumente; reale Rechnungen im Pilot messen.
+
+### Umsetzung in der Analyse (11.12.2026)
+
+In der Schadenanalyse aktiv, sobald `AI_PROVIDER=anthropic` mit Schlüssel
+läuft (`AI_INVOICE_EXTRACTION=tiered`, Vorgabe; `off` schaltet ab):
+
+1. Das Analysemodell liest den Fall wie bisher und ordnet die Dokumente ein.
+2. Dokumente, die es als Rechnung oder Offerte einordnet, und Dokumente mit
+   Swiss QR Code gehen an den Extraktionsschritt. Schadenfotos und Briefe
+   nicht (keine Kosten ohne Nutzen).
+3. Haiku liest zuerst. Sonnet liest nur, wenn ClaimAIs Prüfungen Haikus
+   Antwort nicht bestätigen (Position nicht im Text, Total nicht bestätigt,
+   Dokument fehlt, Aufruf fehlgeschlagen) – und direkt bei Scans und Fotos.
+4. Die Lesung des Extraktionsschritts ersetzt für diese Dokumente die des
+   Analysemodells (Typ, Datum, Summen, Positionen) und durchläuft dieselben
+   Prüfungen (Belegzitate, Nachrechnung). Scheitert der Schritt, bleiben die
+   Positionen des Analysemodells.
+5. Modell, Rückfallgründe, Aufrufe und Kosten stehen in `AIRun.usage.invoiceExtraction`,
+   das Modell zusätzlich im Audit-Log und in der Analyseansicht.
+
+Status: entwickelt, lokal und in CI getestet (mit Test-Extraktoren, ohne
+API-Aufrufe). Nicht produktiv deployed, nicht mit echten Rechnungen
+validiert. Die Analyse fragt weiterhin auch das Hauptmodell nach Positionen;
+diese doppelte Arbeit zu streichen (Kosten senken) braucht einen neuen
+Live-Test und damit eine neue Budgetfreigabe.
